@@ -4,8 +4,9 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Output {
-    Edges,
+pub(crate) enum Output {
+    Table,
+    Csv,
     Summary,
     Defects,
     Atoms,
@@ -15,20 +16,19 @@ pub(super) enum Output {
     FourOuterXyz,
 }
 
-pub(super) struct Options {
+pub(crate) struct Options {
     pub inputs: Vec<PathBuf>,
     pub destination: Option<PathBuf>,
     pub range: FrameRange,
     pub threads: usize,
     pub output: Output,
-    pub csv: bool,
     pub cutoff: f64,
     pub bond_length: f64,
     pub sequence: Option<String>,
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct FrameRange {
+pub(crate) struct FrameRange {
     pub start: usize,
     pub stop: usize,
     pub step: usize,
@@ -151,7 +151,9 @@ impl Options {
             Some("motifs") => Output::Motifs,
             Some("check-outer") => Output::CheckOuter,
             Some("four-outer-xyz") => Output::FourOuterXyz,
-            None => Output::Edges,
+            None if args.get_flag("csv") => Output::Csv,
+            None if args.contains_id("sequence") => Output::Atoms,
+            None => Output::Table,
             _ => unreachable!("unknown report mode"),
         };
         let range = if let Some(fields) = args.remove_many::<usize>("range") {
@@ -206,7 +208,6 @@ impl Options {
                 .or_else(|| std::thread::available_parallelism().ok())
                 .map_or(1, NonZeroUsize::get),
             output,
-            csv: args.get_flag("csv"),
             cutoff: *args.get_one("cutoff").unwrap(),
             bond_length: *args.get_one("bond-length").unwrap(),
             sequence,
