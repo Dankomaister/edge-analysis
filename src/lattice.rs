@@ -1,6 +1,7 @@
 //! Exact lattice operations. See Lattice.lean and Rim.lean.
 use std::fmt;
 
+/// An oriented cyclic word in the six shortest graphene lattice directions.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Edge {
     labels: Vec<u8>,
@@ -69,14 +70,18 @@ impl Edge {
         None // Zero translation: not a tube circuit.
     }
 
+    /// Incoming direction at each visited face, starting at the chosen cut.
     pub fn labels(&self) -> &[u8] {
         &self.labels
     }
 
+    /// Multiplicities of labels 0 through 5 in one complete circuit.
     pub fn counts(&self) -> [i64; 6] {
         self.counts
     }
 
+    /// Oriented chiral indices (n, m) in the basis of directions 0 and 1.
+    /// Reflection may exchange the indices. They are never sorted by magnitude.
     pub fn chirality(&self) -> (i64, i64) {
         let [a, b, c, d, e, f] = self.counts;
         (a - c - d + f, b + c - e - f)

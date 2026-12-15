@@ -4,6 +4,7 @@
 use crate::{lattice::Edge, motifs::partition};
 use std::fmt;
 
+/// Assignment of one twofold perimeter atom, based on the length of its motif.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AtomType {
     /// Z, a zigzag site.
@@ -27,6 +28,7 @@ impl fmt::Display for AtomType {
     }
 }
 
+/// One perimeter position decoded from a lattice word, before mapping it to input rows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AtomSite {
     /// Zero-based index of the incoming lattice vector for this run.

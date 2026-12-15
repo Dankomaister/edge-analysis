@@ -6,8 +6,11 @@ use std::fmt;
 /// Per-atom annotation for an outer Z, A or H with an attached carbon.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KleinType {
+    /// An isolated zigzag site with an attachment.
     Zigzag,
+    /// A member of an armchair pair with an attachment.
     Armchair,
+    /// A member of a protruding hexagon with an attachment.
     ProtrudingHexagon,
 }
 
@@ -50,9 +53,13 @@ pub struct RimAtom {
 /// the first count and the lattice word supplies the motif counts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OuterEdgeCheck {
+    /// Twofold atoms counted directly on the mesh.
     pub outer_edge_atoms: usize,
+    /// Number of Z motifs.
     pub zigzag_sites: usize,
+    /// Number of A motifs, each containing two outer atoms.
     pub armchair_pairs: usize,
+    /// Number of H motifs, each containing three outer atoms.
     pub protruding_hexagons: usize,
     /// Kept for report compatibility. Zero on every accepted rim.
     pub other_outer_atoms: usize,

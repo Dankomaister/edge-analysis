@@ -29,6 +29,8 @@
 //! For an existing lattice word, use [classify_atoms] or [classify_motifs]
 //! with numeric labels from 0 to 5. They preserve the supplied starting point.
 
+#![warn(missing_docs)]
+
 mod atoms;
 pub mod lattice;
 mod motifs;

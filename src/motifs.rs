@@ -69,9 +69,12 @@ impl fmt::Display for MotifType {
     }
 }
 
+/// A maximal cyclic group of consecutive atoms of equal mesh degree.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Motif {
+    /// Shape of the whole group.
     pub kind: MotifType,
+    /// Two for outer atoms and three for inner atoms.
     pub mesh_degree: u8,
     /// Zero-based indices into the boundary, in cyclic order. Each position
     /// contributes to exactly one motif. A block can span the last/first cut.

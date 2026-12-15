@@ -10,7 +10,9 @@ pub use timeline::Timeline;
 /// A species and its Cartesian coordinates in ångströms.
 #[derive(Debug, Default, PartialEq)]
 pub struct Atom {
+    /// Element symbol as written in the trajectory. Only "C" enters the carbon graph.
     pub species: String,
+    /// Cartesian (x, y, z) coordinates in ångströms, before unwrapping.
     pub pos: [f64; 3],
 }
 
@@ -42,7 +44,9 @@ impl Atom {
 /// One snapshot. The timestep is the original value from the input file.
 #[derive(Debug, Clone, Default)]
 pub struct Frame {
+    /// Raw simulation step, or None for an untimed XYZ snapshot.
     pub timestep: Option<i64>,
+    /// All species in file order. One-based row numbers refer to this array.
     pub atoms: Vec<Atom>,
     /// Periodic box length per axis. None means a nonperiodic axis.
     pub cell: [Option<f64>; 3],
@@ -62,7 +66,9 @@ fn number(text: &str) -> io::Result<f64> {
 /// Input syntax, selected separately for each file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
+    /// Plain or extended XYZ with species followed by Cartesian coordinates.
     Xyz,
+    /// Native LAMMPS text dump with orthogonal box bounds.
     Lammps,
 }
 

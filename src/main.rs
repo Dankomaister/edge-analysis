@@ -3,8 +3,7 @@ mod cli;
 mod output;
 mod pipeline;
 
-use std::error::Error;
-use std::io;
+use std::{error::Error, io};
 
 fn broken_pipe(error: &(dyn Error + 'static)) -> bool {
     error

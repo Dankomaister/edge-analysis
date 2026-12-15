@@ -6,18 +6,26 @@ use crate::{MotifType, lattice::Edge};
 /// Numbers of individual outer atoms, including any decorated members.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AtomCounts {
+    /// Individual members of armchair pairs.
     pub armchair: usize,
+    /// Isolated zigzag sites.
     pub zigzag: usize,
+    /// Individual members of protruding hexagons.
     pub hexagon: usize,
 }
 
 /// One rim at one timestep. A word with no motif string is provisional.
 #[derive(Debug, Default)]
 pub struct EdgeReport<'a> {
+    /// Oriented word when available. It is provisional unless [Self::valid] returns true.
     pub configuration: Option<&'a Edge>,
+    /// One Z, A or H per outer motif on an accepted rim, starting at the word cut.
     pub string: Option<String>,
+    /// Backbone carbon count for the entire frame, shared by both ends of a tube.
     pub tube_size: usize,
+    /// Counts of outer atoms including those with attachments.
     pub atoms: AtomCounts,
+    /// Subset of the outer atoms with one or more directly attached carbons.
     pub klein: AtomCounts,
 }
 
