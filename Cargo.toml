@@ -1,0 +1,9 @@
+[package]
+name = "edge-analysis"
+version = "0.1.0"
+edition = "2024"
+description = "Trace oriented graphene lattice paths around SWCNT rims in XYZ trajectories"
+publish = false
+
+[dependencies]
+clap = { version = "4", default-features = false, features = ["std", "help", "usage", "error-context"] }

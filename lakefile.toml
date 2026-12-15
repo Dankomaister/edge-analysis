@@ -1,0 +1,7 @@
+name = "swcnt"
+defaultTargets = ["SWCNT"]
+leanOptions = {warningAsError = true}
+
+[[lean_lib]]
+name = "SWCNT"
+roots = ["Lattice", "Rim", "Orientation", "Periodic", "Interface", "Atoms", "AtomTypes", "Motifs", "Klein", "Batches", "EdgeReport"]
