@@ -4,4 +4,5 @@ leanOptions = {warningAsError = true}
 
 [[lean_lib]]
 name = "SWCNT"
+srcDir = "proofs"
 roots = ["Lattice", "Rim", "Orientation", "Periodic", "Interface", "Atoms", "AtomTypes", "Motifs", "Klein", "Batches", "EdgeReport"]
