@@ -87,8 +87,8 @@ fn line(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
 }
 
 impl Splitter {
-    // Locate boundaries using the declared number of rows. The worker's
-    // regular Frames parser still validates every header and every atom.
+    // Locate boundaries using the declared row count. The worker's regular
+    // Frames parser validates headers and decodes the selected snapshots.
     fn split(&mut self, bytes: &[u8], duplicates: &mut Vec<usize>) -> usize {
         let mut rest = bytes;
         let mut previous = None;
@@ -325,8 +325,16 @@ pub(super) fn run(
         Ok(())
     })?;
     if splitter.oversized {
-        file.seek(io::SeekFrom::Start(splitter.offset))?;
-        let frames = Frames::with_line_offset(BufReader::new(file), splitter.line, splitter.format)
+        // Leading blank lines can occupy a batch before the first snapshot.
+        // Replay them so the streaming reader recognizes an untimed file join
+        // while still reporting absolute line numbers.
+        let (offset, line) = if splitter.timeline.source_count() == file_start {
+            (0, 0)
+        } else {
+            (splitter.offset, splitter.line)
+        };
+        file.seek(io::SeekFrom::Start(offset))?;
+        let frames = Frames::with_line_offset(BufReader::new(file), line, splitter.format)
             .with_timeline(splitter.timeline);
         return Worker::new(path, file_start).consume(frames, opts, out, stats);
     }

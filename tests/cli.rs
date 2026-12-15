@@ -293,6 +293,41 @@ fn restart_across_block_boundary_precedes_selection() {
 }
 
 #[test]
+fn untimed_file_join_survives_leading_blanks_and_an_oversized_first_frame() {
+    let case = Case::new();
+    // The block scanner consumes the blank lines, then falls back to
+    // streaming when the first snapshot spans more than two blocks.
+    let large = format!("1\n{}\nC 0 0 0\n", "x".repeat(2_100_000));
+    fs::write(
+        case.0.join("untimed"),
+        format!("\n\n{large}1\ntimestep=150\nC 0 0 0\n"),
+    )
+    .unwrap();
+    for threads in ["1", "4"] {
+        let run = |args: &[&str]| {
+            case.run(
+                &[&["-i", "dump.xyz", "untimed", "-t", threads], args].concat(),
+                true,
+            )
+        };
+        let full = run(&[]);
+        let times: Vec<_> = full
+            .lines()
+            .skip(1)
+            .map(|s| s.split_whitespace().next().unwrap())
+            .collect();
+        assert_eq!(times, ["100", "105", "117", "150"]);
+        assert!(run(&["--frame", "3", "--csv"]).contains("\n3,150,no_rim,"));
+    }
+
+    // The same untimed geometry within one file must remain a separate frame.
+    fs::write(case.0.join("one"), format!("1\n\nC 0 0 0\n\n{large}")).unwrap();
+    let serial = case.run(&["one", "-t", "1"], true);
+    assert_eq!(serial.lines().count(), 3);
+    assert_eq!(case.run(&["one", "-t", "4"], true), serial);
+}
+
+#[test]
 fn restart_across_formats_keeps_first_copy_and_new_sampling_interval() {
     let case = Case::new();
     fs::write(
