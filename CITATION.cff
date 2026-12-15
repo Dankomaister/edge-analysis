@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it and record the commit and bond cutoff used for your analysis."
+type: software
+title: "SWCNT edge analysis"
+authors:
+  - family-names: Hedman
+    given-names: Daniel
+version: "0.1.0"
+license: MIT
+repository-code: "https://github.com/Dankomaister/edge-analysis"
+keywords:
+  - carbon nanotubes
+  - molecular dynamics
+  - chirality
+  - graphene
+  - LAMMPS

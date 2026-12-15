@@ -2,7 +2,10 @@
 name = "edge-analysis"
 version = "0.1.0"
 edition = "2024"
-description = "Trace oriented graphene lattice paths around SWCNT rims in XYZ trajectories"
+description = "Analyze single-walled carbon nanotube rims in XYZ and LAMMPS trajectories"
+authors = ["Daniel Hedman"]
+license = "MIT"
+repository = "https://github.com/Dankomaister/edge-analysis"
 publish = false
 
 [dependencies]

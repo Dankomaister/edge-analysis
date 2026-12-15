@@ -6,6 +6,9 @@
 /local/
 /*.xyz
 /*.dump
+/*.csv
+/edges.txt
+/*-edges.txt
 /.edge-analysis-*.tmp
 
 # Build products
