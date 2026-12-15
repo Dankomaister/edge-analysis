@@ -68,7 +68,7 @@ fn pairs(xyz: &[Point], carbons: &[usize], cutoff2: f64) -> Result<Graph, &'stat
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::xyz::{Atom, Frame};
+    use crate::trajectory::{Atom, Frame};
 
     #[test]
     fn compact_matches_periodic_search_and_lift() {

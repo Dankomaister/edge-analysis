@@ -1,5 +1,5 @@
 use cli::{Options, Output};
-use edge_analysis::xyz::Timeline;
+use edge_analysis::trajectory::Timeline;
 use edge_analysis::{
     Analyzer, AtomSite, EdgeReport, Frame, Frames, Motif, Rim, classify_atoms, classify_motifs,
 };

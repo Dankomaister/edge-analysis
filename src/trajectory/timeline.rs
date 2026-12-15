@@ -1,6 +1,6 @@
 //! Count retained frames separately from source records. Restart detection
 //! precedes range selection, including in the parallel block scanner.
-use super::{Format, Frame, Frames, header, invalid};
+use super::{Format, Frame, Frames, invalid, xyz::header};
 use std::io;
 use std::sync::Arc;
 
@@ -77,6 +77,7 @@ impl Timeline {
         self.frames + self.duplicates
     }
 
+    /// Number of exact restart copies skipped so far.
     pub fn duplicates(&self) -> usize {
         self.duplicates
     }

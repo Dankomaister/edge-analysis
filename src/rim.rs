@@ -1,4 +1,4 @@
-use crate::{AtomSite, AtomType, MotifType, lattice::Edge, xyz::Frame};
+use crate::{AtomSite, AtomType, MotifType, lattice::Edge, trajectory::Frame};
 use std::collections::VecDeque;
 use std::fmt;
 
@@ -823,7 +823,7 @@ impl Analyzer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::xyz::Atom;
+    use crate::trajectory::Atom;
 
     #[test]
     fn tube_size_keeps_fused_pentagon_and_excludes_branched_chains() {

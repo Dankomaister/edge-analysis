@@ -1,7 +1,7 @@
 //! Prefetch file blocks, analyze complete frames and emit rows in file order.
 //! At most two batches per worker are in flight, even if an early batch stalls.
 use super::{Frames, Options, Stats, Worker};
-use edge_analysis::xyz::{Format, Timeline};
+use edge_analysis::trajectory::{Format, Timeline};
 use std::collections::VecDeque;
 use std::error::Error;
 use std::fs::File;
