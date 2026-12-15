@@ -1,11 +1,18 @@
-use std::path::{Path, PathBuf};
+//! Exercise the real binary on four synthetic, two-ended tubes.
+use std::process::Command;
 
-/// Look for the supplied MD fixtures under assets/ or in their original location.
-pub fn asset(name: &str) -> PathBuf {
-    let path = Path::new("assets").join(name);
-    if path.is_file() {
-        path
-    } else {
-        PathBuf::from(name)
-    }
+pub const RIMS: &str = "tests/fixtures/rims.xyz";
+
+pub fn report(args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
+        .arg(RIMS)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{args:?} {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
 }

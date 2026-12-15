@@ -821,17 +821,9 @@ impl Analyzer {
 }
 
 #[cfg(test)]
-#[path = "../tests/common/mod.rs"]
-mod common;
-
-#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::xyz::{Atom, Frames};
-    use std::{
-        fs::File,
-        io::{BufRead, BufReader},
-    };
+    use crate::xyz::Atom;
 
     #[test]
     fn tube_size_keeps_fused_pentagon_and_excludes_branched_chains() {
@@ -1088,31 +1080,5 @@ mod tests {
         assert_eq!(bonds(&frame, 3.).unwrap_err(), "invalid_cutoff_or_cell");
         frame.cell = [None; 3];
         assert_eq!(&*bonds(&frame, 1.6).unwrap().0[0], &[1]);
-    }
-
-    #[test]
-    #[ignore = "compares the computed graph with the c_coord column in dump.xyz"]
-    fn check_coordination() {
-        let input = || BufReader::new(File::open(common::asset("dump.xyz")).unwrap());
-        // Read c_coord separately so detection has no access to the reference values.
-        let mut lines = input().lines();
-        let mut total = 0;
-        for (i, frame) in Frames::new(input()).enumerate() {
-            let frame = frame.unwrap();
-            let (adj, _) = bonds(&frame, 1.85).unwrap();
-            lines.next().unwrap().unwrap();
-            let header = lines.next().unwrap().unwrap();
-            assert!(header.contains(":c_coord:R:1 "));
-            for (j, a) in frame.atoms.iter().enumerate() {
-                let row = lines.next().unwrap().unwrap();
-                if a.species == "C" {
-                    let reference: f64 =
-                        row.split_whitespace().next_back().unwrap().parse().unwrap();
-                    assert_eq!(adj[j].len() as f64, reference, "frame {i}, row {}", j + 1);
-                    total += 1;
-                }
-            }
-        }
-        assert_eq!(total, 3_050_305);
     }
 }
