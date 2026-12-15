@@ -1,6 +1,7 @@
 //! Compact trajectory records. The defect flag is independent of whether
 //! the remaining hexagonal mesh supplies a provisional lattice word.
-use super::{Analysis, Edge, MotifType, Rim};
+use super::{Analysis, Rim};
+use crate::{MotifType, lattice::Edge};
 
 /// Numbers of individual outer atoms, including any decorated members.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

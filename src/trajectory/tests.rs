@@ -1,4 +1,3 @@
-
 use super::{Format, Frame, Frames, xyz::header};
 use std::io::BufReader;
 

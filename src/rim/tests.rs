@@ -1,0 +1,266 @@
+use super::*;
+use super::{
+    bonds::{Neighbors, connect},
+    boundary::boundaries,
+    mesh::hexagons,
+    trace::Trace,
+    tube::tube_size,
+};
+use crate::Atom;
+
+#[test]
+fn tube_size_keeps_fused_pentagon_and_excludes_branched_chains() {
+    let mut graph = vec![Neighbors::default(); 32];
+    // A larger disconnected cycle without any hexagon is ineligible.
+    for i in 0..11 {
+        connect(&mut graph, i, (i + 1) % 11).unwrap();
+    }
+    assert_eq!(tube_size(&graph, &hexagons(&graph, None)), 0);
+    for start in [11, 17] {
+        for i in 0..6 {
+            connect(&mut graph, start + i, start + (i + 1) % 6).unwrap();
+        }
+    }
+    // Fused pentagon 17–23–24–25–18 shares an edge with the second
+    // hexagon. The other hexagon and the branched tail do not count.
+    for (u, v) in [
+        (17, 23),
+        (23, 24),
+        (24, 25),
+        (25, 18),
+        (24, 26),
+        (26, 27),
+        (27, 28),
+        (27, 29),
+    ] {
+        connect(&mut graph, u, v).unwrap();
+    }
+    assert_eq!(tube_size(&graph, &hexagons(&graph, None)), 9);
+    // Even when reached from a hexagon, the 11-cycle is a separate
+    // block with no witness edge. Reverse a face traversal to put its
+    // witness on a DFS back edge instead of the first tree edge.
+    connect(&mut graph, 0, 11).unwrap();
+    let mut faces = hexagons(&graph, None);
+    faces.last_mut().unwrap()[1..].reverse();
+    assert_eq!(tube_size(&graph, &faces), 9);
+}
+
+#[test]
+fn tube_size_excludes_pendant_rings_even_if_they_are_hexagons() {
+    let mut graph = vec![Neighbors::default(); 17];
+    for start in [0, 11] {
+        for i in 0..6 {
+            connect(&mut graph, start + i, start + (i + 1) % 6).unwrap();
+        }
+    }
+    // A triangle sharing vertex 0, a triangle on a single bond like
+    // growth.dump frame 496384, and a hexagon on another single bond.
+    for (u, v) in [
+        (0, 6),
+        (6, 7),
+        (7, 0),
+        (2, 8),
+        (8, 9),
+        (9, 10),
+        (10, 8),
+        (4, 11),
+    ] {
+        connect(&mut graph, u, v).unwrap();
+    }
+    let faces = hexagons(&graph, None);
+    assert_eq!(faces.len(), 2);
+    assert_eq!(tube_size(&graph, &faces), 6);
+}
+
+#[test]
+fn tube_size_tracks_nonmesh_bonds_in_the_cached_topology() {
+    let mut frame = Frame {
+        timestep: None,
+        cell: [None; 3],
+        atoms: (0..6)
+            .map(|i| {
+                let a = f64::from(i) * std::f64::consts::FRAC_PI_3;
+                Atom {
+                    species: "C".into(),
+                    pos: [a.cos(), a.sin(), 0.],
+                }
+            })
+            .collect(),
+    };
+    // A carbon and an iron directly above adjacent hexagon atoms.
+    for (i, species) in ["C", "Fe"].into_iter().enumerate() {
+        let [x, y, _] = frame.atoms[i].pos;
+        frame.atoms.push(Atom {
+            species: species.into(),
+            pos: [x, y, 1.],
+        });
+    }
+    let mut analyzer = Analyzer::default();
+    for (species, expected) in [("Fe", 6), ("C", 8), ("C", 8), ("Fe", 6)] {
+        frame.atoms[7].species = species.into();
+        let analysis = analyzer.analyze(&frame, 1.1).unwrap();
+        assert_eq!(analysis.hexagons, 1);
+        assert_eq!(analysis.tube_size(), expected);
+    }
+}
+
+#[test]
+fn four_outer_groups_invalidate_the_whole_rim() {
+    let runs = vec![5, 1, 1, 1, 5, 1, 1, 1];
+    let edge = Edge::from_labels(&[0, 3, 2, 1, 0, 3, 2, 1]).unwrap();
+    let trace = Trace::from_mesh(edge, runs, (1..=16).collect());
+    let Rim::FourOuter { groups } = &trace.rim else {
+        panic!("expected four_outer");
+    };
+    assert_eq!(groups, &[[2, 3, 4, 5], [10, 11, 12, 13]]);
+    let analysis = Analysis {
+        provisional: vec![(0, trace.provisional.unwrap())],
+        tube_size: 16,
+        hexagons: 8,
+        rims: vec![trace.rim],
+        mesh_degrees: Vec::new(),
+        outside: Vec::new(),
+    };
+    let report = analysis.edge_report(0).unwrap();
+    assert!(!report.valid());
+    assert_eq!(report.string, None);
+    assert_eq!(report.atoms, AtomCounts::default());
+    assert_eq!(report.klein, AtomCounts::default());
+    assert_eq!(report.length(), 8);
+    assert!(analysis.outer_edge_check(0).is_none());
+    assert!(analysis.rim_atoms(0).is_none());
+}
+
+#[test]
+fn outer_sum_checks_the_word_against_the_mesh() {
+    let mut analysis = Analysis {
+        provisional: Vec::new(),
+        tube_size: 8,
+        hexagons: 4,
+        rims: vec![Rim::Valid {
+            edge: Edge::from_labels(&[0, 1, 0, 1]).unwrap(),
+            runs: vec![3, 1, 3, 1],
+            atoms: (1..=8).collect(),
+        }],
+        mesh_degrees: vec![3, 2, 2, 3, 3, 2, 2, 3, 0, 0],
+        outside: vec![Neighbors::default(); 10],
+    };
+    let counts = analysis.outer_edge_check(0).unwrap();
+    assert_eq!(counts.other_outer_atoms, 0);
+    assert_eq!(counts.motif_sum(), 4);
+    assert_eq!(counts.difference(), 0);
+    assert!(analysis.outer_edge_check(1).is_none());
+    // A direct carbon is reported only at the outer position.
+    connect(&mut analysis.outside, 0, 8).unwrap();
+    connect(&mut analysis.outside, 1, 9).unwrap();
+    let sites = analysis.rim_atoms(0).unwrap();
+    assert!(sites[0].attached_rows.is_empty());
+    assert_eq!(sites[1].attached_rows, [10]);
+    assert_eq!(sites[1].klein, Some(KleinType::Armchair));
+    assert!(analysis.rim_atoms(1).is_none());
+    // Simulate an inconsistent measurement while keeping the word fixed.
+    analysis.mesh_degrees[1] = 3;
+    assert!(analysis.rim_atoms(0).is_none());
+    let changed = analysis.outer_edge_check(0).unwrap();
+    assert_eq!(changed.outer_edge_atoms, 3);
+    assert_eq!(changed.difference(), -1);
+}
+
+#[test]
+fn rejects_chords_and_shared_vertices_without_a_shared_bond() {
+    let mut adj = vec![Neighbors::default(); 6];
+    for (i, row) in adj.iter_mut().enumerate() {
+        row.push((i + 5) % 6);
+        row.push((i + 1) % 6);
+    }
+    assert_eq!(hexagons(&adj, None), [[0, 1, 2, 3, 4, 5]]);
+    adj[0].push(3);
+    adj[3].push(0);
+    assert!(hexagons(&adj, None).is_empty());
+    let faces = [[0, 1, 2, 3, 4, 5], [0, 6, 7, 8, 9, 10]];
+    let mut graph = vec![Neighbors::default(); 11];
+    for face in &faces {
+        for i in 0..6 {
+            connect(&mut graph, face[i], face[(i + 1) % 6]).unwrap();
+        }
+    }
+    assert!(matches!(
+        boundaries(&faces, &mut graph),
+        Err("nonmanifold_hexagons")
+    ));
+}
+
+#[test]
+fn local_search_matches_fresh_dfs_for_insertions_deletions_and_chords() {
+    // Two disjoint six-rings. The edge 2--3 is as far from root 0
+    // as a cycle edge can be. Vertex 12 is an external neighbor.
+    let mut graph = vec![Neighbors::default(); 13];
+    for base in [0, 6] {
+        for i in 0..6 {
+            connect(&mut graph, base + i, base + (i + 1) % 6).unwrap();
+        }
+    }
+    let mut previous = None;
+    for change in [
+        None,
+        Some((2, 3)),
+        Some((2, 4)),
+        Some((3, 12)),
+        Some((7, 11)),
+        None,
+    ] {
+        let mut adj = graph.clone();
+        if let Some((a, b)) = change {
+            if adj[a].contains(&b) {
+                for (u, v) in [(a, b), (b, a)] {
+                    let old = adj[u];
+                    adj[u] = Neighbors::default();
+                    for &w in &old {
+                        if w != v {
+                            adj[u].push(w);
+                        }
+                    }
+                }
+            } else {
+                connect(&mut adj, a, b).unwrap();
+            }
+        }
+        let faces = hexagons(&adj, previous.as_ref());
+        assert_eq!(faces, hexagons(&adj, None));
+        let mut outside = adj.clone();
+        let mesh = boundaries(&faces, &mut outside).unwrap();
+        let tube_size = tube_size(&adj, &faces);
+        previous = Some(Topology {
+            bonds: adj,
+            faces,
+            tube_size,
+            mesh,
+            outside,
+        });
+    }
+}
+
+#[test]
+fn strict_cutoff_and_periodic_network() {
+    let mut frame = Frame {
+        timestep: None,
+        cell: [Some(6.), None, None],
+        atoms: (0..4)
+            .map(|i| Atom {
+                species: "C".into(),
+                pos: [1.5 * f64::from(i), 0., 0.],
+            })
+            .collect(),
+    };
+    assert!(
+        bonds(&frame, 1.5)
+            .unwrap()
+            .0
+            .iter()
+            .all(|row| row.is_empty())
+    );
+    assert_eq!(bonds(&frame, 1.6).unwrap_err(), "periodic_network");
+    assert_eq!(bonds(&frame, 3.).unwrap_err(), "invalid_cutoff_or_cell");
+    frame.cell = [None; 3];
+    assert_eq!(&*bonds(&frame, 1.6).unwrap().0[0], &[1]);
+}

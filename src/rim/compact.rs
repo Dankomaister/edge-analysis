@@ -1,7 +1,7 @@
 //! Pair search when direct coordinate differences already give the nearest
 //! image. Group eight comparisons to let LLVM vectorize without changing the
 //! arithmetic, strict cutoff, or order in which neighbors are appended.
-use super::{Graph, Neighbors, Point, connect};
+use super::bonds::{Graph, Neighbors, Point, connect};
 
 pub(super) fn bonds(xyz: &[Point], carbons: &[usize], cutoff2: f64) -> Result<Graph, &'static str> {
     #[cfg(target_arch = "x86_64")]
@@ -95,8 +95,8 @@ mod tests {
             });
             let xyz: Vec<_> = frame.atoms.iter().map(|a| a.pos).collect();
             let expected =
-                super::super::periodic_bonds(frame.cell, 1.85, xyz.clone(), &carbons).unwrap();
-            assert_eq!(super::super::bonds(&frame, 1.85).unwrap(), expected);
+                crate::rim::bonds::periodic_bonds(frame.cell, 1.85, xyz.clone(), &carbons).unwrap();
+            assert_eq!(crate::rim::bonds::bonds(&frame, 1.85).unwrap(), expected);
             assert_eq!(pairs(&xyz, &carbons, 1.85 * 1.85).unwrap(), expected.0);
         }
     }
