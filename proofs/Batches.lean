@@ -1,6 +1,7 @@
 import Std
 
-/-! File indices in src/main.rs. A batch starts at an arbitrary frame,
+/-! Global frame selection in src/cli/options.rs and src/pipeline/.
+A batch starts at an arbitrary frame,
 including when a simulation restarts at a lower timestep. -/
 namespace SWCNT.Batches
 

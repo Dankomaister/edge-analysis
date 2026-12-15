@@ -1,7 +1,7 @@
 import Std
 
 /-!
-Exact lattice arithmetic for SWCNT_edge_vectors.md. All labels are modulo
+Exact lattice arithmetic for docs/edge-vectors.md. All labels are modulo
 six. The lists are oriented, i.e. choosing a different starting atom is
 allowed, but reversing the path or reflecting the basis is not a shift.
 -/
@@ -370,4 +370,3 @@ example : chiral [0,0,1,1,0,5,1,1,3,2,0,1,1,0,1,0,4,5] = (6, 5) := by decide
 example : normSq (6, 5) = 91 := by decide
 
 end SWCNT
-

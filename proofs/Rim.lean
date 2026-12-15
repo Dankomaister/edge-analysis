@@ -1,7 +1,7 @@
 import Lattice
 
 /-!
-The ideal honeycomb model behind the walk in src/rim.rs. Lengths use
+The ideal honeycomb model behind the walk in src/rim/trace.rs. Lengths use
 the lattice constant as unit. Multiplying both lattice coordinates by
 three makes the carbon vertices integral. Local adjacency is assumed to
 be that of an ideal honeycomb, even when the observed atoms are displaced.
@@ -243,7 +243,7 @@ theorem start_independent (i j r u : Label) (xs ys : List Nat)
   obtain ⟨_, hs⟩ := cut i j xs ys h
   exact normalized_eq hs h₁ h₂
 
-/-! Coordinate system for examples/unroll.rs. In scaled Cartesian
+/-! Coordinate system for an unrolled rim diagram. In scaled Cartesian
 coordinates (x,y) represents (x,√3 y) on a screen with y pointing down.
 The common divisor √(a²+3b²) is omitted in these exact identities. -/
 def screen (c p : Vec) : Vec :=

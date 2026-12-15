@@ -269,7 +269,7 @@ theorem valid_iff (s : Edge) :
     rw [← legal_decode, wordDegrees, decode_walk i ks hl hb, walk_length]
     exact ⟨hl, (degree_counts ks hl hb).1⟩
 
--- The first circuit in dump.xyz, retaining the last-to-first turn.
+-- The first circuit in the illustrated guide, including the last-to-first turn.
 example : decode [0,0,0,1,1,0,0,0,1,1,0,0,1,1,1,1] =
     [2,2,3,2,1,2,2,3,2,1,2,3,2,2,2,1] := by decide
 example : wordDegrees [0,1,0,1] = [3,2,2,3,3,2,2,3] := by decide
