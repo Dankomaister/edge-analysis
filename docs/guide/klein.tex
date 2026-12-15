@@ -1,0 +1,72 @@
+\chapterpage{CARBON ATTACHMENTS}{src/rim/sites.rs\enspace / \enspace Analysis::rim\_atoms\qquad proofs/Klein.lean}{Klein sites on the outer edge}{klein}
+\lead{The vector word gives the Z, A or H label. Rust checks the coordinates for an attached carbon at each outer atom, even within a shared motif.}
+
+\sub{Which bond counts?}
+For an outer atom $u$ on a valid rim, let $N_{\rm C}(u)$ list its carbon neighbors within the bond cutoff ($r<1.85\A$ by default). Let $N_6(u)$ contain the neighbors joined to $u$ by a bond in at least one hexagon. The two mesh bonds at $u$ include any bonds to its motif partners.
+\[
+  D(u)=N_{\rm C}(u)\setminus N_6(u),\qquad
+  u\text{ is a Klein site}\ \Longleftrightarrow\
+  \mathrm{label}(u)\in\{\mathrm{Z,A,H}\}\ \text{and}\ D(u)\ne\varnothing .
+\]
+A single carbon, a dimer and a longer chain all give the same answer. Rust records only the directly attached rows in $D(u)$. Even if two such bonds occur, $u$ counts once.
+
+\sub{All three types in frame 586}
+\definecolor{Gold}{HTML}{FFC441}
+\definecolor{Ochre}{HTML}{815112}
+\panel{\begin{tikzpicture}[x=1.14cm,y=1.14cm]
+ \foreach \x/\titletext/\k/\leftrow/\rightrow/\extra/\motif in {
+   0/Klein zigzag/2/319/332/324/17,
+   4.75/Klein armchair/3/304/206/204/3,
+   9.5/Klein protruding hexagon/4/166/334/202/15}{
+   \begin{scope}[shift={(\x,0)}]
+     \node[strong] at (0,2.77){\titletext};
+     \node[lab] at (0,-1.45){Motif \motif};
+     \pgfmathsetmacro{\startangle}{90+30*\k}
+     \pgfmathsetmacro{\firstangle}{\startangle-60}
+     \path[mesh] (\startangle:1) \foreach \i in {1,...,5}{--({\startangle-60*\i}:1)} -- cycle;
+     \draw[Slate,line width=1.5pt] (\startangle:1)
+        \foreach \i in {1,...,\k}{--({\startangle-60*\i}:1)};
+     \draw[Ochre,line width=1.7pt] (\firstangle:1)--(\firstangle:2);
+     \node[tip,fill=Gold!25,draw=Ochre] at (\firstangle:2){\extra};
+     \node[back,fill=Line!30] at (\startangle:1){\leftrow};
+     \node[back,fill=Line!30] at ({180-\startangle}:1){\rightrow};
+     \ifnum\k=2
+       \node[tip] at (90:1){296};
+       \node[strong] at (0,-.17){Z};
+     \else
+       \ifnum\k=3
+         \draw[Rust,pairbond] (120:1)--(60:1);
+         \node[ac] at (120:1){199};
+         \node[ac] at (60:1){168};
+         \node[strong,text=Rust] at (0,-.17){A\enspace A};
+       \else
+         \draw[Teal,pairbond] (150:1)--(90:1)--(30:1);
+         \node[protrusion] at (150:1){305};
+         \node[protrusion] at (90:1){182};
+         \node[protrusion] at (30:1){191};
+         \node[strong,text=Teal] at (0,-.17){H\enspace H\enspace H};
+       \fi
+     \fi
+     \path[fill=Gold,draw=Ochre,line width=.9pt] (\firstangle:1) ++(.26,.41)
+       -- ++(.15,-.15)-- ++(-.15,-.15)-- ++(-.15,.15)--cycle;
+   \end{scope}
+ }
+\end{tikzpicture}}
+\figcap{FIG. 17}{Gold diamonds mark the three Klein sites. Gold circles show the directly attached carbon rows. Each sketch shows one motif and its two flanking inner atoms. Row 305 has H partner 182 and attached carbon 202. Only 305 qualifies among the three H atoms.}
+
+\sub{Tell partners and attachments apart}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}clrrl@{}}
+\toprule
+\headrow Label&\headrow \code{klein_type}&\headrow Row&\headrow Partner&\headrow Attached row\\
+\midrule
+Z&\code{klein_zigzag}&296&&324\\
+A&\code{klein_armchair}&199&168&204\\
+H&\code{klein_protruding_hexagon}&305&182&202\\
+\bottomrule
+\end{tabular*}
+\endgroup
+
+The partner belongs to the same motif. The attached row lies outside the hexagon mesh. The armchair member at row 168 has the same A label as row 199. Only row 199 carries an extra carbon, so this motif contributes two A atoms and one Klein armchair site.
+\vfill
+\takeaway{Try a synthetic structure.}{Use \code{-i tests/fixtures/rims.xyz --frame 0 --klein}. Row 52 has H partners 51 and 53 and an attachment at row 54. Switch to \code{--atoms} to see all sites. A vector sequence alone cannot supply attachments.}

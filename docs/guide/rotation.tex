@@ -1,0 +1,33 @@
+\chapterpage{3D GEOMETRY}{src/rim/trace.rs\enspace / \enspace triple\qquad proofs/Orientation.lean\qquad tests/tubes.rs}{Can the tube point in any direction?}{rotation}
+\lead{Yes. The code uses local geometry. A finite tube can point in any direction if the rotation preserves its bonds and periodic contacts.}
+
+\panel{\projection{.83\linewidth}{views}}
+\figcap{FIG. 7}{The red pentagon in frame 2307 has the same five bonds in both views. The drawings show the carbon atoms in the hexagon mesh and the pentagon.}
+
+\sub{What stays the same under rotation?}
+With the same bonds and atom order, the code finds the same loops and return paths. Frame 2307 retains a defect flag. Frame 2308 receives a valid word using the score $T$ on \guidepage{turns}.
+
+Move each point, including $H$ and $O$, by $x\mapsto Rx+t$. Translation cancels in each difference. For a proper rotation $\det(R)=+1$, so each contribution to $T$ is unchanged.
+\[
+ \det\!\big(R(B-A),R(H-A),R(A-O)\big)
+      = \det(R)\,t_{AB} = t_{AB}.
+\]
+The theorem \code{rigid_total} proves this for the sum in exact arithmetic. A mirror reflection changes the sign and can exchange the chiral indices.
+
+\sub{A numerical check on both outcomes}
+A separate validation applied 1,000 rotations per frame about three axes. It checked each orientation twice, first at the center of the $100\A$ box and then wrapped across its periodic faces.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrl@{}}
+ \toprule
+ \headrow Frame &\headrow C--C bonds&\headrow Centered matches&\headrow Wrapped matches&\headrow Ring rows or edge word\\
+ \midrule
+ 2307&361&1,000/1,000&1,000/1,000&\word{150 199 183 159 301}\\
+ 2308&359&1,000/1,000&1,000/1,000&\word{0000100111011101}\\
+ \bottomrule
+\end{tabular*}
+\endgroup
+
+All 4,000 copies preserved the bond decisions and rim records. The largest change in a C--C distance was $2.84\times10^{-14}\A$, below the $10^{-12}\A$ test tolerance.
+\vfill
+\takeaway{Periodic cells.}{Unwrap a split molecule before rotating it, then wrap it into the target cell. The reader accepts diagonal cells. Rotating a structure in a fixed cell can change contacts with periodic copies. Bonds very near the cutoff can also change through rounding.}

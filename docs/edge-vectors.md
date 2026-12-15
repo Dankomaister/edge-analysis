@@ -139,7 +139,7 @@ $$
 =\operatorname{atan2}(\sqrt{3}\,m,2n+m).
 $$
 
-In the conventional sector $n\ge m\ge0$ with $n>0$, the angle ranges from $0^\circ$ for a zigzag tube $(n,0)$ to $30^\circ$ for an armchair tube $(n,n)$.
+In the conventional sector $n\ge m\ge0$ with $n>0$, the angle ranges from $0^\circ$ for a zigzag tube $(n,0)$ to $30^\circ$ for an armchair tube $(n,n)$. The [trajectory analysis](method.md#encoding-the-rim) preserves handedness by choosing $n>0$ and $m\ge 0$ through rotations alone. Its angle can therefore exceed $30^\circ$ when $m>n$.
 
 ## 4. Different edge configurations of a $(6,5)$ tube
 
@@ -158,3 +158,5 @@ $$
 $$
 
 The fourth uses all six directions and gives $n=6-1-1+2=6$ and $m=7+1-1-2=5$. All four configurations have the same chiral vector, circumference $a\sqrt{91}$ and chiral angle $\theta\approx26.996^\circ$.
+
+The lattice sum exists for any digit word. Decoding [boundary atoms](method.md#from-steps-to-atoms) also requires positive exposed runs and zero net turn. The last word has two turns with zero exposed sides, so the atom decoder rejects it.

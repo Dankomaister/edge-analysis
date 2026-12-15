@@ -1,0 +1,49 @@
+\chapterpage{TRAJECTORY OUTPUT}{src/rim/report.rs\enspace $\cdot$\enspace src/output/table.rs\enspace $\cdot$\enspace proofs/EdgeReport.lean}{Read the space-separated report}{report}
+\lead{Each letter in \code{string} represents one physical outer motif. The six count columns measure individual atoms. Frame 586 of \code{dump.xyz} shows why that distinction matters.}
+
+\sub{One record, shown in two parts}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+\code{timestep}&\code{configuration}&\code{string}&\code{chirality}&\code{tube_size}&\code{length}\\
+\midrule
+29300000&\word{>00100101010021101}&\word{ZAZAAAZHZA}&$(8,8)$&243&17\\
+\bottomrule
+\end{tabular*}\par
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+\code{N_A}&\code{N_Z}&\code{N_H}&\code{N_kA}&\code{N_kZ}&\code{N_kH}&\code{valid}\\
+\midrule
+10&4&3&1&1&1&1\\
+\bottomrule
+\end{tabular*}
+\endgroup
+
+\sub{Follow the outer atoms in rim order}
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+\foreach \x/\size/\label/\shade in {0/1/Z/Teal,1/2/A/Rust,3/1/Z/Teal,4/2/A/Rust,6/2/A/Rust,8/2/A/Rust,10/1/Z/Teal,11/3/H/Blue,14/1/Z/Teal,15/2/A/Rust}{
+ \fill[\shade!9,rounded corners=3pt] ({.94*\x+.035},-.34) rectangle ({.94*(\x+\size)-.035},1.06);
+ \node[strong,text=\shade] at ({.94*(\x+.5*\size)},.78) {\label};
+ \pgfmathtruncatemacro{\limit}{\size-1}
+ \foreach \i in {0,...,\limit}{\fill[\shade] ({.94*(\x+\i+.5)},.17) circle (4.6pt);}
+}
+\foreach \x/\row/\attached in {1/199/204,11/305/202,14/296/324}{
+ \draw[Ink,thick] ({.94*(\x+.5)},-.02)--++(0,-.55);
+ \draw[draw=Ink,fill=white,thick] ({.94*(\x+.5)},-.61) circle (4.4pt);
+ \node[lab,text=Ink] at ({.94*(\x+.5)},-1.10) {\row\,$\to$\,\attached};
+}
+\end{tikzpicture}}
+\figcap{FIG. 18}{Filled dots are outer atoms. Each open dot is the first carbon attached to a Klein site. The labels give the two input rows. One of the three H atoms has an attachment, so \code{N_H} is 3 and \code{N_kH} is 1.}
+
+An exposed run with $k$ sides starts with one inner atom. The other $k-1$ atoms form an outer motif when $k>1$. Skip the inner atoms and keep the order of the canonical word. Five pairs, four zigzag sites and one protrusion give
+\[
+  \text{length}=2\,\#\mathrm A+\#\mathrm Z+3\,\#\mathrm H=10+4+3=17.
+\]
+The \code{four_outer} status preserves the diagnostic word. Use \mbox{\code{--four-outer-xyz -o path.xyz}} to export full snapshots. The comment gives the global index after filtering (\code{frame}), the original index within the source file (\code{local_frame}) and the four atom rows (\code{outer_rows}). The export includes every species in the original row order.
+
+\sub{Which carbons belong to the tube?}
+The code selects the largest carbon block containing a hexagon that stays connected after any one vertex is removed. This includes fused cap and interface rings. A triangle that hangs from one site through a single bond contributes no additional tube atoms. The original site remains part of the tube.
+
+\textbf{Continuous time.} A skipped copy adds no time. On \guidepage{lammps}, raw step 0 repeats the structure at step 117. The next raw step, 3, gives continuous time 120. A reset with changed geometry advances by the previous interval. Without timestamps, time starts at zero and advances by one per retained frame.
+\vfill
+\takeaway{Check \code{valid} first.}{For \code{valid=0}, the string is \code{None} and all six counts are zero. A provisional word, chirality and length can describe the remaining hexagonal mesh. These rows do not enter configuration statistics.}

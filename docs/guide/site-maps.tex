@@ -1,0 +1,51 @@
+% Polar diagrams encode the cyclic list, with one equally spaced mark
+% per observation. Each inner sector spans exactly one decoded run.
+\newcommand{\runsector}[3]{%
+  \pgfmathsetmacro{\fromangle}{90-11.25*#1}
+  \pgfmathsetmacro{\toangle}{90-11.25*#2}
+  \ifnum#3=0\def\runink{Teal}\else\def\runink{Blue}\fi
+  \path[fill=\runink!10,draw=white,line width=1.2pt]
+    (\fromangle:3.18) arc (\fromangle:\toangle:3.18) --
+    (\toangle:2.33) arc (\toangle:\fromangle:2.33) -- cycle;
+  \node[dir,fill=\runink,minimum size=12pt] at ({(\fromangle+\toangle)/2}:2.72){#3};}
+\newcommand{\ringpair}[2]{%
+  \draw[pairbond,#2] ({84.375-11.25*#1}:3.58) -- ({73.125-11.25*#1}:3.58);}
+\newcommand{\ringsite}[3]{%
+  \node[#3,minimum size=14.7pt,inner sep=.1pt,line width=.9pt,
+     font=\sffamily\bfseries\fontsize{7.8}{8}\selectfont] at ({84.375-11.25*#1}:3.58){#2};}
+\newcommand{\circuitmap}[2]{%
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \draw[Slate,line width=1pt] (84.375:3.58)
+      \foreach \p in {1,...,31}{--({84.375-11.25*\p}:3.58)} -- cycle;
+    \input{figures/atoms-#1.tex}
+    \draw[Ink,-{Stealth[length=5pt]},line width=1pt] (117:1.75) arc (117:63:1.75);
+    \draw[Ink,line width=1.1pt] (90:2.26)--(90:3.25);
+    \node[strong,font=\sffamily\bfseries\large] at (0,.5){Frame #1};
+    \node[font=\ttfamily\bfseries\small,text=Ink] at (0,-.12){#2};
+    \node[lab] at (0,-.72){16 steps\enspace$\cdot$\enspace32 atoms};
+  \end{tikzpicture}}
+\chapterpage{ATOM MAPS}{src/atoms.rs\enspace $\cdot$\enspace src/rim/sites.rs\qquad tests/annotations.rs}{Same chirality, different local sites}{circuits}
+\lead{The first and last frames each contain eight 0s and eight 1s. Their order determines how the 16 outer edge atoms divide between Z and A.}
+
+\panel{\circuitmap{0}{0001100011001111}\hfill\circuitmap{10000}{0101010101010101}}
+\panel{\dotkey{Rust}{A, armchair}\hspace{6mm}\tikz[baseline=-0.5ex]\draw[draw=Slate,thick,fill=white] (0,0) circle (3.4pt);\hspace{4pt}{\sffamily\small Z, zigzag}\hspace{6mm}\tikz[baseline=0pt]\draw[draw=Violet,thick,fill=Violet!12] (0,0) rectangle (6.6pt,6.6pt);\hspace{4pt}{\sffamily\small Anti-armchair pair}\hspace{6mm}\tikz[baseline=0pt]\draw[draw=Slate,thick,fill=white] (0,0) rectangle (6.6pt,6.6pt);\hspace{4pt}{\sffamily\small Anti-zigzag site}}
+\figcap{FIG. 13}{Read clockwise from the top mark. Each sector spans a run and gives its incoming label. The circles and squares show XYZ rows for outer and inner edge atoms respectively. Spacing shows order only.}
+
+\sub{Follow a run around each rim}
+In frame 0, the first two labels are \word{00}. The first sector has $k_0=2$ and covers rows 354 and 338. Row 338 lies between squares 354 and 331, so it is a zigzag tip. Across the cut, the two squares 356 and 354 form an anti-armchair pair.
+
+In frame 10000, the first two labels are \word{01}. The first sector has $k_0=3$ and covers rows 153, 307 and 180. The last two form an armchair pair. Alternating \word{01} and \word{10} turns repeat the degree block \word{3223} eight times. The final 3 pairs with the first 3 across the cut.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+ \toprule
+ \headrow Frame &\headrow Z atoms&\headrow A atoms&\headrow H atoms&\headrow Inner edge atoms&\headrow Total\\
+ \midrule
+ 0&10&6&0&16&32\\
+ 10000&0&16&0&16&32\\
+ \bottomrule
+\end{tabular*}
+\endgroup
+\figcap{READING THE COUNTS}{On the left, six orange A atoms form three pairs. On the right, the 16 circles carry A. In both diagrams all squares are unlabeled, including members of anti-zigzag sites and anti-armchair pairs.}
+\vfill
+\takeaway{Row 338 is a Klein zigzag.}{The distance test connects it to rows 354, 331 and 314. Only the bond to 314 belongs to no hexagon. This gives \code{c_coord} 3 and \code{mesh_degree} 2. See \guidepage{klein}.}

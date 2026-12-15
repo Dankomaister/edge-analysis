@@ -1,0 +1,223 @@
+\chapterpage{INPUT}{src/trajectory/xyz.rs\enspace $\cdot$\enspace src/rim/bonds.rs\enspace $\cdot$\enspace proofs/Periodic.lean}{From coordinates to carbon bonds}{bonds}
+\lead{The code checks which carbons are close enough to bond. A pair can be neighbors even when the box boundary separates their recorded positions.}
+
+\sub{Read the frame data}
+The iterator \code{Frames} detects XYZ or LAMMPS text (\guidepage{lammps}). In \code{dump.xyz}, each frame starts with an atom count and a comment carrying the timestep and cell. There are 147 Fe and 305 C atoms in a periodic cube of side $100\A$. The graph uses the species and three position columns.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+\headrow Atom row &\headrow Species&\headrow $x$ (\AA)&\headrow $y$ (\AA)&\headrow $z$ (\AA)&\headrow Recorded degree\\
+\midrule
+354 &C&50.0827&59.7426&50.9966&3\\
+338 &C&50.8820&58.6805&50.4570&3\\
+331 &C&52.2242&58.7673&50.7185&3\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\figcap{FRAME 0}{The first three rows in the reported boundary order. The recorded degree \code{c_coord} is available for comparison. The analyzer builds its own bond list.}
+
+\sub{Test the nearest periodic image}
+For a pair of carbons $p,q$, let $\Delta_\alpha=r_{q,\alpha}-r_{p,\alpha}$ on axis $\alpha$. In a periodic direction of length $D_\alpha$, subtract the nearest whole number of box lengths. In an open direction use the original difference.
+\[
+ \delta_\alpha =
+ \begin{cases}
+ \Delta_\alpha-D_\alpha\,\operatorname{round}(\Delta_\alpha/D_\alpha), &\text{periodic},\\
+ \Delta_\alpha, &\text{open}.
+ \end{cases}
+ \qquad
+ p\sim q\ \Longleftrightarrow\
+ \sum_{\alpha=x,y,z}\delta_\alpha^2 < r_c^2 .
+\]
+\panel{\begin{tikzpicture}[x=1.14cm,y=1cm]
+ \fill[Wash] (0,-.38) rectangle (10,.38);
+ \draw[Line] (-1.6,0)--(11.45,0);
+ \foreach \x in {0,10}{\draw[Slate,dashed] (\x,-.55)--(\x,1.14);}
+ \foreach \x/\name in {0/0,10/10}{\node[lab,below] at (\x,-.52){\name\,\AA};}
+ \draw[Slate,{Stealth[length=4pt]}-{Stealth[length=4pt]}] (.6,.67)--(9.2,.67)
+ node[midway,above,lab]{Direct separation \enspace $8.6\A$};
+ \draw[draw=Rust,very thick] (-.8,0)--(.6,0);
+ \foreach \x in {.6,9.2}{\fill[Teal] (\x,0) circle(3.8pt);}
+ \draw[Rust,line width=1.2pt,fill=white] (-.8,0) circle(3.8pt);
+ \node[strong] at (-.8,.4){$q'$};
+ \node[strong] at (.6,.4){$p$};
+ \node[strong] at (9.2,.4){$q$};
+ \draw[Rust,thin] (.1,-.15)--(.1,-.3)--(1.7,-.64);
+ \node[lab,right,text=Rust] at (1.7,-.64){Nearest image \enspace $1.4\A$};
+\end{tikzpicture}}
+\figcap{FIG. 1}{In this example, $p$ is at $0.6\A$ and $q$ is at $9.2\A$ in a $10\A$ cell. The copy $q'$ is at $-0.8\A$. The pair passes the default $1.85\A$ cutoff when the other coordinates coincide.}
+
+\sub{Build a graph and unwrap it}
+Each accepted pair enters both neighbor lists. The search costs $O(N_{\mathrm C}^2)$ per frame. When wrapping is possible, the code follows bonds in each component and adds the nearest-image displacements. This keeps bonded sites together for ring centers. The code skips this step when direct differences already give the nearest image. Cells must be diagonal with periodic lengths greater than $2r_c$.
+\vfill
+\takeaway{Two different lengths.}{The cutoff $r_c=1.85\A$ controls which bonds exist. The ideal bond length $\CC=1.42\A$ converts an inferred lattice vector to physical size on \guidepage{geometry}.}
+
+\chapterpage{TOPOLOGY}{src/rim/mesh.rs\enspace $\cdot$\enspace src/rim/boundary.rs}{Which bonds form the rim?}{faces}
+\lead{The code traces the last complete hexagons. Attaching a carbon chain can change an atom's coordination without extending that boundary.}
+
+\sub{Find six-membered rings}
+A depth-first search follows distinct bonded atoms. A path qualifies when its sixth atom connects back to its first and no extra bond joins nonconsecutive atoms. Such an extra bond is a \emph{chord}. The search keeps one traversal per ring. It must start at the smallest atom index and visit the smaller of its two ring neighbors next.
+
+\panel{\begin{tikzpicture}[x=1.24cm,y=1.24cm]
+\begin{scope}[shift={(1.2,0)}]
+ \foreach \x/\name in {0/F_1,1.732/F_2}{
+   \path[cell] (\x,0) ++(30:1) \foreach \a in {90,150,210,270,330}{--({\x+cos(\a)},{sin(\a)})} --cycle;
+   \node[strong] at (\x,0){$\name$};
+ }
+ \draw[boundary] (0,1)--(-.866,.5)--(-.866,-.5)--(0,-1)--(.866,-.5)--(1.732,-1)--(2.598,-.5)--(2.598,.5)--(1.732,1)--(.866,.5)--cycle;
+ \draw[Teal,line width=2pt] (.866,.5)--(.866,-.5);
+ \draw[Slate,densely dashed,thick] (2.598,.5)--(3.464,1)--(4.33,.5);
+ \foreach \p in {(0,1),(-.866,.5),(-.866,-.5),(0,-1),(.866,-.5),(1.732,-1),(2.598,-.5),(2.598,.5),(1.732,1),(.866,.5),(3.464,1),(4.33,.5)}
+    \fill[Ink] \p circle (2.3pt);
+ \node[lab,text=Rust,anchor=east] at (-.39,1.23){One face};
+ \draw[guide] (-.62,1.09)--(-.51,.71);
+ \node[lab,text=Teal] at (.866,-1.43){Two faces};
+ \draw[guide] (.866,-1.19)--(.866,-.12);
+ \node[lab] at (3.9,-.47){No face};
+ \draw[guide] (3.9,-.25)--(3.9,.75);
+\end{scope}
+\draw[Line] (6.34,-1.47)--(6.34,1.5);
+\begin{scope}[shift={(8.4,.15)}]
+ \draw[Slate,thick] (30:1) \foreach \a in {90,150,210,270,330}{--(\a:1)} --cycle;
+ \draw[Berry,line width=1.6pt] (150:1)--(330:1);
+ \foreach \a in {30,90,...,330}\fill[Ink] (\a:1) circle (2.3pt);
+ \node[lab,text=Berry] at (0,-1.52){Chorded cycle rejected};
+\end{scope}
+\end{tikzpicture}}
+\figcap{FIG. 2}{Left, the ten orange bonds form the perimeter of two hexagons. The shared bond and the attached chain stay out of the walk. Right, an extra internal bond disqualifies this six-cycle.}
+
+\sub{Count the faces that own each bond}
+The code stores each ring bond under its sorted pair of endpoints. On frame 0, the search finds 99 hexagons and 354 carbon bonds. Of those bonds, 261 belong to two faces and 21 belong to none. The other \textbf{72 exposed bonds} each have one owner. They connect into six loops. Each vertex on a loop must have exactly two exposed neighbors.
+
+\sub{Test each closed loop}
+Let $B$ count its exposed bonds and $L$ count the changes of face around it, including the last-to-first transition. Every change gives a step between two hexagon centers. A rim with no net turn satisfies $B-2L=0$, as derived on \guidepage{turns}.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
+\toprule
+\headrow Boundary &\headrow Loops&\headrow $B$&\headrow $L$&\headrow $B-2L$&\headrow Decision\\
+\midrule
+Tube near Fe &1&32&16&0&\textcolor{Teal}{Check interface}\\
+Larger cap loop &1&20&12&$-4$&Reject\\
+Smaller cap loops &4&5&5&$-5$&Reject each\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\figcap{FRAME 0}{Counts are per loop. Together the six loops account for $32+20+4\times5=72$ bonds. The first loop passes the interface check on \guidepage{interface} and proceeds to orientation.}
+\vfill
+\takeaway{What counts as an edge.}{A loop can run along defects in the cap because the mesh includes only six-membered faces. Checking the turn prevents the code from calling every gap in that mesh a tube rim.}
+
+\input{interface}
+\input{decision}
+
+\chapterpage{RECONSTRUCTION}{src/rim/trace.rs\enspace / \enspace trace\qquad src/lattice.rs\enspace / \enspace Edge::from\_runs}{From exposed sides to directions}{turns}
+\lead{The positions tell the code which way to follow the loop. The connectivity gives each turn in exact multiples of $60^\circ$.}
+
+\sub{Choose the traversal seen from outside}
+For a directed boundary bond $A\to B$, let $H$ be its hexagon's center and $O$ the centroid of the loop atoms. The cross product of the bond with the vector toward the face gives a local normal. Compare it with the outward estimate $A-O$ and add over the loop.
+\[
+ t_{AB}=\big[(B-A)\times(H-A)\big]\cdot(A-O),\qquad
+ T=\sum_{A\to B}t_{AB}.
+\]
+\begin{minipage}[c]{.39\linewidth}
+\centering
+\begin{tikzpicture}[x=1.15cm,y=1.15cm]
+ \path[cell] (0:1.28) \foreach \a in {60,120,...,300}{--(\a:1.28)} --cycle;
+ \draw[arrow,draw=Rust] (-.64,1.108)--(.64,1.108);
+ \draw[arrow] (-.64,1.108)--(0,.04);
+ \fill[Ink] (-.64,1.108)circle(2pt) (.64,1.108)circle(2pt) (0,0)circle(2pt);
+ \node[above,strong] at (-.64,1.108){$A$};
+ \node[above,strong] at (.64,1.108){$B$};
+ \node[below,strong] at (0,-.04){$H$};
+ \node[text=Teal] at (.52,.56){$\otimes$};
+ \node[lab] at (0,-1.5){Exterior view};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.58\linewidth}
+Choose $T<0$ so the graphene lies to the right. In the sketch the normal points into the page ($\otimes$). Reversing the loop negates $T$, so the code reverses the order and swaps each bond's endpoints when $T>0$.
+
+Frame 0 gives $T\approx-305.20\,\text{\AA}^3$ after orientation. When $|T|\le 10^{-8}\sum |t_{AB}|$ or the total is nonfinite, the orientation is ambiguous. A known interface defect still takes precedence.
+\end{minipage}
+
+\sub{Turn once per visited hexagon}
+A \emph{run} consists of $k_j$ consecutive exposed sides of the same hexagon. Label $s_j$ denotes the incoming step. Number side normals clockwise from 0 to 5. The entry side points back along $s_j+3$. Pass the $k_j$ exposed sides and cross the next side.
+\[
+ \boxed{\quad s_{j+1}=(s_j+3+k_j+1)\bmod 6=(s_j+k_j-2)\bmod 6 .\quad}
+\]
+\panel{\begin{tikzpicture}[x=1.08cm,y=1.08cm]
+\foreach \x/\k/\ang/\out/\turn in {0/1/60/5/{-60},5.05/2/0/0/{0},10.1/3/-60/1/{+60}}{
+ \begin{scope}[shift={(\x,0)}]
+ \path[cell] (30:1) \foreach \a in {90,150,...,330}{--(\a:1)} --cycle;
+ \foreach \j in {1,...,\k}{
+   \draw[boundary,line width=2.2pt] ({210-60*\j}:1)--({150-60*\j}:1);
+ }
+ \draw[arrow] (-1.73,0)--(-.09,0);
+ \draw[arrow,draw=Blue] (0,0)--(\ang:1.52);
+ \fill[Ink] (0,0) circle (1.9pt);
+ \node[strong,text=Teal] at (-1.38,.29){0};
+ \node[strong,text=Blue] at (\ang:1.82){\out};
+ \node[strong] at (0,-2.16){$k=\k$\enspace $\Delta=\turn^\circ$};
+ \end{scope}
+}
+\end{tikzpicture}}
+\figcap{FIG. 6}{Each green arrow enters with label 0. The number of orange sides determines the outgoing blue arrow. The Rust update adds 4 in place of subtracting 2 to keep the arithmetic unsigned.}
+{\centering\small\color{Teal}\verb!direction = ((usize::from(direction) + k + 4) % 6) as u8;!\par}
+\vfill
+\takeaway{Why the loop test works.}{Over the $B$ sides, the signed turn is $\sum_j(k_j-2)=B-2L$ in units of $60^\circ$. The code requires exactly zero. A full extra revolution would restore the starting label but fail this test.}
+
+\input{rotation}
+
+\chapterpage{LATTICE}{src/lattice.rs\enspace / \enspace chirality, canonicalize\qquad proofs/Lattice.lean}{One sequence and two indices}{lattice}
+\lead{The sequence of direction labels forms a \emph{word}. Adding its vectors gives the displacement between copies of one point on the unrolled tube.}
+
+\sub{Six directions in a two-vector basis}
+The primitive vectors $\av_0$ and $\av_1$ are separated by $60^\circ$. On an ideal sheet the distance between adjacent hexagon centers is $a=\sqrt{3}\,\CC$. Each lattice step has this length. Its label increases clockwise from the positive $x$-axis.
+\[
+  \av_i=a\bigl(\cos(i\pi/3),-\sin(i\pi/3)\bigr)=u_i\av_0+v_i\av_1.
+\]
+\begin{minipage}[c]{.48\linewidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+ \draw[Line,dashed] (0:1.84) \foreach \a in {60,120,...,300}{--(\a:1.84)} -- cycle;
+ \foreach \i/\col in {0/Teal,1/Blue,2/Rust,3/Slate,4/Slate,5/Berry}{
+  \draw[arrow,draw=\col] (0,0)--({-60*\i}:1.84);
+  \node[text=\col] at ({-60*\i}:2.28){$\av_{\i}$};
+ }
+ \draw[Slate,-Stealth] (.82,0) arc(0:-60:.82);
+ \node[text=Slate,font=\small] at (-30:1.14){$60^\circ$};
+ \fill[Ink] (0,0) circle(2pt);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.49\linewidth}\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrl@{}}
+\toprule
+\headrow Label &\headrow $u_i$&\headrow $v_i$&\headrow Vector\\
+\midrule
+0&1&0&$\av_0$\\
+1&0&1&$\av_1$\\
+2&$-1$&1&$\av_1-\av_0$\\
+3&$-1$&0&$-\av_0$\\
+4&0&$-1$&$-\av_1$\\
+5&1&$-1$&$\av_0-\av_1$\\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\sub{Count the labels}
+If $n_i$ counts occurrences of label $i$, then $L=\sum_i n_i$. Summing the two coordinate columns with those multiplicities yields the chiral vector $\Ch$ and the indices $(n,m)$.
+\[
+ \Ch=\sum_{j=0}^{L-1}\av_{s_j}=\sum_{i=0}^5n_i\av_i=n\av_0+m\av_1,\qquad
+ \boxed{\begin{aligned}
+ n&=n_0-n_2-n_3+n_5,\\
+ m&=n_1+n_2-n_4-n_5 .
+ \end{aligned}}
+\]
+
+\sub{Remove two arbitrary choices}
+\textbf{Basis.} Starting the recurrence with label 0 leaves a common rotation undetermined. Adding one to every label modulo six sends $(n,m)$ to $(-m,n+m)$. For any nonzero sum, exactly one of the six rotations has $n>0$ and $m\ge0$. This convention preserves handedness. A reflected $(6,5)$ tube can give $(5,6)$.
+
+\textbf{Starting point.} The code compares every full-length cyclic shift in lexicographic order and keeps the smallest. For $S=(s_0,\ldots,s_{L-1})$ the result is
+\[
+  S_{\mathrm{canon}}=\min_{0\le q<L}\ \bigl(s_{(j+q)\bmod L}\bigr)_{j=0}^{L-1}.
+\]
+\vfill
+\takeaway{Order still matters.}{\word{10100} and \word{00101} share the representative \word{00101}. Reversal is a separate operation. Repetitions remain intact, so \word{101010} becomes \word{010101} and keeps length six.}

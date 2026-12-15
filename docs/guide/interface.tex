@@ -1,0 +1,61 @@
+\chapterpage{INTERFACE}{src/rim/defects.rs\enspace / \enspace interface\_rings, shortest\_ring\qquad proofs/Interface.lean}{When a pentagon closes at the rim}{interface}
+\lead{Frames 2307 and 2308 each have 100 hexagons. A single bond outside the hexagon mesh changes whether the rim can carry edge vectors.}
+
+\sub{Two consecutive frames}
+\panel{\begin{tikzpicture}[x=1.42cm,y=1.42cm]
+ \draw[Line] (2.65,-1.85)--(2.65,2.38);
+ \foreach \x/\frameid/\distance/\status/\tone in {
+   0/2307/1.584/{Interface defect}/Berry,
+   5.3/2308/2.536/{Valid rim}/Teal}{
+  \begin{scope}[shift={(\x,0)}]
+  \node[strong] at (0,2.2){Frame \frameid\qquad\textcolor{\tone}{\status}};
+  \foreach \cx in {-.866,.866}{
+    \path[cell] (\cx,-.5) ++(30:1) \foreach \a in {90,150,210,270,330}{--({\cx+cos(\a)},{-.5+sin(\a)})} --cycle;
+    \node[lab] at (\cx,-.56){Hexagon};
+  }
+  \ifnum\frameid=2307
+   \fill[Berry!8] (-.866,.5)--(-.6,1.42)--(.6,1.42)--(.866,.5)--(0,0)--cycle;
+   \draw[Berry,line width=1.7pt] (-.6,1.42)--(.6,1.42);
+   \node[strong,text=Berry] at (0,.74){5};
+  \else
+   \draw[Slate,dashed] (-.6,1.42)--(.6,1.42);
+   \node[lab] at (0,.74){Gap};
+  \fi
+  \node[lab,above] at (0,1.66){$\distance\A$};
+  \draw[Berry,line width=1.7pt] (-.866,.5)--(-.6,1.42) (.866,.5)--(.6,1.42);
+  \draw[boundary,line width=2pt] (-1.732,0)--(-.866,.5)--(0,0)--(.866,.5)--(1.732,0);
+  \foreach \vx/\vy/\id in {-1.732/0/297,-.866/.5/199,0/0/150,.866/.5/301,1.732/0/187}
+    \node[atomid] at (\vx,\vy){\id};
+  \node[atomid,draw=Berry] at (-.6,1.42){183};
+  \node[atomid,draw=Berry] at (.6,1.42){159};
+  \end{scope}
+ }
+\end{tikzpicture}}
+\figcap{FIG. 3}{Schematic of the same XYZ rows in both frames. The orange bonds belong to one hexagon each. The red bonds belong to none. The distance between rows 183 and 159 crosses the $1.85\A$ cutoff.}
+
+\sub{Can the two ends of a bond reconnect?}
+Keep this loop and all C--C bonds owned by no hexagon. The search can then follow the rim and the attached carbons without taking a shortcut through the hexagonal wall. For each extra bond $u$--$v$ touching the loop, \code{shortest_ring} skips that bond and searches breadth first from $v$ to $u$.
+
+In frame 2307, skip $199$--$183$. The shortest return path spans four bonds.
+\[
+  \underbrace{183 \to 159 \to 301 \to 150 \to 199}_{d\,=\,4\ \text{bonds}}
+  \qquad\Longrightarrow\qquad
+  \text{ring size} = d + 1 = 5 .
+\]
+The code records the first predecessor of each visited atom in \code{parent}. Following these links back gives a ring of size $d+1$ for a return path of $d$ bonds. Any size other than six invalidates the rim. If the queue empties first, this bond closes no ring. The search has no ring-size limit.
+
+\sub{Check the five distances}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+ \toprule
+ \headrow Frame &\headrow 150--199&\headrow 199--183&\headrow 183--159&\headrow 159--301&\headrow 301--150\\
+ \midrule
+ 2307 (\AA)&1.441&1.429&\textbf{1.584}&1.817&1.450\\
+ 2308 (\AA)&1.446&1.515&\textcolor{Berry}{\textbf{2.536}}&1.464&1.414\\
+ \bottomrule
+\end{tabular*}
+\endgroup
+
+At $1.85\A$ all five pairs qualify in frame 2307. The result is \code{interface_defect}. In frame 2308, row 183 ends a dangling chain. The rim passes with sequence \word{0000100111011101}.
+\vfill
+\takeaway{Why the cutoff matters.}{At $1.80\A$, the bond between rows 159 and 301 drops out of frame 2307. The pentagon opens and the analyzer assigns the same sequence as in frame 2308.}

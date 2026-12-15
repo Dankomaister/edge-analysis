@@ -1,0 +1,117 @@
+\chapterpage{EDGE MOTIFS}{src/motifs.rs\enspace $\cdot$\enspace proofs/Motifs.lean\qquad tests/annotations.rs}{Counting edge motifs}{motifs}
+\lead{Each atom on a valid rim belongs to one motif. Only outer edge atoms carry labels.}
+
+\sub{Read the outer edge from the vector word}
+Start a motif at each change of mesh degree around the full cycle. A hexagon with $k\ge 2$ exposed sides gives one group of $k-1$ twofold atoms between two threefold atoms.
+
+\panel{\begin{tikzpicture}[x=1.15cm,y=1.15cm]
+ \foreach \x/\titletext/\description/\k in {
+   0/Zigzag site/1 Z atom/2,
+   4.65/Armchair pair/2 A atoms/3,
+   9.30/Protruding hexagon/3 H atoms/4}{
+   \node[strong] at (\x,1.73){\titletext};
+   \node[lab] at (\x,-1.47){\description};
+   \begin{scope}[shift={(\x,0)}]
+     \path[mesh] ({90+30*\k}:1) \foreach \i in {1,...,5}{--({90+30*\k-60*\i}:1)} -- cycle;
+     \draw[Slate,line width=1.4pt,line cap=round]
+        ({90+30*\k}:2) -- ({90+30*\k}:1)
+        \foreach \i in {1,...,\k}{--({90+30*\k-60*\i}:1)}
+        -- ({90-30*\k}:2);
+     \ifnum\k=2
+       \node[tip] at (90:1){Z};
+     \else
+       \ifnum\k=3
+         \draw[Rust,pairbond] (120:1)--(60:1);
+         \foreach \a in {120,60}{\node[ac] at (\a:1){A};}
+       \else
+         \draw[Teal,pairbond] (150:1)--(90:1)--(30:1);
+         \foreach \a in {150,90,30}{\node[protrusion] at (\a:1){H};}
+       \fi
+     \fi
+     \foreach \sign in {-1,1}{\node[back,fill=Line!30] at ({90+\sign*30*\k}:1){};}
+     \node[lab] at (0,-.20){$k=\k$};
+   \end{scope}
+ }
+\end{tikzpicture}}
+\figcap{FIG. 14}{Circles show the labels of the outer edge atoms. Gray squares mark the inner edge atoms bounding each motif. They belong to neighboring motifs and have no atom label.}
+
+\sub{How many atoms does each motif contribute?}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lclrrr@{}}
+\toprule
+\headrow Motif in \code{--motifs}&\headrow Degree&\headrow Atom type&\headrow Size&\headrow Motifs&\headrow Atoms\\
+\midrule
+\code{zigzag_site}&2&\code{Z}&1&8&8\\
+\code{armchair_pair}&2&\code{A}&2&3&6\\
+\code{protruding_hexagon}&2&\code{H}&3&1&3\\
+\midrule
+\code{anti_zigzag_site}&3&&1&7&7\\
+\code{anti_armchair_pair}&3&&2&5&10\\
+\code{recessed_hexagon}&3&&3&0&0\\
+\midrule
+\textbf{Frame 23}&&&&\textbf{24}&\textbf{34}\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\figcap{FRAME 23}{Blank cells match the empty \code{atom_type} fields in the CSV. This rim has no recessed hexagons. For diagnosis, \code{--sequence} still labels a group of four outer atoms \code{other}.}
+
+\sub{Check the outer edge atom count in frame 23}
+Select \code{mesh_degree} 2. The sizes sum to the word length $L$ (\code{equal_totals}).
+\[
+   \underbrace{8\times 1}_{\text{zigzag sites}} +
+   \underbrace{3\times 2}_{\text{armchair pairs}} +
+   \underbrace{1\times 3}_{\text{protruding hexagon}} = 17 \text{ outer edge atoms in 12 motifs}.
+\]
+The 17 inner edge atoms include the anti-armchair pair at positions \word{33 0}.
+\vfill
+\takeaway{Structure and growth.}{Adding a hexagon to a zigzag edge produces the shape at right. A snapshot cannot establish direct nucleation. One protrusion can persist across frames. Consecutive observations may describe the same physical feature.}
+
+\chapterpage{HEXAGON MOTIFS}{src/motifs.rs\enspace / \enspace partition\qquad proofs/Motifs.lean\enspace $\cdot$\enspace tests/annotations.rs}{Protruding and recessed hexagons}{dual}
+\lead{Frame 37 has a recessed hexagon next to a protruding hexagon. The degree changes between rows 338 and 314. Only the protruding hexagon receives H labels.}
+
+\panel{\begin{tikzpicture}[x=1.72cm,y=1.48956cm]
+ \foreach \x/\y in {.5/-1,2/-2,3.5/-1,3.5/1,5/0,6.5/-1}{\sitehex{\x}{\y}}
+ \draw[Slate,line width=1.6pt] (0,0)--(1,0)--(1.5,-1)--(2.5,-1)--(3,0)--(2.5,1)--(3,2)--(4,2)--(4.5,1)--(5.5,1)--(6,0);
+ \draw[Berry,pairbond] (1.5,-1)--(2.5,-1)--(3,0);
+ \draw[Teal,pairbond] (2.5,1)--(3,2)--(4,2);
+ \foreach \x/\y/\id/\kind in {0/0/329/back,1.5/-1/356/recess,2.5/-1/354/recess,3/0/338/recess,4.5/1/319/back,6/0/332/anti}
+   \node[\kind,minimum size=26pt] at (\x,\y){\id};
+ \foreach \x/\y/\id/\kind/\letter in {1/0/339/tip/Z,2.5/1/314/protrusion/H,3/2/187/protrusion/H,4/2/188/protrusion/H,5.5/1/317/tip/Z}
+   \node[\kind,minimum size=29pt,align=center,font=\sffamily\bfseries\fontsize{9}{9}\selectfont] at (\x,\y){\letter\\\id};
+ \node[strong,text=Teal,anchor=west] at (4.72,2.25){19 \enspace Protruding hexagon};
+ \draw[Teal,line width=.9pt] (4.62,2.25)--(4.31,2.13);
+ \node[strong,text=Berry,anchor=east] at (1.74,1.59){18 \enspace Recessed hexagon};
+ \draw[Berry,line width=.9pt] (1.48,1.40)--(1.97,-.73);
+ \node[lab] at (.5,-1){$j=9$};
+ \node[lab] at (2,-2){$j=10$};
+ \node[lab] at (3.5,-1){$j=11$};
+ \node[lab] at (3.5,1){$j=12$};
+ \node[lab] at (5,0){$j=13$};
+ \node[lab] at (6.5,-1){$j=14$};
+\end{tikzpicture}}
+\figcap{FIG. 15}{Only circles carry letters above their XYZ rows. The three rose squares form the recessed hexagon. The three teal circles form the protruding hexagon.}
+
+\sub{Read the two records together}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rllclr@{}}
+\toprule
+\headrow Motif&\headrow Motif type&\headrow XYZ rows&\headrow Degree&\headrow Atom labels&\headrow Atoms\\
+\midrule
+18&\code{recessed_hexagon}&356\quad354\quad338&3&&3\\
+19&\code{protruding_hexagon}&314\quad187\quad188&2&\word{H H H}&3\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\par\vspace{3pt}
+Exchanging degrees 2 and 3 relates the two forms. Including their flanking atoms gives
+\[
+  \underbrace{2\,\vert\,\textcolor{Berry}{3\;3\;3}\,\vert\,2}_{\text{recessed hexagon (unlabeled)}}
+  \qquad\qquad
+  \underbrace{3\,\vert\,\textcolor{Teal}{2\;2\;2}\,\vert\,3}_{\text{protruding hexagon (H)}} .
+\]
+Only the three positions inside the bars belong to each motif. Row 338 belongs to motif 18 and has an empty \code{atom_type}. Row 314 belongs to motif 19 and carries H.
+
+\sub{Keep the group intact across the cut}
+Rust starts at a degree change, scans the cycle and restores the original order for \code{--atoms}. In frame 639, positions \word{32 33 0} form one recessed hexagon. Rows \word{333 352 350} all have motif number 20 and blank atom labels.
+\vfill
+\takeaway{One atom, one assignment.}{For distinct boundary rows, \code{row_once} proves one assignment per row. Tests verify that no XYZ row occurs in two motifs within a frame.}

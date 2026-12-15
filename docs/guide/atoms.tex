@@ -1,0 +1,120 @@
+% Ideal honeycomb fragments. One horizontal unit is one C--C distance,
+% one vertical unit is sqrt(3)/2 times that distance.
+\definecolor{Violet}{HTML}{603D9B}
+\tikzset{
+  site/.style={draw=Slate,fill=white,text=Ink,line width=1.05pt,inner sep=.3pt,
+    minimum size=22pt,font=\sffamily\bfseries\fontsize{9.5}{10}\selectfont},
+  tip/.style={site,circle},
+  back/.style={site,rounded corners=3pt},
+  ac/.style={tip,draw=Rust,fill=Rust!13},
+  anti/.style={back,draw=Violet,fill=Violet!12},
+  protrusion/.style={tip,draw=Teal,fill=Teal!13},
+  recess/.style={back,draw=Berry,fill=Berry!12},
+  pairbond/.style={line width=3pt,line cap=round,line join=round},
+  mesh/.style={cell,line width=1.05pt,draw=Slate!65}
+}
+\newcommand{\sitehex}[2]{%
+ \path[mesh] (#1,#2) ++(-1,0) -- ++(.5,1) -- ++(1,0) -- ++(.5,-1)
+   -- ++(-.5,-1) -- ++(-1,0) -- cycle;}
+\chapterpage{ATOM TYPES}{src/atoms.rs\enspace / \enspace Edge::atom\_sites\qquad proofs/Atoms.lean}{From edge vectors to atom types}{atoms}
+\lead{Outer edge atoms have mesh degree 2. Inner edge atoms have mesh degree 3. These names describe connectivity, regardless of the tube's orientation or contact with iron.}
+
+\sub{Recover the exposed sides}
+Invert the turn rule on \guidepage{turns} to get each run length, using $s_0$ after the last label.
+\[
+  k_j=(s_{j+1}-s_j+2)\bmod 6,\qquad 1\le k_j\le5.
+\]
+At the start of a run the two faces share a third bond into the wall. Within the run only the two boundary bonds touch the atom. Each run therefore contributes a \textbf{3 followed by $k_j-1$ copies of 2}. The final vertex belongs to the next run. This \code{mesh_degree} excludes bonds to dangling chains.
+
+\sub{Follow the cut in frame 0}
+\panel{\begin{tikzpicture}[x=1.18cm,y=1.02191cm]
+ \foreach \x/\y in {-1.5/1,0/0,1.5/1,3/2,4.5/3,6/2,7.5/1,9/2}{\sitehex{\x}{\y}}
+ \draw[Slate,line width=1.55pt] (-1,2)--(-.5,1)--(.5,1)--(1,2)--(2,2)--(2.5,3)--(3.5,3)--(4,4)--(5,4)--(5.5,3)--(6.5,3)--(7,2)--(8,2)--(8.5,3);
+ \draw[Violet,pairbond] (-.5,1)--(.5,1) (7,2)--(8,2);
+ \draw[Rust,pairbond] (4,4)--(5,4);
+ \foreach \x/\y/\id/\kind in {-1/2/339/tip,-.5/1/356/anti,.5/1/354/anti,1/2/338/tip,2/2/331/back,2.5/3/319/tip,3.5/3/317/back,4/4/149/ac,5/4/305/ac,5.5/3/157/back,6.5/3/211/tip,7/2/340/anti,8/2/185/anti,8.5/3/298/tip}
+   \node[\kind] at (\x,\y){\id};
+ \foreach \x/\y/\j in {0/0/15,1.5/1/0,3/2/1,4.5/3/2,6/2/3,7.5/1/4,9/2/5}
+   \node[lab,font=\sffamily\footnotesize] at (\x,\y){$j=\j$};
+ \draw[guide,dashed] (0,1.2)--(0,2.9);
+ \node[strong] at (0,3.24){Cyclic cut};
+ \node[strong,text=Rust] at (4.5,4.73){A};
+ \node[strong,text=Violet] at (7.5,3.98){Anti-armchair pair};
+\end{tikzpicture}}
+\figcap{FIG. 11}{Circles show outer edge atoms and squares show inner edge atoms. Across the cut, row 356 pairs with row 354. The run at $j=2$ starts at row 317 and has degrees $3,2,2$.}
+
+\sub{Label the outer edge atoms}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}clcl@{}}
+ \toprule
+ \headrow Size&\headrow Outer edge motif&\headrow Atom label&\headrow Inner edge motif (unlabeled)\\
+ \midrule
+ 1&Zigzag site&\code{Z}&Anti-zigzag site\\
+ 2&Armchair pair&\code{A}&Anti-armchair pair\\
+ 3&Protruding hexagon&\code{H}&Recessed hexagon\\
+ 4 or more&Invalid in trajectories&\code{other} in \code{--sequence}&Longer threefold group\\
+ \bottomrule
+\end{tabular*}
+\endgroup
+
+Start a group each time the degree changes, including across the cyclic cut. A circle turns $60^\circ$ clockwise and a square $60^\circ$ counterclockwise on the ideal sheet (\code{perimeter_turns}). Each degree occurs $L$ times (\code{degree_counts}).
+\vfill
+\takeaway{Reading the CSV.}{The \code{atom_type} field is blank for inner edge atoms. Their positions, motifs and partners remain available. A valid rim has $L$ outer and $L$ inner edge atoms (\code{label_counts}).}
+
+\chapterpage{ATOMS AND BONDS}{src/atoms.rs\enspace $\cdot$\enspace src/motifs.rs\qquad proofs/AtomTypes.lean\enspace $\cdot$\enspace proofs/Motifs.lean}{One hexagon, three outer edge atoms}{pairs}
+\lead{In frame 23, rows 208, 294 and 150 all carry the label H. Together they form one \code{protruding_hexagon} motif, number 21 on this rim.}
+
+\sub{Look inside the four-bond run}
+\begin{minipage}[c]{.48\linewidth}
+\centering
+\begin{tikzpicture}[x=1.31cm,y=1.1345cm]
+ \foreach \x/\y in {-3/0,-1.5/-1,0/0,0/-2}{\sitehex{\x}{\y}}
+ \draw[Slate,line width=1.6pt] (-3.5,1)--(-2.5,1)--(-2,0)--(-1,0)--(-.5,1)--(.5,1)--(1,0)--(.5,-1)--(1,-2);
+ \draw[Rust,pairbond] (-3.5,1)--(-2.5,1);
+ \draw[Teal,pairbond] (-.5,1)--(.5,1)--(1,0);
+ \draw[Violet,pairbond] (-2,0)--(-1,0) (.5,-1)--(1,-2);
+ \foreach \x/\y/\id/\kind in {-3.5/1/323/ac,-2.5/1/183/ac,-2/0/154/anti,-1/0/303/anti,-.5/1/208/protrusion,.5/1/294/protrusion,1/0/150/protrusion,.5/-1/316/anti,1/-2/329/anti}
+   \node[\kind] at (\x,\y){\id};
+ \foreach \x/\y/\j in {-3/0/11,-1.5/-1/12,0/0/13,0/-2/14}
+   \node[lab] at (\x,\y){$j=\j$};
+ \node[strong,text=Teal,anchor=east] at (.6,2.04){Two partners};
+ \draw[Teal,-Stealth] (.5,1.89)--(.5,1.46);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.49\linewidth}
+Step 13 turns from label 0 to 2. Thus $k_{13}=4$. Its degree sequence $3,2,2,2$ starts at row 303 and ends at 150.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrcrl@{}}
+ \toprule
+ \headrow Pos.&\headrow Row&\headrow Label&\headrow Motif&\headrow Partners\\
+ \midrule
+ 26&303&&20&154\\
+ 27&208&H&21&294\\
+ 28&\textbf{294}&H&21&\textbf{208, 150}\\
+ 29&150&H&21&294\\
+ \bottomrule
+\end{tabular*}
+\endgroup
+\end{minipage}
+\figcap{FIG. 12}{Rows 323 and 183 form an armchair pair. The three teal circles form a protruding hexagon. Row 303 has a blank label because it belongs to the anti-armchair pair in motif 20.}
+
+\sub{Why the 2--2 and 3--3 bond counts agree}
+Count each bond once, including the closing bond. A run contains $k_j-1$ consecutive twos, hence $\max(k_j-2,0)$ bonds of type 22. It contributes a 33 bond to the next run precisely when $k_j=1$. The two counts are
+\[
+  P_{22}=\sum_j\max(k_j-2,0),\qquad P_{33}=\#\{j:k_j=1\}.
+\]
+Their difference is $\sum_j(k_j-2)=0$ because $\sum_j k_j=2L$ (\code{equal_pairs}). Frame 23 has five bonds of each kind. Three armchair pairs contribute three 2--2 bonds and one protrusion contributes two more. Five anti-armchair pairs give all five 3--3 bonds.
+
+\sub{Classify a frame or supply a word}
+\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
+\begin{verbatim}
+target/release/edge-analysis --sequence 00011000110010211 --motifs
+target/release/edge-analysis --sequence 00011000110010211
+\end{verbatim}
+\endgroup
+For the original trajectory, \code{--atoms} gives row 294 the partners \word{208 150}. In \code{--motifs}, group 21 lists \word{208 294 150}. XYZ rows start at one, counting Fe too. Positions and steps start at zero.
+
+\code{--sequence} keeps the supplied cut and needs no XYZ file. Position 28 has \word{27 29} in \code{partner_positions}. Add \code{--motifs} to group positions \word{27 28 29}.
+\vfill
+\takeaway{Limits of word input.}{Supply a nonempty string of digits 0 through 5. Each recovered run must have 1 to 5 sides, the total turn must vanish and the lattice translation must be nonzero. These checks do not establish that the path can be embedded without self-intersections.}

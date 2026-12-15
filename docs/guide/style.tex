@@ -1,0 +1,97 @@
+% Common layout, palette and figure conventions.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,left=21mm,right=21mm,top=24mm,bottom=23mm,headheight=15pt,headsep=13pt,footskip=32pt]{geometry}
+\usepackage{amsmath,newpxtext,newpxmath}
+\usepackage[scale=1.02]{sourcesanspro}
+\usepackage[scaled=.96]{inconsolata}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\DisableLigatures{encoding=T1,family=zi4}
+\usepackage{graphicx,booktabs,tabularx,array,ragged2e,fancyhdr,xcolor,tikz}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\usepackage{enumitem,verbatim}
+\usepackage[unicode,colorlinks,linkcolor=Teal,urlcolor=Teal,bookmarksopen=true,
+  pdftitle={Reading the nanotube rim},pdfauthor={Daniel Hedman},
+  pdfsubject={How the Rust analyzer detects interface defects and derives atom types and motifs from SWCNT edge vectors}]{hyperref}
+\definecolor{Ink}{HTML}{152F43}
+\definecolor{Body}{HTML}{213A48}
+\definecolor{Slate}{HTML}{4B6472}
+\definecolor{Teal}{HTML}{056F6A}
+\definecolor{Blue}{HTML}{415DA4}
+\definecolor{Rust}{HTML}{BF4D23}
+\definecolor{Berry}{HTML}{A03251}
+\definecolor{Line}{HTML}{B8CCD2}
+\definecolor{Wash}{HTML}{EEF5F5}
+\definecolor{Face}{HTML}{EFF3F7}
+\definecolor{Iron}{HTML}{287D79}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\tabcolsep}{6pt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\setlength{\abovedisplayshortskip}{5pt}
+\setlength{\belowdisplayshortskip}{5pt}
+\linespread{1.07}
+\raggedbottom
+\setlist{leftmargin=1.5em,itemsep=3pt,topsep=2pt,parsep=0pt}
+\newcommand{\smallhead}[1]{{\sffamily\bfseries\fontsize{9}{11}\selectfont\textls[115]{#1}}}
+\newcommand{\code}[1]{{\ttfamily\color{Teal}\detokenize{#1}}}
+\newcommand{\word}[1]{{\ttfamily\bfseries\color{Ink}#1}}
+\newcommand{\A}{\,\text{\AA}}
+\newcommand{\CC}{\ell_{\mathrm{CC}}}
+\newcommand{\av}{\mathbf a}
+\newcommand{\Ch}{\mathbf C_{\!h}}
+\newcommand{\unitvec}[1]{\mathbf a_{#1}}
+\newcommand{\panel}[1]{\par\begingroup\centering #1\par\endgroup}
+\newcommand{\figcap}[2]{\par\begingroup\fontsize{9.7}{12}\selectfont\sffamily\color{Slate}\RaggedRight
+  {\bfseries\color{Rust}#1}\hspace{0.8em}#2\par\endgroup}
+\newcommand{\sub}[1]{\par\addvspace{9pt}{\sffamily\bfseries\fontsize{14}{16}\selectfont\color{Ink}#1\par}\nobreak}
+\newcommand{\lead}[1]{{\fontsize{12.2}{16}\selectfont\color{Slate}\RaggedRight #1\par}}
+\newcommand{\ruleline}{\par\nointerlineskip\textcolor{Line}{\rule{\linewidth}{0.55pt}}\par}
+\newcommand{\takeaway}[2]{\par\begingroup\setlength{\fboxsep}{10pt}%
+  \colorbox{Wash}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}
+   \sffamily\fontsize{10.7}{13.5}\selectfont\RaggedRight{\bfseries\color{Teal}#1}\hspace{.5em}#2
+  \end{minipage}}\par\endgroup}
+\newcommand{\src}[1]{\gdef\sourcefile{#1}}
+\newcommand{\sectionname}{IMPLEMENTATION GUIDE}
+\src{docs/edge-vectors.md}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\hyperlink{cover.0}{\color{Teal}\smallhead{SWCNT}\quad{\color{Line}\textbar}\quad\color{Slate}\smallhead{EDGE ANALYSIS}}}
+\fancyhead[R]{\color{Slate}\smallhead{\sectionname}}
+\fancyfoot[L]{{\color{Slate}\sffamily\small\sourcefile}}
+\fancyfoot[R]{{\color{Teal}\sffamily\bfseries\small \ifnum\value{page}<10 0\fi\thepage}}
+\newcommand{\chapterpage}[4]{\clearpage\renewcommand{\sectionname}{#1}\src{#2}%
+  \pdfbookmark[0]{#3}{#4}\hypertarget{#4}{}\label{pg:#4}%
+  {\color{Teal}\rule{10mm}{1.8pt}}\par\vspace{1.5pt}%
+  {\color{Ink}\fontsize{26}{30}\selectfont\bfseries #3\par}\nobreak\vspace{2pt}}
+\newcommand{\headrow}{\sffamily\bfseries\color{Slate}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{J}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcommand{\tabstyle}{\renewcommand{\arraystretch}{1.22}\sffamily\fontsize{10.5}{12.5}\selectfont}
+\newcommand{\dotkey}[2]{\tikz[baseline=-0.5ex]\fill[#1] (0,0) circle (3.4pt);\hspace{4pt}{\sffamily\small #2}}
+\tikzset{
+  cell/.style={fill=Face,draw=Line,line width=.65pt,line join=round},
+  boundary/.style={draw=Rust,line width=1.45pt,line cap=round,line join=round},
+  walk/.style={line width=1.05pt,-{Stealth[length=3.0pt,width=3.2pt]},shorten <=5.9pt,shorten >=6.1pt},
+  dir/.style={circle,minimum size=10.4pt,inner sep=0pt,outer sep=0pt,font=\sffamily\bfseries\fontsize{8.2}{9}\selectfont,text=white},
+  atomid/.style={circle,draw=Rust,line width=.95pt,fill=white,text=Ink,font=\sffamily\bfseries\fontsize{9.5}{11}\selectfont,inner sep=.65pt,minimum size=21pt},
+  lab/.style={font=\sffamily\small,text=Slate},
+  strong/.style={font=\sffamily\bfseries\small,text=Ink},
+  guide/.style={draw=Slate,line width=.6pt},
+  arrow/.style={-{Stealth[length=6pt]},line width=1.45pt,draw=Teal}
+}
+\newcommand{\rimplot}[1]{\panel{\begin{tikzpicture}[x=6.25mm,y=6.25mm]\input{figures/rim-#1.tex}\end{tikzpicture}}}
+\newcommand{\chapterlink}[2]{\hyperlink{#1}{{\sffamily\bfseries\color{Rust}%
+  \ifnum\getpagerefnumber{pg:#1}<10 0\fi\pageref*{pg:#1}}\hspace{8pt}{\sffamily\color{Ink}#2}}}
+\newcommand{\guidepage}[1]{\hyperlink{#1}{page~\pageref*{pg:#1}}}
+% Cairo already supplied a transparency group in each molecular projection.
+% Avoid adding a second /Group entry when pdftex.def imports the page.
+\makeatletter
+\newcommand{\projection}[2]{%
+  \begingroup
+  \let\Gread@transgrouptrue\Gread@transgroupfalse
+  \includegraphics[width=#1]{figures/#2.pdf}%
+  \endgroup}
+\makeatother

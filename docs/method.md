@@ -1,0 +1,114 @@
+# How the analyzer finds a nanotube rim
+
+[Project overview](../README.md) · [Illustrated guide](guide/SWCNT-edge-analysis.pdf) · [Lattice conventions](edge-vectors.md) · [Output fields](output-formats.md)
+
+The analyzer traces the last complete hexagons around each open end of a single-walled carbon nanotube. The physical boundary is a loop of exposed carbon bonds. The lattice word follows the centers of the hexagons that own those bonds. Keeping the two paths aligned lets the program map each lattice step back to atom rows in the trajectory.
+
+## Building the carbon mesh
+
+1. **Infer bonds.** For every pair of carbon atoms, use the minimum-image displacement along periodic axes. Connect them if their separation is strictly below the cutoff, 1.85 Å by default. Each periodic length must exceed twice the cutoff. Unwrap each connected component along its bonds. A component that winds around the cell has no consistent finite embedding.
+2. **Find faces.** Enumerate chordless six-cycles. A chord is an additional bond between nonconsecutive atoms in the cycle. Each such six-cycle defines a hexagon in the mesh.
+3. **Trace exposed sides.** A bond owned by two hexagons lies inside the mesh. A bond owned by one hexagon belongs to the boundary. Bonds with no owner remain available for the interface and attachment tests. Exposed bonds must form disjoint simple loops.
+4. **Select candidates.** For each loop, count exposed bonds $B$ and changes of owner $L$, including the transition back to the start. Keep loops with $B=2L$. This is the zero net turn condition derived below.
+
+The [bond search](../src/rim/bonds.rs) is quadratic in the number of carbon atoms. Each worker keeps one previous [topology](../src/rim/mesh.rs). Matching ordered adjacency lists allow reuse of the mesh. When connectivity changes, the cycle search can still reuse unaffected neighborhoods. Bonds, unwrapped positions and orientation scores are evaluated for each analyzed frame.
+
+### Tube size
+
+The [tube size calculation](../src/rim/tube.rs) uses an iterative Tarjan traversal of the full C–C graph. It counts the atoms in the largest vertex-biconnected block that contains a hexagon. Fused cap and interface rings can belong to that block. A branch connected by a single bond or through a single atom stays separate. The value applies to the whole frame, even when the program finds multiple rims.
+
+## Interface defects
+
+Build a graph from the current boundary and all C–C bonds owned by no hexagon. For each of those extra bonds incident on the boundary, temporarily exclude the bond and search for a shortest return path between its endpoints.
+
+- A missing path means the bond closes no ring. A dangling chain can still qualify as an attachment.
+- A path of $d$ bonds closes a ring of size $d+1$. Any such shortest ring with size other than six gives `interface_defect` on this rim. The other end is tested separately.
+
+The [search](../src/rim/defects.rs) excludes routes through the interior mesh and imposes no ring-size limit. It reports one shortest cycle per tested bond and removes duplicates. Equally short alternatives can exist. A defective interface takes precedence over a four-outer assignment. The remaining mesh may still supply a provisional word in the compact table.
+
+## Encoding the rim
+
+### Orientation in three dimensions
+
+Let $O$ be the centroid of the boundary atoms. For each oriented bond $A \to B$, let $H$ be the center of the owning hexagon. The [orientation calculation](../src/rim/trace.rs) sums the scalar triple products
+
+$$
+t_{AB} = \det(B-A, H-A, A-O), \qquad T = \sum_{A \to B} t_{AB}.
+$$
+
+Choose the traversal with $T<0$. Viewed from outside the tube, this keeps the graphene on the right. Translation and proper rotation preserve the score. Reversing the traversal changes its sign. If $T$ is nonfinite or $|T| \leq 10^{-8}\sum |t_{AB}|$, the orientation is ambiguous. A previously detected interface defect can still be reported without a word.
+
+### From turns to chiral indices
+
+Cut the cyclic path at a change of owner. Let $k_j$ be the number of consecutive exposed sides belonging to the hexagon entered by step $j$. For an incoming lattice direction $s_j$, each extra exposed side adds one clockwise turn of 60°. The [direction rule](../src/lattice.rs) is
+
+$$
+s_{j+1} = (s_j + k_j - 2) \bmod 6.
+$$
+
+There are $L$ runs and $\sum_j k_j=B$. The signed turn in units of 60° is $B-2L$. Requiring it to vanish excludes a full extra rotation even when the final direction agrees with the initial one.
+
+Let $n_i$ count occurrences of label $i$. The translation on the unrolled graphene sheet has [lattice coordinates](edge-vectors.md)
+
+$$
+n=n_0-n_2-n_3+n_5,\qquad m=n_1+n_2-n_4-n_5.
+$$
+
+Discard zero translations. Rotate the six labels together to choose the basis with $n>0$ and $m\geq 0$. This retains handedness. A reflected $(6,5)$ tube can give $(5,6)$, so the clockwise angle can exceed 30°. Choose the lexicographically smallest cyclic shift, preserving the traversal direction and all repeated steps. Rotate the run list by the same number of steps and the atom list by the sum of the corresponding run lengths.
+
+## From steps to atoms
+
+Each run starts with one inner atom of mesh degree three. Its remaining $k_j-1$ atoms have mesh degree two and lie on the outer edge. Since $B=2L$, there are exactly $L$ of each kind. Mesh degree counts only bonds in hexagons.
+
+| Exposed sides $k_j$ | Consecutive outer atoms | Assignment |
+|---:|---:|---|
+| 1 | 0 | No outer motif |
+| 2 | 1 | Zigzag site, `Z` |
+| 3 | 2 | Armchair pair, `A` |
+| 4 | 3 | Protruding hexagon, `H` |
+| 5 | 4 | Reject the rim as `four_outer` |
+
+The [atom decoder](../src/atoms.rs) recovers the run lengths from successive labels, including the last-to-first turn. The [motif partition](../src/motifs.rs) groups maximal cyclic blocks of the same degree. Every position belongs to one motif, including groups that cross the word cut. Inner atoms have a motif and no Z/A/H label.
+
+An outer atom is a [Klein site](../src/rim/sites.rs) if it has a Z/A/H label and at least one direct C–C bond owned by no hexagon. Extra neighbors and longer chains add no further count for that atom. The independent `--check-outer` report compares the number of degree-two boundary atoms with the number of Z sites plus twice the A pairs plus three times the H motifs.
+
+## Assumptions and limitations
+
+- The method assumes a finite, locally honeycomb tube with an identifiable outside. The cutoff and interpretation of chordless six-rings as faces are modeling choices. Inspect representative frames and check sensitivity to the cutoff on new simulations.
+- Strong distortion, collapse, missing rings and overcoordination can change the inferred boundary or prevent a result. The program does not complete missing rings, fit a global tube axis or enforce constant chirality across frames.
+- The interface test is local to recognized candidate loops. A buried wall defect or a detached ring can escape this test. Damage that destroys the loop can yield `no_rim` or a mesh error.
+- Only exposed hexagons contribute to the inferred word. A lattice sum alone does not establish a realizable boundary. Direct word input cannot check coordinates or attachments.
+- Geometry calculated from $(n,m)$ describes an ideal tube at the supplied bond length. The MD structure can be strained. Frequencies count observations and depend on sampling.
+
+## Verification
+
+Run the following checks from the repository root. The Rust suite uses [synthetic structures](../tests/fixtures/) and generated inputs. Lean uses the standard library from the [pinned toolchain](../lean-toolchain).
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo test --locked --release
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
+lake build
+```
+
+The [tube tests](../tests/tubes.rs) cover chiralities, reflections, rotations, wrapping, attachments and defects. [Trajectory tests](../tests/trajectory.rs) compare complete tables. [Timeline](../tests/timeline.rs), [CLI](../tests/cli.rs), [LAMMPS](../tests/lammps.rs) and [parallel](../tests/parallel.rs) tests check parser behavior, restart copies, continuous time, global selection and output order.
+
+The Lean files state results about the mathematical model under explicit hypotheses.
+
+| Proof | Scope |
+|---|---|
+| [Periodic](../proofs/Periodic.lean) | Minimum images, scaled coordinates, distance bounds and arithmetic used by the bond search. |
+| [Rim](../proofs/Rim.lean) | Six-cycle reuse, owner changes, turn rule, closure and equal unrolled displacements. |
+| [Interface](../proofs/Interface.lean) | Return paths, shortest cycles and exclusion assuming correct search results. |
+| [Orientation](../proofs/Orientation.lean) | Translation, rotation, cyclic shift and traversal reversal of the score. |
+| [Lattice](../proofs/Lattice.lean) | Vector counts, translations, basis choice, cyclic equivalence and geometry. |
+| [Atoms](../proofs/Atoms.lean) | Run inversion, perimeter degrees and the change of starting point. |
+| [AtomTypes](../proofs/AtomTypes.lean) | Degree-dependent labels, turns and equal counts of twofold and threefold same-degree bonds. |
+| [Motifs](../proofs/Motifs.lean) | Cyclic partition, unique membership and the weighted outer atom count. |
+| [Klein](../proofs/Klein.lean) | Direct attachments, locality and counting a decorated site once. |
+| [EdgeReport](../proofs/EdgeReport.lean) | Validity, atom counts, tube membership given a block decomposition, duplicate handling and increasing time. |
+| [Batches](../proofs/Batches.lean) | Frame selection and ordered coverage across file and batch boundaries. |
+
+The choice of a physical rim, the Rust implementation, floating-point roundoff and numerical evaluation of geometry remain outside the formal proofs.

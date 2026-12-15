@@ -1,0 +1,100 @@
+\chapterpage{CONTROL FLOW}{src/rim/mod.rs\enspace $\cdot$\enspace src/rim/trace.rs\enspace $\cdot$\enspace src/lattice.rs}{How Rust classifies a loop}{decision}
+\lead{The function \code{analyze} calls \code{trace} for each boundary loop. A tube can have a defect at one end and a valid edge at the other.}
+
+\panel{\begin{tikzpicture}[x=1cm,y=1cm,
+  test/.style={fill=Face,rounded corners=3pt,minimum width=6.9cm,minimum height=1.02cm,
+               align=center,text=Ink,font=\sffamily\bfseries\small},
+  outcome/.style={test,minimum width=6.75cm,fill=Wash,text=Teal},
+  path/.style={draw=Slate,line width=.9pt,-{Stealth[length=4.5pt]}},
+  answer/.style={font=\sffamily\footnotesize,text=Slate,inner sep=2pt,fill=white}]
+ \node[test] (bal) at (0,0){Is the turn balanced?\quad $B=2L$};
+ \node[test] (ring) at (0,-1.62){Did the search find a nonhexagonal ring?};
+ \node[test] (orient) at (0,-3.24){Is the outside direction unambiguous?};
+ \node[test] (nonzero) at (0,-4.86){Is the lattice displacement nonzero?};
+ \node[test] (four) at (0,-6.48){Are four outer atoms consecutive?};
+ \node[outcome] (valid) at (0,-8.10){\texttt{Rim::Valid}\\[-1pt]\normalfont\sffamily\small Keep the edge, runs and atom rows};
+ \node[outcome,fill=Face,text=Slate] (skip1) at (8.95,0){\texttt{Ok(None)}\quad Skip this loop};
+ \node[outcome,fill=Berry!8,text=Berry] (defect) at (8.95,-1.62){\texttt{Rim::InterfaceDefect}\\[-1pt]\normalfont\sffamily\small Keep the rings and flag the rim invalid};
+ \node[outcome,fill=Rust!9,text=Rust] (amb) at (8.95,-3.24){\texttt{ambiguous\_orientation}\\[-1pt]\normalfont\sffamily\small Report a frame error};
+ \node[outcome,fill=Face,text=Slate] (skip2) at (8.95,-4.86){\texttt{Ok(None)}\quad Skip this loop};
+ \node[outcome,fill=Berry!8,text=Berry] (group) at (8.95,-6.48){\texttt{Rim::FourOuter}\\[-1pt]\normalfont\sffamily\small Keep the four rows and flag the rim invalid};
+ \foreach \a/\b/\c in {bal/ring/Yes,ring/orient/No,orient/nonzero/Yes,nonzero/four/Yes,four/valid/No}
+    \draw[path] (\a)--(\b) node[midway,answer,right=3pt]{\c};
+ \foreach \a/\b/\c in {bal/skip1/No,ring/defect/Yes,orient/amb/No,nonzero/skip2/No,four/group/Yes}
+    \draw[path] (\a)--(\b) node[midway,answer]{\c};
+ \node[anchor=west,align=left,lab] at (5.45,-8.10)
+    {Frame 2307 fails the ring test.\\Frame 2308 reaches the last box.};
+\end{tikzpicture}}
+\figcap{FIG. 4}{An interface defect takes precedence over \code{four_outer}. The orientation score and lattice displacement are explained on \guidepage{turns} and \guidepage{lattice}.}
+
+\sub{What remains available for an invalid rim}
+An interface defect preserves the ring lists. Five exposed sides of one hexagon give four consecutive outer atoms. In that case \code{Rim::FourOuter} stores the atom rows for each such group. Four consecutive inner atoms are allowed.
+
+The default report can retain a diagnostic word (\guidepage{report}). Both invalid statuses leave the edge fields blank in \code{--csv} and contribute no motif assignments or summary entries.
+
+\sub{When the whole frame is unresolved}
+If there are no loops or all are skipped, the detailed CSV gives one \code{no_rim} row. A structural error propagates through \code{analyze} and replaces all rim results for this frame. For example, \code{nonmanifold_hexagons} can mean the exposed bonds branch, making a unique walk impossible.
+
+The program continues with the next frame after a structural error. A malformed XYZ record stops the reader because it cannot reliably locate the next frame.
+\vfill
+\takeaway{What the detector can miss.}{The ring check runs only on identifiable, balanced loops. A defect that destroys the boundary can produce \code{no_rim} or a mesh error. A buried wall defect or a detached ring alone does not invalidate a rim.}
+
+\chapterpage{RING DIAGNOSTICS}{src/output/csv.rs\enspace $\cdot$\enspace src/rim/defects.rs}{Two rings on one rim}{records}
+\lead{In frame 374, a pentagon and a heptagon share bond 208--303. The CSV flags one rim. The \code{--defects} option gives two rows, one for each ring.}
+
+\panel{\begin{tikzpicture}[x=1.36cm,y=1.36cm,
+    pent/.style={draw=Berry,fill=Berry!6,line width=1.6pt,line join=round},
+    hept/.style={draw=Blue,fill=Blue!6,line width=1.6pt,line join=round}]
+ \path[pent] (0,.58)--(-1.11,.94)--(-1.79,0)--(-1.11,-.94)--(0,-.58)--cycle;
+ \path[hept] (0,.58)--(.907,1.303)--(2.038,1.045)--(2.541,0)--(2.038,-1.045)--(.907,-1.303)--(0,-.58)--cycle;
+ \draw[Ink,line width=2.2pt] (0,.58)--(0,-.58);
+ \foreach \x/\y/\i in {-1.11/.94/159,-1.79/0/183,-1.11/-.94/154}
+   \node[atomid,draw=Berry] at (\x,\y){\i};
+ \foreach \x/\y/\i in {.907/1.303/294,2.038/1.045/209,2.541/0/150,2.038/-1.045/316,.907/-1.303/310}
+   \node[atomid,draw=Blue] at (\x,\y){\i};
+ \foreach \y/\i in {.58/208,-.58/303}
+   \node[atomid,draw=Ink] at (0,\y){\i};
+ \node[text=Berry,font=\sffamily\bfseries\large] at (-.83,0){5};
+ \node[text=Blue,font=\sffamily\bfseries\large] at (1.22,0){7};
+ \node[strong,text=Berry,anchor=east] at (-2.46,.21){Ring 1};
+ \node[lab,anchor=east] at (-2.46,-.21){Starts at 154};
+ \node[strong,text=Blue,anchor=west] at (3.21,.21){Ring 2};
+ \node[lab,anchor=west] at (3.21,-.21){Starts at 150};
+\end{tikzpicture}}
+\figcap{FIG. 5}{The polygons show the ring connectivity in \code{dump.xyz}. For each polygon, connect the last row to the first. Both lists include the shared bond.}
+
+\sub{How the search avoids double counting}
+Several tested bonds can recover the same ring. The code puts the smallest XYZ row first and follows the smaller of its two ring neighbors. For the pentagon, row 154 has neighbors 183 and 303, so the list begins \word{154 183}. This ordering carries no lattice orientation.
+
+The function \code{interface_rings} sorts the lists by size, then by row order, and removes duplicates. It keeps one shortest cycle per tested bond. If several shortest paths tie, the reported lists can omit some cycles.
+
+\sub{Inspect the records}
+For a single pentagon in the included synthetic trajectory, run
+\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
+\begin{verbatim}
+target/release/edge-analysis -i tests/fixtures/rims.xyz --frame 1 --defects
+\end{verbatim}
+\endgroup
+The illustrated rim has two rings, which appear as separate records.\par
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrl@{}}
+ \toprule
+ \headrow frame&\headrow timestep&\headrow rim&\headrow ring&\headrow size&\headrow atom\_rows\\
+ \midrule
+ 374&18700000&1&1&\textcolor{Berry}{\textbf{5}}&\word{154 183 159 208 303}\\
+ 374&18700000&1&2&\textcolor{Blue}{\textbf{7}}&\word{150 209 294 208 303 310 316}\\
+ \bottomrule
+\end{tabular*}
+\endgroup
+
+Select \code{--csv} to see the same rim as a single record.
+\begingroup\fontsize{9.7}{12}\selectfont\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
+\begin{verbatim}
+374,18700000,interface_defect,102,1,,,,,,,,,,,,,,,,5 7,154 183 159 208 303|150 209 294 208 303 310 316
+\end{verbatim}
+\endgroup
+The 15 columns from \code{sequence} through \code{boundary_atoms} stay empty. The code writes \mbox{\word{5 7}} in \code{defect_sizes} and separates the two lists in \code{defect_atoms} with a vertical bar.
+
+Use the pair \code{frame}, \code{rim} to match records between the files. Rim numbers start at one in each frame. Ring numbers start at one within each rim.
+\vfill
+\takeaway{Count rims or rings.}{Use the detailed CSV to count defective rims, \code{--defects} to locate individual rings and \code{--summary} to count valid configurations. Frame 374 contributes one rim, two rings and zero configurations.}

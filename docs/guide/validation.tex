@@ -1,0 +1,109 @@
+\chapterpage{VALIDATION}{tests/tubes.rs\enspace $\cdot$\enspace tests/trajectory.rs\enspace $\cdot$\enspace tests/annotations.rs\enspace $\cdot$\enspace tests/timeline.rs}{What the checks establish}{checks}
+\lead{Rust tests check the outputs. Lean verifies the mathematical model.}
+
+\sub{What should a fresh build report?}
+The four frames in \code{tests/fixtures/rims.xyz} are independent synthetic structures. Each has two open ends. One Fe row precedes the carbons so that numbering errors are visible. All checks use the default cutoff of $1.85\A$.
+
+\begingroup\tabstyle
+\begin{tabularx}{\linewidth}{@{}rlYl@{}}
+ \toprule
+ \headrow Frame &\headrow Tube&\leavevmode\headrow Feature&\headrow Valid rims\\
+ \midrule
+ 0&$(7,0)$&An attached carbon on a protruding hexagon&2\\
+ 1&$(7,0)$&A pentagon on one end&1\\
+ 2&$(5,5)$&Four consecutive outer atoms on one end&1\\
+ 3&$(6,5)$&Intact chiral tube&2\\
+ \bottomrule
+\end{tabularx}
+\endgroup
+\figcap{REGRESSION TEST}{The suite compares both tables with stored text and verifies that the LAMMPS and XYZ readers give the same reports. The \code{--summary} table groups six valid rims into four distinct words.}
+
+\sub{What the Rust tests exercise}
+Tests recover $(10,0)$, $(9,3)$ and $(6,5)$ on synthetic tubes and $(5,6)$ after reflection. A 4-, 5-, 7-, 8- or 9-ring invalidates only the modified end. Tests also vary attachment lengths, compare serial and parallel runs, and check duplicate removal across file and block boundaries.
+
+\sub{Where the mathematics is proved}
+\begingroup\tabstyle\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\headrow Module in \code{proofs/}&\leavevmode\headrow Scope of the proof\\
+\midrule
+\code{Periodic}&Minimum images, uniqueness for $2r_c<D_\alpha$, compact bounds, decimal operands and eight-lane masks.\\[2pt]
+\code{Interface}&Given correct searches, \code{excluded_iff} links the interface defect flag to a shortest ring of size other than six through a tested bond.\\[2pt]
+\code{Orientation}&Rigid rotation, translation and cyclic shifts preserve the score. Reversing the traversal changes its sign.\\[2pt]
+\code{Rim}&The turn rule, equal displacements on balanced rims, independence of the cut and local reuse of chordless six-rings.\\[2pt]
+\code{Lattice}&Translations, counts, length bound, basis, cyclic shifts and geometry.\\[2pt]
+\code{Atoms}&The word gives the runs and degrees, with $L$ atoms of each degree.\\[2pt]
+\code{AtomTypes}&Signed turns, atom labels and equal counts of 2--2 and 3--3 bonds.\\[2pt]
+\code{Motifs}&One motif per row, cyclic alignment and the outer edge sum.\\[2pt]
+\code{Batches}&Frame selection across batch and file boundaries, and output order.\\[2pt]
+\code{Klein}&The first bond suffices. Each qualifying atom counts once.\\[2pt]
+\code{EdgeReport}&Motif letters, atom counts, four-atom exclusions and continuous time. Tube size assumes a correct block decomposition.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+\vfill
+\takeaway{Scope.}{Lean assumes an ideal honeycomb and exact arithmetic. The physical choice of rim, floating-point calculations and compiled program remain outside the proofs.}
+
+\newcommand{\stage}[4]{
+ \node[strong,outer sep=4pt] (stage#1) at (#1,0) {#2};
+ \node[lab,font=\ttfamily\small,text=Teal] at (#1,-.53) {#3};
+ \node[lab,font=\sffamily\footnotesize] at (#1,-1.03) {#4};
+}
+\chapterpage{QUICK REFERENCE}{edge-analysis\enspace / \enspace Rust 2024 edition\qquad Lean 4.37.0}{Run the analyzer}{run}
+\lead{The command line uses \code{clap}. The analysis core uses Rust's standard library.}
+
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+ \stage{0}{Read}{Frames}{trajectory/mod.rs}
+ \stage{4}{Check rims}{analyze}{rim/mod.rs}
+ \stage{8}{Encode valid rims}{Edge::from\_runs}{lattice.rs}
+ \stage{12}{Write rows}{write\_table}{output/table.rs}
+ \foreach \a/\b in {0/4,4/8,8/12}{\draw[arrow,draw=Line] (stage\a.east)--(stage\b.west);}
+\end{tikzpicture}}
+\sub{Build and select frames}
+\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
+\begin{verbatim}
+cargo build --release --locked
+target/release/edge-analysis -i tests/fixtures/rims.xyz -r 0 3 2 -o edges.txt
+\end{verbatim}
+\endgroup
+Run from the repository root. This writes both rims of frames 0 and 2 in the format on \guidepage{report}.
+
+\begingroup\tabstyle\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash\leavevmode}p{.34\linewidth}Y@{}}
+\toprule
+\code{-i}, \code{--input FILE...}&List files in order or repeat \code{-i}. A single positional path also works. The default is \code{dump.xyz}.\\[4pt]
+\code{-o}, \code{--output FILE}&Write the report to a file. The default is standard output.\\[4pt]
+\code{-r}, \code{--range START STOP STEP}&Number retained frames from 0 across files (\guidepage{lammps}). The stop is inclusive. Require $0\le\mathrm{start}\le\mathrm{stop}$ and a positive step.\\[4pt]
+\code{-t}, \code{--threads N}&Set analysis workers. The default uses all available CPUs.\\[4pt]
+\code{-c}, \code{--cutoff DISTANCE}&Count bonds strictly shorter than this distance (default $1.85\A$).\\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+Use one selector at a time. Choose \code{--frame N} for a single frame, \code{--stride N} for every $N$th frame from zero or \code{--range} for a bounded sample. Omit all three to process every retained frame.
+
+\sub{Read the detailed table with \code{--csv}}
+\begingroup\tabstyle\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash\leavevmode}p{.30\linewidth}Y@{}}
+\toprule
+\code{frame}, \code{timestep}, \code{rim}&Global frame after filtering, raw timestep and one-based rim number.\\[2pt]
+\code{status}, \code{hexagons}&Outcome and six-ring count. Only \code{ok} rows have edge vectors. A \code{four_outer} row has no ring list.\\[2pt]
+\code{sequence}, \code{L}, \code{n0} to \code{n5}&Cyclic word, step count and multiplicities. Import the word as \textbf{text} to preserve leading zeroes.\\[2pt]
+\code{n}, \code{m}, \code{circumference_A}, \code{diameter_A}, \code{angle_deg}&Chiral indices, ideal lengths (\AA) and clockwise angle (degrees).\\[2pt]
+\code{exposed_sides}, \code{boundary_atoms}&Run lengths and one-based atom rows, including iron in the numbering. The last atom bonds to the first.\\[2pt]
+\code{defect_sizes}, \code{defect_atoms}&Ring sizes and atom lists for \code{interface_defect}. Spaces separate rows within a ring and \code{|} separates rings.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+\sub{Check the project}
+\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
+\begin{verbatim}
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+lake build
+\end{verbatim}
+\endgroup
+The final command checks the proofs with the pinned Lean toolchain. Rust builds independently.
+\vfill
+\takeaway{Link the tables.}{Match \code{frame}, \code{rim} and \code{motif} across atom, Klein and motif records. Motif numbers start at one on each rim. See \guidepage{dual} for an example.}

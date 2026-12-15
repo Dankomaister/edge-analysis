@@ -1,0 +1,853 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800" viewBox="0 0 1600 800"><defs>
+<radialGradient id="iron" cx="31%" cy="24%" r="79%">
+        <stop offset="0" stop-color="#A3CFCA"/><stop offset=".54" stop-color="#287D79"/>
+        <stop offset="1" stop-color="#17505B"/></radialGradient>
+        <linearGradient id="ironBond" x2="0" y2="100%">
+        <stop offset="0" stop-color="#A3CFCA"/><stop offset=".47" stop-color="#287D79"/>
+        <stop offset="1" stop-color="#17505B"/></linearGradient>
+<radialGradient id="edge" cx="31%" cy="24%" r="79%">
+        <stop offset="0" stop-color="#FFCA8D"/><stop offset=".54" stop-color="#D45B2C"/>
+        <stop offset="1" stop-color="#973A1D"/></radialGradient>
+        <linearGradient id="edgeBond" x2="0" y2="100%">
+        <stop offset="0" stop-color="#FFCA8D"/><stop offset=".47" stop-color="#D45B2C"/>
+        <stop offset="1" stop-color="#973A1D"/></linearGradient>
+<radialGradient id="ring" cx="31%" cy="24%" r="79%">
+        <stop offset="0" stop-color="#F8B5C5"/><stop offset=".54" stop-color="#B72A4B"/>
+        <stop offset="1" stop-color="#741234"/></radialGradient>
+        <linearGradient id="ringBond" x2="0" y2="100%">
+        <stop offset="0" stop-color="#F8B5C5"/><stop offset=".47" stop-color="#B72A4B"/>
+        <stop offset="1" stop-color="#741234"/></linearGradient>
+<radialGradient id="carbon" cx="31%" cy="24%" r="79%">
+        <stop offset="0" stop-color="#ABBDCC"/><stop offset=".54" stop-color="#405669"/>
+        <stop offset="1" stop-color="#192E43"/></radialGradient>
+        <linearGradient id="carbonBond" x2="0" y2="100%">
+        <stop offset="0" stop-color="#ABBDCC"/><stop offset=".47" stop-color="#405669"/>
+        <stop offset="1" stop-color="#192E43"/></linearGradient>
+<radialGradient id="mid" cx="31%" cy="24%" r="79%">
+        <stop offset="0" stop-color="#CCD5DD"/><stop offset=".54" stop-color="#708496"/>
+        <stop offset="1" stop-color="#405569"/></radialGradient>
+        <linearGradient id="midBond" x2="0" y2="100%">
+        <stop offset="0" stop-color="#CCD5DD"/><stop offset=".47" stop-color="#708496"/>
+        <stop offset="1" stop-color="#405569"/></linearGradient>
+<radialGradient id="back" cx="31%" cy="24%" r="79%">
+        <stop offset="0" stop-color="#EDF1F2"/><stop offset=".54" stop-color="#D4DDE2"/>
+        <stop offset="1" stop-color="#ABBCC7"/></radialGradient>
+        <linearGradient id="backBond" x2="0" y2="100%">
+        <stop offset="0" stop-color="#EDF1F2"/><stop offset=".47" stop-color="#D4DDE2"/>
+        <stop offset="1" stop-color="#ABBCC7"/></linearGradient>
+<radialGradient id="extra" cx="31%" cy="24%" r="79%">
+        <stop offset="0" stop-color="#E1E9EA"/><stop offset=".54" stop-color="#A3B2BA"/>
+        <stop offset="1" stop-color="#647780"/></radialGradient>
+        <linearGradient id="extraBond" x2="0" y2="100%">
+        <stop offset="0" stop-color="#E1E9EA"/><stop offset=".47" stop-color="#A3B2BA"/>
+        <stop offset="1" stop-color="#647780"/></linearGradient>
+</defs>
+<g transform="translate(800 400) scale(45.81896983918351) translate(-6.846583214684121 0.6090816630401079)">
+<circle cx="-2.1029" cy="0.3724" r="0.32" fill="url(#extra)"/>
+<circle cx="0.8838" cy="-1.3716" r="0.32" fill="url(#extra)"/>
+<circle cx="0.0580" cy="3.2284" r="0.32" fill="url(#extra)"/>
+<circle cx="-0.9061" cy="-1.1550" r="1.065" fill="url(#iron)"/>
+<circle cx="-0.7777" cy="1.5401" r="1.065" fill="url(#iron)"/>
+<circle cx="-2.0739" cy="-2.5678" r="0.32" fill="url(#extra)"/>
+<circle cx="3.9522" cy="2.0798" r="0.32" fill="url(#extra)"/>
+<circle cx="2.1683" cy="3.0285" r="1.065" fill="url(#iron)"/>
+<circle cx="-3.0171" cy="1.8552" r="1.065" fill="url(#iron)"/>
+<circle cx="-3.3605" cy="-0.5102" r="1.065" fill="url(#iron)"/>
+<circle cx="-3.7823" cy="-2.7640" r="1.065" fill="url(#iron)"/>
+<circle cx="-3.2654" cy="3.4539" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(2.4886 5.4234) rotate(-89.8355)" y="-0.115" width="0.5980" height="0.23" fill="url(#extraBond)"/>
+<circle cx="-1.5734" cy="3.9003" r="1.065" fill="url(#iron)"/>
+<circle cx="2.2669" cy="-2.3844" r="1.065" fill="url(#iron)"/>
+<circle cx="-0.0380" cy="-2.9967" r="1.065" fill="url(#iron)"/>
+<circle cx="3.5964" cy="-0.1274" r="1.065" fill="url(#iron)"/>
+<circle cx="2.4903" cy="4.8254" r="0.32" fill="url(#extra)"/>
+<circle cx="3.8272" cy="-1.7629" r="0.32" fill="url(#extra)"/>
+<circle cx="1.1662" cy="-0.0189" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(-2.7356 -6.0909) rotate(-3.2320)" y="-0.115" width="1.3025" height="0.23" fill="url(#extraBond)"/>
+<circle cx="1.4080" cy="-4.1986" r="0.32" fill="url(#extra)"/>
+<circle cx="-4.5963" cy="0.7660" r="0.32" fill="url(#extra)"/>
+<circle cx="-1.4352" cy="-6.1644" r="0.32" fill="url(#extra)"/>
+<circle cx="-2.7356" cy="-6.0909" r="0.32" fill="url(#extra)"/>
+<circle cx="-1.2035" cy="5.1543" r="0.32" fill="url(#extra)"/>
+<circle cx="-4.6430" cy="-3.3024" r="0.32" fill="url(#extra)"/>
+<circle cx="-2.0154" cy="-4.1350" r="1.065" fill="url(#iron)"/>
+<circle cx="0.6463" cy="4.7033" r="1.065" fill="url(#iron)"/>
+<circle cx="-1.2206" cy="0.4281" r="1.065" fill="url(#iron)"/>
+<circle cx="0.0596" cy="2.4059" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(7.6425 0.8029) rotate(-150.6143)" y="-0.115" width="1.1258" height="0.23" fill="url(#extraBond)"/>
+<circle cx="5.1788" cy="1.4990" r="1.065" fill="url(#iron)"/>
+<circle cx="4.0506" cy="3.6829" r="1.065" fill="url(#iron)"/>
+<circle cx="-4.4870" cy="2.7938" r="1.065" fill="url(#iron)"/>
+<circle cx="6.6615" cy="0.2505" r="0.32" fill="url(#extra)"/>
+<circle cx="2.4886" cy="5.4234" r="0.32" fill="url(#extra)"/>
+<circle cx="-2.1038" cy="-1.8059" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(5.5532 3.1626) rotate(1.7481)" y="-0.115" width="1.2682" height="0.23" fill="url(#extraBond)"/>
+<circle cx="-4.6197" cy="-1.4006" r="1.065" fill="url(#iron)"/>
+<circle cx="1.2640" cy="0.3873" r="0.32" fill="url(#extra)"/>
+<circle cx="3.8832" cy="-3.4341" r="1.065" fill="url(#iron)"/>
+<circle cx="-4.2305" cy="-5.1897" r="1.065" fill="url(#iron)"/>
+<circle cx="0.1076" cy="-5.1309" r="1.065" fill="url(#iron)"/>
+<circle cx="2.5782" cy="1.7051" r="1.065" fill="url(#iron)"/>
+<circle cx="5.4082" cy="-1.1800" r="1.065" fill="url(#iron)"/>
+<circle cx="5.5532" cy="3.1626" r="0.32" fill="url(#extra)"/>
+<circle cx="4.4895" cy="-4.9951" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(8.3321 -1.4688) rotate(-161.1822)" y="-0.115" width="1.4731" height="0.23" fill="url(#extraBond)"/>
+<rect transform="translate(7.6425 0.8029) rotate(84.4713)" y="-0.205" width="1.4321" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(8.7885 -0.1787) rotate(139.4208)" y="-0.205" width="1.5090" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="-2.6563" cy="4.6339" r="1.065" fill="url(#iron)"/>
+<circle cx="-6.0479" cy="2.8016" r="0.32" fill="url(#extra)"/>
+<circle cx="-2.2517" cy="2.4539" r="1.065" fill="url(#iron)"/>
+<circle cx="-7.3993" cy="0.2215" r="0.32" fill="url(#extra)"/>
+<circle cx="1.0925" cy="-6.3139" r="0.32" fill="url(#extra)"/>
+<circle cx="6.9377" cy="-1.9440" r="0.32" fill="url(#extra)"/>
+<circle cx="2.5442" cy="-5.1660" r="1.065" fill="url(#iron)"/>
+<circle cx="2.7525" cy="-0.8277" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(7.7804 2.2283) rotate(134.6052)" y="-0.205" width="1.3666" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(9.1499 2.6271) rotate(-163.7649)" y="-0.106" width="1.4264" height="0.212" fill="url(#backBond)"/>
+<circle cx="-5.9545" cy="0.9423" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(6.8692 4.2763) rotate(-92.5792)" y="-0.205" width="1.0761" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(8.3321 -1.4688) rotate(70.5166)" y="-0.205" width="1.3685" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(10.1270 0.3542) rotate(-158.2920)" y="-0.106" width="1.4406" height="0.212" fill="url(#backBond)"/>
+<circle cx="7.6425" cy="0.8029" r="0.48" fill="url(#edge)"/>
+<circle cx="-3.6153" cy="0.5165" r="1.065" fill="url(#iron)"/>
+<circle cx="-1.5773" cy="0.5016" r="0.32" fill="url(#extra)"/>
+<circle cx="-5.3026" cy="4.8639" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(9.3111 -2.4458) rotate(135.0599)" y="-0.205" width="1.3831" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="1.4109" cy="-2.8157" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(10.1270 0.3542) rotate(88.2003)" y="-0.106" width="1.3851" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(11.1243 -0.6339) rotate(135.2680)" y="-0.106" width="1.4039" height="0.212" fill="url(#backBond)"/>
+<circle cx="-0.0413" cy="-0.9375" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(10.1705 1.7386) rotate(138.9557)" y="-0.106" width="1.3531" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(11.3794 2.1139) rotate(-162.7532)" y="-0.106" width="1.2658" height="0.212" fill="url(#backBond)"/>
+<circle cx="7.7804" cy="2.2283" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(9.1426 3.7039) rotate(-89.6089)" y="-0.106" width="1.0768" height="0.212" fill="url(#backBond)"/>
+<circle cx="6.8208" cy="3.2013" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(10.7321 -2.1133) rotate(75.1501)" y="-0.106" width="1.5305" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(12.3739 -0.2000) rotate(-160.8529)" y="-0.106" width="1.3227" height="0.212" fill="url(#backBond)"/>
+<circle cx="8.7885" cy="-0.1787" r="0.48" fill="url(#edge)"/>
+<circle cx="10.1270" cy="0.3542" r="0.345" fill="url(#back)"/>
+<circle cx="8.3321" cy="-1.4688" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(8.8735 -3.7955) rotate(72.0361)" y="-0.205" width="1.4189" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(10.7321 -2.1133) rotate(-166.8297)" y="-0.106" width="1.4593" height="0.212" fill="url(#backBond)"/>
+<circle cx="10.1705" cy="1.7386" r="0.345" fill="url(#back)"/>
+<circle cx="-5.8706" cy="-3.5538" r="1.065" fill="url(#iron)"/>
+<circle cx="9.1499" cy="2.6271" r="0.345" fill="url(#back)"/>
+<rect transform="translate(11.8203 -2.9417) rotate(142.7201)" y="-0.106" width="1.3677" height="0.212" fill="url(#backBond)"/>
+<circle cx="-0.3354" cy="5.1271" r="1.065" fill="url(#iron)"/>
+<circle cx="11.1243" cy="-0.6339" r="0.345" fill="url(#back)"/>
+<circle cx="-3.7008" cy="-3.2909" r="1.065" fill="url(#iron)"/>
+<circle cx="-4.9691" cy="-5.3119" r="0.32" fill="url(#extra)"/>
+<circle cx="1.2774" cy="3.6330" r="1.065" fill="url(#iron)"/>
+<circle cx="-2.2396" cy="-5.6314" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(13.5318 -1.0376) rotate(144.1231)" y="-0.106" width="1.4291" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(13.5318 -1.0376) rotate(-105.8239)" y="-0.106" width="1.4603" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(14.9016 -0.6303) rotate(-163.4426)" y="-0.106" width="1.4290" height="0.212" fill="url(#backBond)"/>
+<circle cx="-7.1568" cy="-1.5399" r="1.065" fill="url(#iron)"/>
+<circle cx="-2.2427" cy="5.4336" r="0.32" fill="url(#extra)"/>
+<circle cx="-0.0663" cy="1.4979" r="1.065" fill="url(#iron)"/>
+<circle cx="9.3111" cy="-2.4458" r="0.48" fill="url(#edge)"/>
+<circle cx="10.7321" cy="-2.1133" r="0.345" fill="url(#back)"/>
+<rect transform="translate(13.1337 -2.4425) rotate(-159.1880)" y="-0.106" width="1.4050" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(14.1854 -3.3059) rotate(140.6149)" y="-0.106" width="1.3608" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(8.8735 -3.7955) rotate(-158.3353)" y="-0.205" width="1.4170" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(10.0412 -4.7678) rotate(140.2166)" y="-0.106" width="1.5196" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(12.3739 -0.2000) rotate(81.8363)" y="-0.106" width="1.5451" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(12.5933 1.3294) rotate(147.1256)" y="-0.106" width="1.4453" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(13.9033 1.6571) rotate(-165.9567)" y="-0.106" width="1.3504" height="0.212" fill="url(#backBond)"/>
+<circle cx="5.8961" cy="-3.6262" r="1.065" fill="url(#iron)"/>
+<circle cx="-0.9371" cy="-3.2247" r="1.065" fill="url(#iron)"/>
+<circle cx="13.5318" cy="-1.0376" r="0.345" fill="url(#back)"/>
+<rect transform="translate(11.8203 -2.9417) rotate(-110.5209)" y="-0.106" width="1.4313" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(6.8692 4.2763) rotate(-3.0828)" y="-0.205" width="1.0525" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(6.8692 4.2763) rotate(163.0934)" y="-0.115" width="1.4121" height="0.23" fill="url(#extraBond)"/>
+<rect transform="translate(11.3794 2.1139) rotate(78.2726)" y="-0.106" width="1.1010" height="0.212" fill="url(#backBond)"/>
+<circle cx="3.9993" cy="5.3465" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(15.0602 0.7397) rotate(-96.6030)" y="-0.106" width="1.3792" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(15.9515 -1.5675) rotate(138.2477)" y="-0.106" width="1.4073" height="0.212" fill="url(#backBond)"/>
+<circle cx="-0.4495" cy="-7.1017" r="1.065" fill="url(#iron)"/>
+<circle cx="4.1142" cy="0.6973" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(7.5566 -4.3186) rotate(-104.7496)" y="-0.205" width="1.1484" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="13.1337" cy="-2.4425" r="0.345" fill="url(#back)"/>
+<rect transform="translate(15.5639 -3.0415) rotate(-169.1417)" y="-0.106" width="1.4037" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(15.9515 -1.5675) rotate(-104.7327)" y="-0.106" width="1.5241" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(16.6031 -3.9569) rotate(138.6258)" y="-0.106" width="1.3849" height="0.212" fill="url(#backBond)"/>
+<circle cx="12.3739" cy="-0.2000" r="0.345" fill="url(#back)"/>
+<circle cx="12.5933" cy="1.3294" r="0.345" fill="url(#back)"/>
+<rect transform="translate(14.1854 -3.3059) rotate(-106.8749)" y="-0.106" width="1.3148" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(9.9138 -5.6549) rotate(81.8240)" y="-0.106" width="0.8962" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(11.3186 -4.2822) rotate(-159.1833)" y="-0.106" width="1.3665" height="0.212" fill="url(#backBond)"/>
+<circle cx="8.8735" cy="-3.7955" r="0.48" fill="url(#edge)"/>
+<circle cx="11.8203" cy="-2.9417" r="0.345" fill="url(#back)"/>
+<circle cx="4.1818" cy="-1.7731" r="1.065" fill="url(#iron)"/>
+<circle cx="11.3794" cy="2.1139" r="0.345" fill="url(#back)"/>
+<rect transform="translate(17.2064 -1.0885) rotate(-159.1069)" y="-0.106" width="1.3432" height="0.212" fill="url(#backBond)"/>
+<circle cx="14.9016" cy="-0.6303" r="0.345" fill="url(#back)"/>
+<circle cx="0.9825" cy="-3.1663" r="0.32" fill="url(#extra)"/>
+<circle cx="-7.7642" cy="1.5266" r="1.065" fill="url(#iron)"/>
+<circle cx="0.3468" cy="6.4240" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(18.2702 -2.1426) rotate(-101.2965)" y="-0.106" width="1.3569" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(18.9596 -4.4445) rotate(134.5219)" y="-0.106" width="1.3623" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(16.6031 -3.9569) rotate(19.0445)" y="-0.106" width="1.4824" height="0.212" fill="url(#backBond)"/>
+<circle cx="6.8692" cy="4.2763" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(17.2064 -1.0885) rotate(-44.7396)" y="-0.106" width="1.4976" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(17.2064 -1.0885) rotate(79.6471)" y="-0.106" width="1.3046" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(19.5547 -1.5591) rotate(-155.5709)" y="-0.106" width="1.4108" height="0.212" fill="url(#backBond)"/>
+<circle cx="15.5639" cy="-3.0415" r="0.345" fill="url(#back)"/>
+<rect transform="translate(9.1426 3.7039) rotate(157.1212)" y="-0.106" width="1.3268" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(10.2868 3.5392) rotate(171.8091)" y="-0.106" width="1.1560" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(16.2322 -5.1633) rotate(72.9102)" y="-0.106" width="1.2621" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(13.9447 2.7584) rotate(-92.1538)" y="-0.106" width="1.1021" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(15.0602 0.7397) rotate(141.5898)" y="-0.106" width="1.4765" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(12.4176 -4.9950) rotate(147.0329)" y="-0.106" width="1.3099" height="0.212" fill="url(#backBond)"/>
+<circle cx="7.5566" cy="-4.3186" r="0.48" fill="url(#edge)"/>
+<circle cx="14.1854" cy="-3.3059" r="0.345" fill="url(#back)"/>
+<rect transform="translate(16.2578 1.0580) rotate(-165.1193)" y="-0.106" width="1.2391" height="0.212" fill="url(#backBond)"/>
+<circle cx="10.0412" cy="-4.7678" r="0.345" fill="url(#back)"/>
+<circle cx="-2.4155" cy="-3.2970" r="0.32" fill="url(#extra)"/>
+<circle cx="1.8942" cy="6.1013" r="1.065" fill="url(#iron)"/>
+<circle cx="-4.2168" cy="3.1392" r="1.065" fill="url(#iron)"/>
+<circle cx="-2.3284" cy="-1.2335" r="1.065" fill="url(#iron)"/>
+<circle cx="15.9515" cy="-1.5675" r="0.345" fill="url(#back)"/>
+<rect transform="translate(18.9596 -4.4445) rotate(-103.4192)" y="-0.106" width="1.4864" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(20.2082 -4.0196) rotate(-161.2060)" y="-0.106" width="1.3189" height="0.212" fill="url(#backBond)"/>
+<circle cx="2.3522" cy="-7.1344" r="1.065" fill="url(#iron)"/>
+<circle cx="18.0044" cy="-3.4732" r="0.345" fill="url(#back)"/>
+<circle cx="-6.1544" cy="-2.7184" r="0.32" fill="url(#extra)"/>
+<circle cx="5.5181" cy="4.6870" r="0.32" fill="url(#extra)"/>
+<circle cx="2.4100" cy="2.8698" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(19.8753 -0.2203) rotate(-103.4687)" y="-0.106" width="1.3767" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(20.5702 -2.5037) rotate(137.0712)" y="-0.106" width="1.3869" height="0.212" fill="url(#backBond)"/>
+<circle cx="17.2064" cy="-1.0885" r="0.345" fill="url(#back)"/>
+<circle cx="18.2702" cy="-2.1426" r="0.345" fill="url(#back)"/>
+<circle cx="9.1426" cy="3.7039" r="0.345" fill="url(#back)"/>
+<circle cx="4.3730" cy="2.9860" r="1.065" fill="url(#iron)"/>
+<circle cx="16.6031" cy="-3.9569" r="0.345" fill="url(#back)"/>
+<circle cx="13.9033" cy="1.6571" r="0.345" fill="url(#back)"/>
+<circle cx="11.3186" cy="-4.2822" r="0.345" fill="url(#back)"/>
+<circle cx="4.5384" cy="-5.5890" r="1.065" fill="url(#iron)"/>
+<circle cx="15.0602" cy="0.7397" r="0.345" fill="url(#back)"/>
+<circle cx="-4.7358" cy="-1.3999" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(13.8037 -4.5641) rotate(-162.7325)" y="-0.106" width="1.4516" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(14.8370 -5.4744) rotate(138.6195)" y="-0.106" width="1.3770" height="0.212" fill="url(#backBond)"/>
+<circle cx="0.6172" cy="-5.0016" r="1.065" fill="url(#iron)"/>
+<circle cx="18.9596" cy="-4.4445" r="0.345" fill="url(#back)"/>
+<circle cx="3.1099" cy="-3.8591" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(17.4409 0.1949) rotate(22.4411)" y="-0.106" width="1.4194" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(17.4409 0.1949) rotate(143.8884)" y="-0.106" width="1.4645" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(7.7612 4.7048) rotate(-71.8472)" y="-0.205" width="0.5104" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(20.5702 -2.5037) rotate(-103.4302)" y="-0.106" width="1.5584" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(21.2112 -4.5842) rotate(150.6243)" y="-0.106" width="1.1510" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(21.5920 -2.4942) rotate(-179.4649)" y="-0.106" width="1.0219" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(11.6032 3.1920) rotate(165.2220)" y="-0.106" width="1.3614" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(12.7615 3.4221) rotate(-168.7601)" y="-0.106" width="1.1809" height="0.212" fill="url(#backBond)"/>
+<circle cx="1.5844" cy="-1.4554" r="1.065" fill="url(#iron)"/>
+<circle cx="19.5547" cy="-1.5591" r="0.345" fill="url(#back)"/>
+<circle cx="-1.6301" cy="3.5932" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(7.2642 -5.4292) rotate(-161.1796)" y="-0.205" width="1.5495" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(8.4701 -6.0104) rotate(154.2653)" y="-0.106" width="1.3386" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(18.6147 -5.8903) rotate(-166.0348)" y="-0.106" width="1.2588" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(19.7235 -6.4437) rotate(153.4771)" y="-0.106" width="1.2393" height="0.212" fill="url(#backBond)"/>
+<circle cx="3.3512" cy="-0.3773" r="0.32" fill="url(#extra)"/>
+<circle cx="1.8725" cy="0.9737" r="1.065" fill="url(#iron)"/>
+<circle cx="-5.1424" cy="4.4777" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(16.2322 -5.1633) rotate(-41.6051)" y="-0.106" width="1.5524" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(16.2322 -5.1633) rotate(-167.4297)" y="-0.106" width="1.4295" height="0.212" fill="url(#backBond)"/>
+<circle cx="13.8037" cy="-4.5641" r="0.345" fill="url(#back)"/>
+<circle cx="6.8656" cy="-0.3737" r="1.065" fill="url(#iron)"/>
+<circle cx="17.4409" cy="0.1949" r="0.345" fill="url(#back)"/>
+<rect transform="translate(16.2390 2.2109) rotate(-89.0648)" y="-0.106" width="1.1531" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(12.2864 -6.1714) rotate(83.6355)" y="-0.106" width="1.1837" height="0.212" fill="url(#midBond)"/>
+<circle cx="20.2082" cy="-4.0196" r="0.345" fill="url(#back)"/>
+<circle cx="20.5702" cy="-2.5037" r="0.345" fill="url(#back)"/>
+<circle cx="11.6032" cy="3.1920" r="0.345" fill="url(#back)"/>
+<circle cx="-3.7569" cy="5.5734" r="1.065" fill="url(#iron)"/>
+<circle cx="18.6147" cy="-5.8903" r="0.345" fill="url(#back)"/>
+<circle cx="-1.9558" cy="-6.8289" r="0.32" fill="url(#extra)"/>
+<circle cx="-2.0444" cy="1.2690" r="1.065" fill="url(#iron)"/>
+<circle cx="7.9202" cy="4.2197" r="0.48" fill="url(#edge)"/>
+<circle cx="3.2386" cy="6.3197" r="0.32" fill="url(#extra)"/>
+<circle cx="-3.7313" cy="-6.3287" r="1.065" fill="url(#iron)"/>
+<circle cx="-4.5483" cy="0.9734" r="1.065" fill="url(#iron)"/>
+<circle cx="16.2322" cy="-5.1633" r="0.345" fill="url(#back)"/>
+<rect transform="translate(19.8753 -0.2203) rotate(139.5494)" y="-0.106" width="1.4751" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(20.8574 -0.2458) rotate(178.5146)" y="-0.106" width="0.9824" height="0.212" fill="url(#backBond)"/>
+<circle cx="7.2642" cy="-5.4292" r="0.48" fill="url(#edge)"/>
+<circle cx="-6.5708" cy="3.2094" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(9.9138 -5.6549) rotate(-166.1649)" y="-0.106" width="1.4869" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(10.8560 -6.3735) rotate(142.6677)" y="-0.106" width="1.1850" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(5.7975 -5.9291) rotate(-94.0756)" y="-0.205" width="0.7505" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(16.9755 -7.1008) rotate(65.2741)" y="-0.106" width="0.9983" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(10.2868 3.5392) rotate(105.0349)" y="-0.106" width="0.6578" height="0.212" fill="url(#midBond)"/>
+<circle cx="-6.4696" cy="-0.0851" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(14.5430 -6.5624) rotate(74.8788)" y="-0.106" width="1.1270" height="0.212" fill="url(#midBond)"/>
+<circle cx="16.2578" cy="1.0580" r="0.345" fill="url(#back)"/>
+<circle cx="12.4176" cy="-4.9950" r="0.345" fill="url(#back)"/>
+<circle cx="-3.2990" cy="-0.1926" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(13.9447 2.7584) rotate(150.7097)" y="-0.106" width="1.3567" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(15.0890 3.1080) rotate(-163.0107)" y="-0.106" width="1.1965" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(18.7528 0.7367) rotate(93.1665)" y="-0.106" width="1.1392" height="0.212" fill="url(#backBond)"/>
+<circle cx="5.1896" cy="1.9277" r="0.32" fill="url(#extra)"/>
+<circle cx="19.8753" cy="-0.2203" r="0.345" fill="url(#back)"/>
+<circle cx="9.9138" cy="-5.6549" r="0.345" fill="url(#mid)"/>
+<circle cx="17.3930" cy="-6.1941" r="0.345" fill="url(#back)"/>
+<rect transform="translate(8.2075 -6.7632) rotate(70.7705)" y="-0.106" width="0.7972" height="0.212" fill="url(#midBond)"/>
+<circle cx="10.2868" cy="3.5392" r="0.345" fill="url(#mid)"/>
+<circle cx="14.8370" cy="-5.4744" r="0.345" fill="url(#back)"/>
+<rect transform="translate(1.9833 -7.7241) rotate(32.9693)" y="-0.115" width="1.5135" height="0.23" fill="url(#extraBond)"/>
+<circle cx="5.7975" cy="-5.9291" r="0.48" fill="url(#edge)"/>
+<circle cx="6.9486" cy="2.2437" r="1.065" fill="url(#iron)"/>
+<circle cx="13.9447" cy="2.7584" r="0.345" fill="url(#back)"/>
+<circle cx="18.7528" cy="0.7367" r="0.345" fill="url(#back)"/>
+<circle cx="-7.6006" cy="1.3061" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(19.3107 -7.2414) rotate(62.6366)" y="-0.106" width="0.8982" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(20.9687 -5.8349) rotate(-153.9458)" y="-0.106" width="1.3860" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(21.2112 -4.5842) rotate(-100.9720)" y="-0.106" width="1.2740" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(21.8385 -3.6521) rotate(-123.9439)" y="-0.106" width="1.1235" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(12.5669 3.8864) rotate(-67.2625)" y="-0.106" width="0.5034" height="0.212" fill="url(#midBond)"/>
+<circle cx="-1.4504" cy="6.2011" r="1.065" fill="url(#iron)"/>
+<circle cx="8.4701" cy="-6.0104" r="0.345" fill="url(#mid)"/>
+<circle cx="-0.1706" cy="0.0769" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(4.3407 -6.9655) rotate(176.5753)" y="-0.115" width="1.0896" height="0.23" fill="url(#extraBond)"/>
+<circle cx="1.9833" cy="-7.7241" r="0.32" fill="url(#extra)"/>
+<circle cx="6.2648" cy="-2.7961" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(12.2864 -6.1714) rotate(-171.9574)" y="-0.106" width="1.4446" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(13.2448 -6.9611) rotate(140.5117)" y="-0.106" width="1.2419" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(21.6205 -1.2913) rotate(-91.3566)" y="-0.106" width="1.2032" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(21.8385 -3.6521) rotate(102.0173)" y="-0.106" width="1.1839" height="0.212" fill="url(#backBond)"/>
+<rect transform="translate(16.2390 2.2109) rotate(142.0405)" y="-0.106" width="1.4585" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(17.4846 2.4039) rotate(-171.1918)" y="-0.106" width="1.2605" height="0.212" fill="url(#midBond)"/>
+<circle cx="-4.7733" cy="-4.2401" r="1.065" fill="url(#iron)"/>
+<circle cx="19.7235" cy="-6.4437" r="0.345" fill="url(#back)"/>
+<circle cx="-1.9666" cy="-4.7330" r="1.065" fill="url(#iron)"/>
+<circle cx="21.2112" cy="-4.5842" r="0.345" fill="url(#back)"/>
+<circle cx="-1.8375" cy="2.5615" r="0.32" fill="url(#extra)"/>
+<circle cx="12.7615" cy="3.4221" r="0.345" fill="url(#mid)"/>
+<circle cx="0.4459" cy="2.9256" r="1.065" fill="url(#iron)"/>
+<circle cx="2.7992" cy="4.4247" r="1.065" fill="url(#iron)"/>
+<circle cx="3.2531" cy="-6.9004" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(10.8560 -6.3735) rotate(-107.4917)" y="-0.106" width="0.7698" height="0.212" fill="url(#midBond)"/>
+<circle cx="12.2864" cy="-6.1714" r="0.345" fill="url(#mid)"/>
+<circle cx="6.7148" cy="-1.0681" r="0.32" fill="url(#extra)"/>
+<circle cx="21.5920" cy="-2.4942" r="0.345" fill="url(#back)"/>
+<rect transform="translate(7.7612 4.7048) rotate(169.5416)" y="-0.115" width="1.3068" height="0.23" fill="url(#extraBond)"/>
+<rect transform="translate(8.8581 4.5635) rotate(172.6591)" y="-0.205" width="1.1059" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="0.3615" cy="-7.0738" r="1.065" fill="url(#iron)"/>
+<circle cx="16.2390" cy="2.2109" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(21.1724 -6.1055) rotate(126.9686)" y="-0.106" width="0.3387" height="0.212" fill="url(#midBond)"/>
+<circle cx="-0.8077" cy="-2.3862" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(15.1139 3.6382) rotate(-92.6921)" y="-0.106" width="0.5308" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(14.5430 -6.5624) rotate(-162.9236)" y="-0.106" width="1.3580" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(15.6070 -7.3331) rotate(144.0819)" y="-0.106" width="1.3139" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(17.9303 -7.6763) rotate(148.9210)" y="-0.106" width="1.1148" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(15.6070 -7.3331) rotate(9.6358)" y="-0.106" width="1.3880" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(19.8053 2.0860) rotate(-169.2479)" y="-0.106" width="1.1353" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(17.4846 2.4039) rotate(-23.7261)" y="-0.106" width="1.3166" height="0.212" fill="url(#midBond)"/>
+<circle cx="1.1181" cy="1.1174" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(20.8574 -0.2458) rotate(90.0786)" y="-0.106" width="1.2460" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(21.6205 -1.2913) rotate(126.1249)" y="-0.106" width="1.2944" height="0.212" fill="url(#midBond)"/>
+<circle cx="10.8560" cy="-6.3735" r="0.345" fill="url(#mid)"/>
+<circle cx="-3.7390" cy="5.9231" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(5.7442 -6.6777) rotate(-168.4106)" y="-0.205" width="1.4327" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(6.9260 -6.8343) rotate(172.4538)" y="-0.106" width="1.1921" height="0.212" fill="url(#midBond)"/>
+<circle cx="20.9687" cy="-5.8349" r="0.345" fill="url(#back)"/>
+<circle cx="4.9653" cy="-0.1815" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(22.1774 -3.8332) rotate(151.8849)" y="-0.106" width="0.3842" height="0.212" fill="url(#midBond)"/>
+<circle cx="15.0890" cy="3.1080" r="0.345" fill="url(#mid)"/>
+<circle cx="7.7612" cy="4.7048" r="0.48" fill="url(#edge)"/>
+<circle cx="3.4432" cy="1.9401" r="1.065" fill="url(#iron)"/>
+<circle cx="14.5430" cy="-6.5624" r="0.345" fill="url(#mid)"/>
+<circle cx="16.9755" cy="-7.1008" r="0.345" fill="url(#mid)"/>
+<circle cx="-3.2789" cy="-2.3195" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(13.2448 -6.9611) rotate(-112.4544)" y="-0.106" width="0.7411" height="0.212" fill="url(#midBond)"/>
+<circle cx="18.6899" cy="1.8741" r="0.345" fill="url(#mid)"/>
+<circle cx="2.1804" cy="-5.1949" r="1.065" fill="url(#iron)"/>
+<circle cx="20.8574" cy="-0.2458" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(17.4700 3.0872) rotate(-88.7763)" y="-0.106" width="0.6835" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(10.1162 4.1745) rotate(162.8198)" y="-0.106" width="1.3169" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(11.2788 4.2421) rotate(-176.6734)" y="-0.106" width="1.1645" height="0.212" fill="url(#midBond)"/>
+<circle cx="4.8590" cy="5.9046" r="1.065" fill="url(#iron)"/>
+<circle cx="3.7425" cy="-2.2254" r="1.065" fill="url(#iron)"/>
+<circle cx="0.6848" cy="5.8968" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(8.2075 -6.7632) rotate(-176.8252)" y="-0.106" width="1.2835" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(9.2769 -7.2118) rotate(157.2444)" y="-0.106" width="1.1597" height="0.212" fill="url(#midBond)"/>
+<circle cx="21.8385" cy="-3.6521" r="0.345" fill="url(#mid)"/>
+<circle cx="-3.1222" cy="3.7698" r="1.065" fill="url(#iron)"/>
+<circle cx="5.7442" cy="-6.6777" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(4.3407 -6.9655) rotate(111.6755)" y="-0.205" width="0.5051" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="13.2448" cy="-6.9611" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(21.8978 -1.3715) rotate(163.8616)" y="-0.106" width="0.2887" height="0.212" fill="url(#midBond)"/>
+<circle cx="6.4761" cy="4.9420" r="0.32" fill="url(#extra)"/>
+<circle cx="5.1459" cy="3.6576" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(19.3107 -7.2414) rotate(-162.5121)" y="-0.106" width="1.4473" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(20.3535 -7.1306) rotate(-173.9376)" y="-0.106" width="1.0487" height="0.212" fill="url(#midBond)"/>
+<circle cx="17.4846" cy="2.4039" r="0.345" fill="url(#mid)"/>
+<circle cx="10.1162" cy="4.1745" r="0.345" fill="url(#mid)"/>
+<circle cx="3.1518" cy="-3.7378" r="0.32" fill="url(#extra)"/>
+<circle cx="4.5220" cy="-4.8331" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(15.6070 -7.3331) rotate(-111.1897)" y="-0.106" width="0.6400" height="0.212" fill="url(#midBond)"/>
+<circle cx="-5.7643" cy="-2.1723" r="1.065" fill="url(#iron)"/>
+<circle cx="5.5725" cy="-3.4822" r="0.32" fill="url(#extra)"/>
+<circle cx="8.2075" cy="-6.7632" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(19.8053 2.0860) rotate(86.9427)" y="-0.106" width="0.6305" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(20.8557 1.0002) rotate(134.0525)" y="-0.106" width="1.5107" height="0.212" fill="url(#midBond)"/>
+<circle cx="-5.7464" cy="2.0946" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(21.4446 0.9267) rotate(172.8868)" y="-0.106" width="0.5935" height="0.212" fill="url(#midBond)"/>
+<circle cx="-1.0366" cy="6.2787" r="0.32" fill="url(#extra)"/>
+<circle cx="21.6205" cy="-1.2913" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(17.6737 -8.0691) rotate(56.8438)" y="-0.106" width="0.4692" height="0.212" fill="url(#midBond)"/>
+<circle cx="2.2190" cy="-0.4351" r="1.065" fill="url(#iron)"/>
+<circle cx="19.3107" cy="-7.2414" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(12.5669 3.8864) rotate(164.5659)" y="-0.106" width="1.3364" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(13.7270 4.0641) rotate(-171.2897)" y="-0.106" width="1.1736" height="0.212" fill="url(#midBond)"/>
+<circle cx="-1.8517" cy="-0.4330" r="1.065" fill="url(#iron)"/>
+<circle cx="4.3407" cy="-6.9655" r="0.48" fill="url(#edge)"/>
+<circle cx="1.4931" cy="-2.9123" r="1.065" fill="url(#iron)"/>
+<circle cx="-4.8459" cy="-3.7132" r="0.32" fill="url(#extra)"/>
+<circle cx="15.6070" cy="-7.3331" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(6.9260 -6.8343) rotate(156.7940)" y="-0.106" width="0.3823" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(8.8581 4.5635) rotate(176.4184)" y="-0.205" width="0.3159" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="19.8053" cy="2.0860" r="0.345" fill="url(#mid)"/>
+<circle cx="7.3195" cy="0.6794" r="1.065" fill="url(#iron)"/>
+<circle cx="3.4543" cy="3.0446" r="0.32" fill="url(#extra)"/>
+<circle cx="-0.2593" cy="-2.7886" r="0.32" fill="url(#extra)"/>
+<circle cx="20.8557" cy="1.0002" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(10.6246 -7.1077) rotate(-175.5846)" y="-0.106" width="1.3517" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(11.6369 -7.4829) rotate(159.6645)" y="-0.106" width="1.0796" height="0.212" fill="url(#midBond)"/>
+<circle cx="17.9303" cy="-7.6763" r="0.345" fill="url(#mid)"/>
+<circle cx="-4.9498" cy="4.6626" r="1.065" fill="url(#iron)"/>
+<circle cx="12.5669" cy="3.8864" r="0.345" fill="url(#mid)"/>
+<circle cx="-4.6933" cy="-0.2833" r="1.065" fill="url(#iron)"/>
+<circle cx="-0.8378" cy="3.9710" r="1.065" fill="url(#iron)"/>
+<circle cx="-4.2115" cy="2.9275" r="0.32" fill="url(#extra)"/>
+<circle cx="6.9260" cy="-6.8343" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(10.9726 4.3184) rotate(-14.0097)" y="-0.106" width="0.3155" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-3.1225" cy="1.4190" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(15.1139 3.6382) rotate(162.9289)" y="-0.106" width="1.4509" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(16.1878 3.5047) rotate(172.9132)" y="-0.106" width="1.0822" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(21.1724 -6.1055) rotate(-128.6200)" y="-0.106" width="1.3121" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(21.7976 -5.0661) rotate(-121.0272)" y="-0.106" width="1.2130" height="0.212" fill="url(#midBond)"/>
+<circle cx="-1.5534" cy="-6.4887" r="1.065" fill="url(#iron)"/>
+<circle cx="10.6246" cy="-7.1077" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(9.2769 -7.2118) rotate(141.1358)" y="-0.106" width="0.2719" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="8.8581" cy="4.5635" r="0.48" fill="url(#edge)"/>
+<circle cx="2.6706" cy="6.6194" r="1.065" fill="url(#iron)"/>
+<circle cx="4.3684" cy="6.5521" r="0.32" fill="url(#extra)"/>
+<circle cx="-6.9222" cy="0.3835" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(12.9618 -7.6460) rotate(172.9786)" y="-0.106" width="1.3348" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(13.9868 -7.9100) rotate(165.5577)" y="-0.106" width="1.0585" height="0.212" fill="url(#midBond)"/>
+<circle cx="11.2788" cy="4.2421" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(22.1774 -3.8332) rotate(-107.1184)" y="-0.106" width="1.2900" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(22.0734 -2.6716) rotate(-84.8834)" y="-0.106" width="1.1663" height="0.212" fill="url(#midBond)"/>
+<circle cx="15.1139" cy="3.6382" r="0.345" fill="url(#mid)"/>
+<circle cx="21.1724" cy="-6.1055" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(17.4700 3.0872) rotate(6.9882)" y="-0.106" width="1.1967" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(17.4700 3.0872) rotate(161.9639)" y="-0.106" width="1.3484" height="0.212" fill="url(#midBond)"/>
+<circle cx="9.2769" cy="-7.2118" r="0.345" fill="url(#mid)"/>
+<circle cx="-0.5161" cy="1.4214" r="1.065" fill="url(#iron)"/>
+<circle cx="-0.1578" cy="-4.6893" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(19.9499 -7.2414) rotate(15.3505)" y="-0.106" width="0.4185" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(13.3891 4.0474) rotate(2.8409)" y="-0.106" width="0.3383" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="12.9618" cy="-7.6460" r="0.345" fill="url(#mid)"/>
+<circle cx="22.1774" cy="-3.8332" r="0.345" fill="url(#mid)"/>
+<circle cx="-6.3096" cy="-1.3767" r="0.32" fill="url(#extra)"/>
+<circle cx="7.2541" cy="3.1207" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(2.7879 -6.3055) rotate(-7.9427)" y="-0.205" width="1.3795" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(5.3394 -6.3696) rotate(-173.9040)" y="-0.106" width="1.1920" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="17.4700" cy="3.0872" r="0.345" fill="url(#mid)"/>
+<circle cx="5.8955" cy="-1.7521" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(21.8978 -1.3715) rotate(96.7616)" y="-0.106" width="1.0875" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(22.0734 -2.6716) rotate(97.6899)" y="-0.106" width="1.3118" height="0.212" fill="url(#midBond)"/>
+<circle cx="-2.4653" cy="5.6948" r="1.065" fill="url(#iron)"/>
+<circle cx="1.8444" cy="4.2781" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(11.6369 -7.4829) rotate(172.9624)" y="-0.106" width="0.2721" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="20.3535" cy="-7.1306" r="0.345" fill="url(#mid)"/>
+<circle cx="13.7270" cy="4.0641" r="0.345" fill="url(#mid)"/>
+<circle cx="-3.4412" cy="-4.6555" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(15.3757 -7.9298) rotate(-16.4004)" y="-0.106" width="1.0701" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(15.3757 -7.9298) rotate(179.1830)" y="-0.106" width="1.3890" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(19.8389 2.7156) rotate(156.3499)" y="-0.106" width="1.2894" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(20.8368 2.0003) rotate(144.3663)" y="-0.106" width="1.2277" height="0.212" fill="url(#midBond)"/>
+<circle cx="4.9359" cy="1.6569" r="1.065" fill="url(#iron)"/>
+<circle cx="1.0869" cy="-6.5984" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(16.1878 3.5047) rotate(175.3334)" y="-0.106" width="0.4339" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(21.3758 -5.2011) rotate(17.7486)" y="-0.106" width="0.4430" height="0.212" fill="url(#midBond)"/>
+<circle cx="21.8978" cy="-1.3715" r="0.345" fill="url(#mid)"/>
+<circle cx="0.1650" cy="-0.8715" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(21.4446 0.9267) rotate(119.5179)" y="-0.106" width="1.2337" height="0.212" fill="url(#midBond)"/>
+<rect transform="translate(21.7698 -0.2916) rotate(104.9435)" y="-0.106" width="1.2610" height="0.212" fill="url(#midBond)"/>
+<circle cx="4.1542" cy="-6.4962" r="0.48" fill="url(#edge)"/>
+<circle cx="11.6369" cy="-7.4829" r="0.345" fill="url(#carbon)"/>
+<circle cx="-1.2356" cy="-0.1229" r="0.32" fill="url(#extra)"/>
+<circle cx="3.8260" cy="-0.3057" r="1.065" fill="url(#iron)"/>
+<circle cx="-2.0429" cy="-2.6832" r="1.065" fill="url(#iron)"/>
+<circle cx="15.3757" cy="-7.9298" r="0.345" fill="url(#mid)"/>
+<circle cx="1.9816" cy="1.5281" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(17.6737 -8.0691) rotate(-172.6997)" y="-0.106" width="1.2818" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(18.8345 -8.0994) rotate(178.5032)" y="-0.106" width="1.1612" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="19.8389" cy="2.7156" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(7.1803 4.4963) rotate(3.6506)" y="-0.205" width="1.3652" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(9.6250 4.2965) rotate(165.1639)" y="-0.106" width="1.1196" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(6.5746 -6.6836) rotate(165.7359)" y="-0.106" width="1.2745" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(7.6988 -6.8046) rotate(173.8580)" y="-0.106" width="1.1307" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(21.9776 -2.8730) rotate(64.5739)" y="-0.106" width="0.2231" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(2.5793 -5.7665) rotate(-68.8440)" y="-0.205" width="0.5780" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="6.7227" cy="1.4100" r="0.32" fill="url(#extra)"/>
+<circle cx="16.1878" cy="3.5047" r="0.345" fill="url(#mid)"/>
+<circle cx="21.7976" cy="-5.0661" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(13.9868 -7.9100) rotate(-168.8104)" y="-0.106" width="0.2695" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="21.4446" cy="0.9267" r="0.345" fill="url(#mid)"/>
+<circle cx="-0.8976" cy="-6.0478" r="0.32" fill="url(#extra)"/>
+<circle cx="1.5579" cy="6.0030" r="0.32" fill="url(#extra)"/>
+<circle cx="17.6737" cy="-8.0691" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(18.3579 3.1940) rotate(7.3737)" y="-0.106" width="0.3024" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="6.5746" cy="-6.6836" r="0.345" fill="url(#carbon)"/>
+<circle cx="22.0734" cy="-2.6716" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(10.9726 4.3184) rotate(-179.0682)" y="-0.106" width="1.3478" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(12.0823 3.9846) rotate(163.2571)" y="-0.106" width="1.1588" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="13.9868" cy="-7.9100" r="0.345" fill="url(#carbon)"/>
+<circle cx="4.4281" cy="-3.7083" r="1.065" fill="url(#iron)"/>
+<circle cx="8.5427" cy="4.5832" r="0.48" fill="url(#edge)"/>
+<circle cx="-4.6676" cy="-2.4563" r="1.065" fill="url(#iron)"/>
+<circle cx="2.7879" cy="-6.3055" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(6.9219 4.0915) rotate(57.4426)" y="-0.205" width="0.4802" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(5.3394 -6.3696) rotate(111.2810)" y="-0.106" width="0.7349" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="2.2206" cy="-4.4377" r="1.065" fill="url(#iron)"/>
+<circle cx="1.7925" cy="0.0067" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(9.0652 -7.0411) rotate(170.1780)" y="-0.106" width="1.3868" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(10.0904 -7.1474) rotate(174.0828)" y="-0.106" width="1.0306" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="5.5058" cy="5.0218" r="1.065" fill="url(#iron)"/>
+<circle cx="18.6578" cy="3.2328" r="0.345" fill="url(#mid)"/>
+<rect transform="translate(20.6688 1.9388) rotate(20.1007)" y="-0.106" width="0.1788" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-2.7004" cy="3.6976" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(16.4022 -8.2320) rotate(-145.0653)" y="-0.106" width="0.3473" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(21.4059 -0.4868) rotate(28.2164)" y="-0.106" width="0.4130" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-3.0749" cy="-0.5904" r="1.065" fill="url(#iron)"/>
+<circle cx="10.9726" cy="4.3184" r="0.345" fill="url(#carbon)"/>
+<circle cx="2.5818" cy="-2.1642" r="1.065" fill="url(#iron)"/>
+<circle cx="-4.7165" cy="1.4935" r="1.065" fill="url(#iron)"/>
+<circle cx="5.3394" cy="-6.3696" r="0.345" fill="url(#carbon)"/>
+<circle cx="9.0652" cy="-7.0411" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(19.9499 -7.2414) rotate(-142.4311)" y="-0.106" width="1.4072" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(20.5960 -6.3334) rotate(-125.4342)" y="-0.106" width="1.1144" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="7.1803" cy="4.4963" r="0.48" fill="url(#edge)"/>
+<circle cx="20.8368" cy="2.0003" r="0.345" fill="url(#carbon)"/>
+<circle cx="16.4022" cy="-8.2320" r="0.345" fill="url(#carbon)"/>
+<circle cx="21.7698" cy="-0.2916" r="0.345" fill="url(#mid)"/>
+<circle cx="-0.2219" cy="5.3388" r="1.065" fill="url(#iron)"/>
+<circle cx="-3.2258" cy="-3.6102" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(13.3891 4.0474) rotate(-177.2507)" y="-0.106" width="1.3083" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.4995 3.5001) rotate(153.7611)" y="-0.106" width="1.2379" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(7.4644 -6.2385) rotate(-67.5077)" y="-0.106" width="0.6127" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="0.0476" cy="2.7878" r="1.065" fill="url(#iron)"/>
+<circle cx="19.9499" cy="-7.2414" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(9.6250 4.2965) rotate(-116.2557)" y="-0.106" width="0.6553" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(18.8345 -8.0994) rotate(-178.7839)" y="-0.106" width="0.4038" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="3.6823" cy="3.4870" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(11.3669 -7.4495) rotate(166.6840)" y="-0.106" width="1.3118" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(12.5187 -7.6120) rotate(171.9689)" y="-0.106" width="1.1633" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="13.3891" cy="4.0474" r="0.345" fill="url(#carbon)"/>
+<circle cx="7.6988" cy="-6.8046" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(15.7554 3.5400) rotate(-178.1786)" y="-0.106" width="1.2565" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(16.9362 3.1562) rotate(161.9920)" y="-0.106" width="1.2416" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="9.6250" cy="4.2965" r="0.345" fill="url(#carbon)"/>
+<circle cx="0.1577" cy="-3.1832" r="1.065" fill="url(#iron)"/>
+<circle cx="18.8345" cy="-8.0994" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(11.6377 3.1937) rotate(60.6609)" y="-0.106" width="0.9073" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(2.5793 -5.7665) rotate(25.7210)" y="-0.205" width="1.3061" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="11.3669" cy="-7.4495" r="0.345" fill="url(#carbon)"/>
+<circle cx="5.5615" cy="0.0856" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(21.3758 -5.2011) rotate(-124.5522)" y="-0.106" width="1.3748" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(21.5940 -4.1176) rotate(-101.3876)" y="-0.106" width="1.1052" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(4.5884 4.8392) rotate(-41.6122)" y="-0.115" width="1.2074" height="0.23" fill="url(#extraBond)"/>
+<circle cx="3.4433" cy="6.0327" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(9.8723 -6.4804) rotate(-71.8937)" y="-0.106" width="0.7017" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="15.7554" cy="3.5400" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(21.9776 -2.8730) rotate(111.7830)" y="-0.106" width="1.1149" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(21.9776 -2.8730) rotate(-107.1302)" y="-0.106" width="1.3024" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(13.7224 -7.9623) rotate(163.7740)" y="-0.106" width="1.2536" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.8847 -7.9775) rotate(179.2521)" y="-0.106" width="1.1624" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="6.1385" cy="2.7888" r="1.065" fill="url(#iron)"/>
+<circle cx="-5.5250" cy="-0.4164" r="1.065" fill="url(#iron)"/>
+<circle cx="12.0823" cy="3.9846" r="0.345" fill="url(#carbon)"/>
+<circle cx="0.4093" cy="0.7800" r="1.065" fill="url(#iron)"/>
+<circle cx="21.3758" cy="-5.2011" r="0.345" fill="url(#carbon)"/>
+<circle cx="-4.3153" cy="-1.9327" r="0.32" fill="url(#extra)"/>
+<circle cx="4.5884" cy="4.8392" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(14.1255 2.6466) rotate(66.3391)" y="-0.106" width="0.9318" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="2.5793" cy="-5.7665" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(19.4081 2.5340) rotate(147.8495)" y="-0.106" width="1.2403" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(16.9362 3.1562) rotate(1.5251)" y="-0.106" width="1.4223" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-1.7555" cy="-4.4722" r="1.065" fill="url(#iron)"/>
+<circle cx="10.0904" cy="-7.1474" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(5.0727 -5.6848) rotate(159.7747)" y="-0.106" width="1.4032" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(6.2584 -5.6060) rotate(-176.2000)" y="-0.106" width="1.1883" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="21.9776" cy="-2.8730" r="0.345" fill="url(#carbon)"/>
+<circle cx="13.7224" cy="-7.9623" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(20.5960 -6.3334) rotate(171.6379)" y="-0.106" width="0.5708" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-1.8136" cy="1.4742" r="1.065" fill="url(#iron)"/>
+<circle cx="-5.2314" cy="1.1646" r="0.32" fill="url(#extra)"/>
+<circle cx="0.6041" cy="-5.7359" r="1.065" fill="url(#iron)"/>
+<circle cx="3.2962" cy="1.2669" r="1.065" fill="url(#iron)"/>
+<circle cx="14.4995" cy="3.5001" r="0.345" fill="url(#carbon)"/>
+<circle cx="-3.2997" cy="3.8994" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(6.9219 4.0915) rotate(-177.8351)" y="-0.205" width="1.4318" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(7.9909 3.4610) rotate(149.4654)" y="-0.106" width="1.2411" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(21.4059 -0.4868) rotate(117.0714)" y="-0.106" width="1.2899" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(21.5638 -1.8377) rotate(96.6689)" y="-0.106" width="1.3601" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(12.5187 -7.6120) rotate(125.8634)" y="-0.106" width="0.5908" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="18.3579" cy="3.1940" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(3.8769 -4.0567) rotate(-96.0392)" y="-0.205" width="1.1494" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(20.6688 1.9388) rotate(154.7315)" y="-0.106" width="1.3942" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(20.8189 0.6617) rotate(96.6995)" y="-0.106" width="1.2859" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="5.0727" cy="-5.6848" r="0.345" fill="url(#carbon)"/>
+<circle cx="-2.2662" cy="5.4799" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(17.1129 -8.5576) rotate(172.7445)" y="-0.106" width="1.0034" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.8847 -7.9775) rotate(-20.1902)" y="-0.106" width="1.3135" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(16.9362 3.1562) rotate(-112.3257)" y="-0.106" width="0.9560" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="20.5960" cy="-6.3334" r="0.345" fill="url(#carbon)"/>
+<circle cx="5.1267" cy="-2.0696" r="1.065" fill="url(#iron)"/>
+<circle cx="-0.3920" cy="4.4456" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(21.5940 -4.1176) rotate(165.3319)" y="-0.106" width="0.7807" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(2.5651 3.0775) rotate(-25.6169)" y="-0.115" width="1.2355" height="0.23" fill="url(#extraBond)"/>
+<circle cx="-1.2098" cy="-1.0911" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(7.4644 -6.2385) rotate(152.3265)" y="-0.106" width="1.3618" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(8.6180 -5.8038) rotate(-159.3544)" y="-0.106" width="1.2328" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(9.3351 3.7089) rotate(-169.5520)" y="-0.106" width="1.3669" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(10.2496 3.0602) rotate(144.6496)" y="-0.106" width="1.1212" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="21.4059" cy="-0.4868" r="0.345" fill="url(#carbon)"/>
+<circle cx="1.4681" cy="4.4201" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(5.4911 4.0374) rotate(-111.7801)" y="-0.205" width="1.1946" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="12.5187" cy="-7.6120" r="0.345" fill="url(#carbon)"/>
+<circle cx="20.6688" cy="1.9388" r="0.345" fill="url(#carbon)"/>
+<circle cx="6.9219" cy="4.0915" r="0.48" fill="url(#edge)"/>
+<circle cx="16.1175" cy="-8.4309" r="0.345" fill="url(#carbon)"/>
+<circle cx="16.9362" cy="3.1562" r="0.345" fill="url(#carbon)"/>
+<circle cx="3.7560" cy="-5.1997" r="0.48" fill="url(#edge)"/>
+<circle cx="2.5651" cy="3.0775" r="0.32" fill="url(#extra)"/>
+<circle cx="21.5940" cy="-4.1176" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(14.6042 -7.4510) rotate(-61.9572)" y="-0.106" width="0.5966" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="0.2544" cy="-4.2889" r="0.32" fill="url(#extra)"/>
+<circle cx="7.4644" cy="-6.2385" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(18.4308 -8.1080) rotate(-161.1634)" y="-0.106" width="1.3925" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(19.0596 -7.4613) rotate(-134.1950)" y="-0.106" width="0.9020" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="9.3351" cy="3.7089" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(18.9726 1.7353) rotate(61.3974)" y="-0.106" width="0.9097" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(21.5638 -1.8377) rotate(-140.8408)" y="-0.115" width="0.9912" height="0.23" fill="url(#extraBond)"/>
+<rect transform="translate(11.6377 3.1937) rotate(-174.5077)" y="-0.106" width="1.3945" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(12.6335 2.5349) rotate(146.5124)" y="-0.106" width="1.1939" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(20.8189 0.6617) rotate(-177.2827)" y="-0.106" width="1.0148" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(6.3030 -4.3049) rotate(-91.9618)" y="-0.106" width="1.3018" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(7.9909 3.4610) rotate(-120.0760)" y="-0.106" width="1.0337" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="5.4911" cy="4.0374" r="0.48" fill="url(#edge)"/>
+<circle cx="14.8847" cy="-7.9775" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(5.1838 -3.4489) rotate(-155.0582)" y="-0.205" width="1.4413" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="18.4308" cy="-8.1080" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(4.2114 -1.1940) rotate(-154.2553)" y="-0.115" width="1.3442" height="0.23" fill="url(#extraBond)"/>
+<rect transform="translate(9.8723 -6.4804) rotate(151.6554)" y="-0.106" width="1.4251" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(11.0144 -6.2893) rotate(-170.4984)" y="-0.106" width="1.1580" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="19.4081" cy="2.5340" r="0.345" fill="url(#carbon)"/>
+<circle cx="1.6799" cy="-0.9963" r="1.065" fill="url(#iron)"/>
+<circle cx="21.5638" cy="-1.8377" r="0.345" fill="url(#carbon)"/>
+<circle cx="2.2156" cy="-3.3296" r="1.065" fill="url(#iron)"/>
+<circle cx="11.6377" cy="3.1937" r="0.345" fill="url(#carbon)"/>
+<circle cx="20.8189" cy="0.6617" r="0.345" fill="url(#carbon)"/>
+<circle cx="-2.7877" cy="-2.4572" r="1.065" fill="url(#iron)"/>
+<circle cx="6.2584" cy="-5.6060" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(14.1255 2.6466) rotate(-175.7179)" y="-0.106" width="1.4962" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(15.1044 1.8872) rotate(142.1946)" y="-0.106" width="1.2389" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="7.9909" cy="3.4610" r="0.345" fill="url(#carbon)"/>
+<circle cx="-3.3323" cy="-0.0915" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(3.6792 2.5433) rotate(15.7039)" y="-0.205" width="1.4218" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(3.3726 1.0943) rotate(78.0533)" y="-0.205" width="1.4810" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(8.6180 -5.8038) rotate(86.0998)" y="-0.106" width="1.1868" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(17.1129 -8.5576) rotate(102.2665)" y="-0.106" width="0.8463" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(6.0848 2.2645) rotate(147.3792)" y="-0.106" width="1.2311" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(10.2496 3.0602) rotate(-105.0373)" y="-0.106" width="1.0016" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="3.0007" cy="-1.7778" r="0.32" fill="url(#extra)"/>
+<circle cx="9.8723" cy="-6.4804" r="0.345" fill="url(#carbon)"/>
+<circle cx="3.8769" cy="-4.0567" r="0.48" fill="url(#edge)"/>
+<circle cx="14.1255" cy="2.6466" r="0.345" fill="url(#carbon)"/>
+<circle cx="-3.9203" cy="2.2804" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(16.5730 2.2718) rotate(-34.0861)" y="-0.106" width="1.2692" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(16.5730 2.2718) rotate(-165.3223)" y="-0.106" width="1.5181" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-2.0261" cy="-0.9799" r="0.32" fill="url(#extra)"/>
+<circle cx="8.6180" cy="-5.8038" r="0.345" fill="url(#carbon)"/>
+<circle cx="17.1129" cy="-8.5576" r="0.345" fill="url(#carbon)"/>
+<circle cx="0.8267" cy="2.7009" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(20.0313 -6.2504) rotate(-128.7462)" y="-0.106" width="1.5526" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(20.0801 -4.9748) rotate(-92.1930)" y="-0.106" width="1.2765" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(0.8830 0.5222) rotate(1.6919)" y="-0.115" width="1.2307" height="0.23" fill="url(#extraBond)"/>
+<circle cx="10.2496" cy="3.0602" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(5.1838 -3.4489) rotate(86.2022)" y="-0.205" width="1.3680" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(6.3030 -4.3049) rotate(142.5858)" y="-0.106" width="1.4090" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(12.4321 1.4701) rotate(79.2922)" y="-0.106" width="1.0837" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-1.6484" cy="3.2134" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(20.8387 -3.9200) rotate(-125.7213)" y="-0.106" width="1.2993" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(20.8387 -3.9200) rotate(91.7096)" y="-0.115" width="1.4570" height="0.23" fill="url(#extraBond)"/>
+<circle cx="-2.5972" cy="1.4535" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(3.3726 1.0943) rotate(-156.9517)" y="-0.115" width="1.3687" height="0.23" fill="url(#extraBond)"/>
+<rect transform="translate(4.4559 0.2259) rotate(141.2823)" y="-0.205" width="1.3884" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="3.6792" cy="2.5433" r="0.48" fill="url(#edge)"/>
+<circle cx="5.0478" cy="2.9281" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(14.8386 0.9574) rotate(74.0431)" y="-0.106" width="0.9670" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="16.5730" cy="2.2718" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(4.2114 -1.1940) rotate(-39.9356)" y="-0.205" width="1.3864" height="0.41" fill="url(#edgeBond)"/>
+<rect transform="translate(4.2114 -1.1940) rotate(80.2317)" y="-0.205" width="1.4408" height="0.41" fill="url(#edgeBond)"/>
+<circle cx="0.8830" cy="0.5222" r="0.32" fill="url(#extra)"/>
+<circle cx="20.0313" cy="-6.2504" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(7.5727 -3.6998) rotate(-154.5188)" y="-0.106" width="1.4065" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(12.1726 -7.1333) rotate(143.9191)" y="-0.106" width="1.4331" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(13.3040 -6.9100) rotate(-168.8348)" y="-0.106" width="1.1532" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="12.6335" cy="2.5349" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(18.9726 1.7353) rotate(-172.6135)" y="-0.106" width="1.3596" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(19.8052 0.6136) rotate(126.5871)" y="-0.106" width="1.3969" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(20.7953 -2.4636) rotate(145.6829)" y="-0.115" width="1.1484" height="0.23" fill="url(#extraBond)"/>
+<circle cx="20.8387" cy="-3.9200" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(6.6033 -1.5207) rotate(-157.0325)" y="-0.106" width="1.4433" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(19.0596 -7.4613) rotate(167.6529)" y="-0.106" width="0.9294" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(7.4728 2.5664) rotate(-167.7268)" y="-0.106" width="1.4205" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(8.5403 1.7374) rotate(142.1673)" y="-0.106" width="1.3517" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-0.2511" cy="-2.5714" r="1.065" fill="url(#iron)"/>
+<rect transform="translate(11.0682 -5.0520) rotate(-92.4898)" y="-0.106" width="1.2385" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="5.1838" cy="-3.4489" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(19.4791 -0.4721) rotate(73.2829)" y="-0.106" width="1.1337" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(5.6587 0.8183) rotate(73.5846)" y="-0.106" width="1.5077" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="15.1044" cy="1.8872" r="0.345" fill="url(#carbon)"/>
+<circle cx="3.3726" cy="1.0943" r="0.48" fill="url(#edge)"/>
+<circle cx="2.1132" cy="0.5585" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(5.6587 0.8183) rotate(-153.7815)" y="-0.106" width="1.3408" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(8.6987 -4.6197) rotate(140.7541)" y="-0.106" width="1.4541" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(9.9830 -4.1011) rotate(-158.0072)" y="-0.106" width="1.3850" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.6042 -7.4510) rotate(10.5164)" y="-0.106" width="1.1355" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.6042 -7.4510) rotate(157.4075)" y="-0.106" width="1.4083" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="6.3030" cy="-4.3049" r="0.345" fill="url(#carbon)"/>
+<circle cx="12.1726" cy="-7.1333" r="0.345" fill="url(#carbon)"/>
+<circle cx="20.7953" cy="-2.4636" r="0.32" fill="url(#extra)"/>
+<circle cx="18.9726" cy="1.7353" r="0.345" fill="url(#carbon)"/>
+<circle cx="4.2114" cy="-1.1940" r="0.48" fill="url(#edge)"/>
+<circle cx="19.0596" cy="-7.4613" r="0.345" fill="url(#carbon)"/>
+<circle cx="7.4728" cy="2.5664" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(7.7822 -2.3305) rotate(-98.7015)" y="-0.106" width="1.3852" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(17.2777 0.6248) rotate(69.6791)" y="-0.106" width="0.9978" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="11.0144" cy="-6.2893" r="0.345" fill="url(#carbon)"/>
+<circle cx="19.8052" cy="0.6136" r="0.345" fill="url(#carbon)"/>
+<circle cx="6.0848" cy="2.2645" r="0.345" fill="url(#carbon)"/>
+<circle cx="5.2744" cy="-2.0839" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(9.9897 2.0929) rotate(-166.2188)" y="-0.106" width="1.4923" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(10.9936 1.3151) rotate(142.2339)" y="-0.106" width="1.2699" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(20.0801 -4.9748) rotate(-171.9998)" y="-0.106" width="0.6856" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="-0.9109" cy="0.6974" r="1.065" fill="url(#iron)"/>
+<circle cx="8.6987" cy="-4.6197" r="0.345" fill="url(#carbon)"/>
+<circle cx="14.6042" cy="-7.4510" r="0.345" fill="url(#carbon)"/>
+<circle cx="4.4559" cy="0.2259" r="0.48" fill="url(#edge)"/>
+<rect transform="translate(6.7346 -0.1531) rotate(137.9236)" y="-0.106" width="1.4496" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="7.5727" cy="-3.6998" r="0.345" fill="url(#carbon)"/>
+<circle cx="17.6242" cy="1.5605" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(8.5403 1.7374) rotate(-107.4573)" y="-0.106" width="1.3754" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(6.6033 -1.5207) rotate(84.5149)" y="-0.106" width="1.3739" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(7.7822 -2.3305) rotate(145.5147)" y="-0.106" width="1.4303" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(16.9331 -7.7306) rotate(158.1235)" y="-0.106" width="1.3065" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(18.1516 -7.2626) rotate(-158.9891)" y="-0.106" width="1.3053" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(9.1036 -1.8466) rotate(-159.8841)" y="-0.106" width="1.4072" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="9.9897" cy="2.0929" r="0.345" fill="url(#carbon)"/>
+<circle cx="20.0801" cy="-4.9748" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(13.3948 -5.7450) rotate(-94.4559)" y="-0.106" width="1.1685" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(12.4321 1.4701) rotate(-173.8532)" y="-0.106" width="1.4469" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(13.4877 0.6755) rotate(143.0286)" y="-0.106" width="1.3213" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(10.0872 -2.8097) rotate(-94.6158)" y="-0.106" width="1.2955" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(11.0682 -5.0520) rotate(138.7743)" y="-0.106" width="1.4429" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="5.6587" cy="0.8183" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(8.1277 0.4253) rotate(-157.4509)" y="-0.106" width="1.5084" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(19.4791 -0.4721) rotate(179.1194)" y="-0.106" width="1.2227" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(19.8468 -1.8162) rotate(105.2978)" y="-0.115" width="1.3934" height="0.23" fill="url(#extraBond)"/>
+<circle cx="8.5403" cy="1.7374" r="0.345" fill="url(#carbon)"/>
+<circle cx="6.6033" cy="-1.5207" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(12.2296 -4.7487) rotate(-165.3653)" y="-0.106" width="1.2004" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(9.2699 -0.5751) rotate(-97.4510)" y="-0.106" width="1.2823" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(10.0872 -2.8097) rotate(135.6024)" y="-0.106" width="1.3767" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="16.9331" cy="-7.7306" r="0.345" fill="url(#carbon)"/>
+<circle cx="7.7822" cy="-2.3305" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(19.8468 -1.8162) rotate(-141.2690)" y="-0.115" width="1.1195" height="0.23" fill="url(#extraBond)"/>
+<circle cx="13.3040" cy="-6.9100" r="0.345" fill="url(#carbon)"/>
+<circle cx="12.4321" cy="1.4701" r="0.345" fill="url(#carbon)"/>
+<circle cx="9.9830" cy="-4.1011" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(9.2699 -0.5751) rotate(138.7852)" y="-0.106" width="1.5183" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(15.7103 -6.1584) rotate(-89.4542)" y="-0.106" width="1.0854" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="6.7346" cy="-0.1531" r="0.345" fill="url(#carbon)"/>
+<circle cx="19.4791" cy="-0.4721" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(18.2583 -6.0414) rotate(-94.9915)" y="-0.106" width="1.2258" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(10.9936 1.3151) rotate(-99.4912)" y="-0.106" width="1.3906" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.8386 0.9574) rotate(-168.2098)" y="-0.106" width="1.3800" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(15.9405 0.2707) rotate(148.0697)" y="-0.106" width="1.2984" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="11.0682" cy="-5.0520" r="0.345" fill="url(#carbon)"/>
+<circle cx="9.1036" cy="-1.8466" r="0.345" fill="url(#carbon)"/>
+<circle cx="19.8468" cy="-1.8162" r="0.32" fill="url(#extra)"/>
+<rect transform="translate(11.4727 -2.4116) rotate(-163.9668)" y="-0.106" width="1.4415" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="8.1277" cy="0.4253" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(18.2566 -0.4533) rotate(132.2369)" y="-0.106" width="1.4562" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(15.9405 0.2707) rotate(14.8310)" y="-0.106" width="1.3833" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(10.7643 -0.0564) rotate(-160.8588)" y="-0.106" width="1.5819" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="15.7206" cy="-7.2438" r="0.345" fill="url(#carbon)"/>
+<circle cx="18.1516" cy="-7.2626" r="0.345" fill="url(#carbon)"/>
+<circle cx="10.9936" cy="1.3151" r="0.345" fill="url(#carbon)"/>
+<circle cx="14.8386" cy="0.9574" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(13.1425 -0.5324) rotate(74.0492)" y="-0.106" width="1.2563" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(11.7756 -0.9686) rotate(137.9497)" y="-0.106" width="1.3620" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="10.0872" cy="-2.8097" r="0.345" fill="url(#carbon)"/>
+<circle cx="17.2777" cy="0.6248" r="0.345" fill="url(#carbon)"/>
+<circle cx="9.2699" cy="-0.5751" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(18.2566 -0.4533) rotate(-106.1321)" y="-0.106" width="1.1399" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(11.4727 -2.4116) rotate(78.1425)" y="-0.106" width="1.4745" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(13.1425 -0.5324) rotate(-162.3022)" y="-0.106" width="1.4347" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="13.4877" cy="0.6755" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(12.4959 -3.3599) rotate(137.1746)" y="-0.106" width="1.3951" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="10.7643" cy="-0.0564" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(13.3948 -5.7450) rotate(139.4663)" y="-0.106" width="1.5331" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.6433 -5.1838) rotate(-155.7945)" y="-0.106" width="1.3689" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(15.9405 0.2707) rotate(-104.3056)" y="-0.106" width="1.2942" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(19.4012 -5.0702) rotate(-139.6449)" y="-0.106" width="1.4998" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(19.4012 -5.0702) rotate(121.4407)" y="-0.106" width="1.4178" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(12.2296 -4.7487) rotate(79.1456)" y="-0.106" width="1.4140" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(18.2583 -6.0414) rotate(161.3489)" y="-0.106" width="1.2702" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="18.2566" cy="-0.4533" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(14.1887 -1.3816) rotate(140.9339)" y="-0.106" width="1.3474" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="11.7756" cy="-0.9686" r="0.345" fill="url(#carbon)"/>
+<circle cx="11.4727" cy="-2.4116" r="0.345" fill="url(#carbon)"/>
+<circle cx="13.3948" cy="-5.7450" r="0.345" fill="url(#carbon)"/>
+<circle cx="15.9405" cy="0.2707" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(18.9735 -2.5166) rotate(136.8703)" y="-0.106" width="1.4163" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(18.9735 -2.5166) rotate(-103.0609)" y="-0.106" width="1.3797" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="19.4012" cy="-5.0702" r="0.345" fill="url(#carbon)"/>
+<circle cx="12.2296" cy="-4.7487" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(17.0548 -5.6352) rotate(-158.7366)" y="-0.106" width="1.4427" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.6433 -5.1838) rotate(-42.4106)" y="-0.106" width="1.4451" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="18.2583" cy="-6.0414" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(14.9764 -3.8352) rotate(-103.8727)" y="-0.106" width="1.3891" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(13.8713 -2.7910) rotate(-157.5271)" y="-0.106" width="1.4884" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="13.1425" cy="-0.5324" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(15.6207 -0.9833) rotate(-43.9544)" y="-0.106" width="1.3154" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(15.6207 -0.9833) rotate(-164.4573)" y="-0.106" width="1.4864" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(18.6617 -3.8606) rotate(-163.8206)" y="-0.106" width="1.4251" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="18.9735" cy="-2.5166" r="0.345" fill="url(#carbon)"/>
+<circle cx="15.7103" cy="-6.1584" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(17.2931 -4.2577) rotate(-99.8138)" y="-0.106" width="1.3979" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.9764 -3.8352) rotate(23.9132)" y="-0.106" width="1.3680" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(14.9764 -3.8352) rotate(136.6215)" y="-0.106" width="1.5204" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(13.8713 -2.7910) rotate(77.3096)" y="-0.106" width="1.4447" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="14.6433" cy="-5.1838" r="0.345" fill="url(#carbon)"/>
+<circle cx="12.4959" cy="-3.3599" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(17.9398 -1.5484) rotate(-165.7707)" y="-0.106" width="1.4156" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="15.6207" cy="-0.9833" r="0.345" fill="url(#carbon)"/>
+<circle cx="18.6617" cy="-3.8606" r="0.345" fill="url(#carbon)"/>
+<circle cx="17.0548" cy="-5.6352" r="0.345" fill="url(#carbon)"/>
+<circle cx="14.9764" cy="-3.8352" r="0.345" fill="url(#carbon)"/>
+<rect transform="translate(17.2931 -4.2577) rotate(137.4968)" y="-0.106" width="1.4460" height="0.212" fill="url(#carbonBond)"/>
+<rect transform="translate(16.5676 -1.8963) rotate(-103.8247)" y="-0.106" width="1.4257" height="0.212" fill="url(#carbonBond)"/>
+<circle cx="14.1887" cy="-1.3816" r="0.345" fill="url(#carbon)"/>
+<circle cx="17.9398" cy="-1.5484" r="0.345" fill="url(#carbon)"/>
+<circle cx="13.8713" cy="-2.7910" r="0.345" fill="url(#carbon)"/>
+<circle cx="17.2931" cy="-4.2577" r="0.345" fill="url(#carbon)"/>
+<circle cx="16.2270" cy="-3.2807" r="0.345" fill="url(#carbon)"/>
+<circle cx="16.5676" cy="-1.8963" r="0.345" fill="url(#carbon)"/>
+</g>
+</svg>

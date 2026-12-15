@@ -1,0 +1,57 @@
+\chapterpage{TRAJECTORY CHECK}{src/rim/sites.rs\enspace / \enspace outer\_edge\_check\qquad tests/trajectory.rs\enspace $\cdot$\enspace proofs/Motifs.lean}{Checking the outer edge count}{outer}
+\lead{Each valid rim has one outer edge atom per lattice step. The check compares a physical count against that prediction. Invalid rims are marked \code{not_applicable}.}
+
+\sub{Count the same atoms two ways}
+Rust counts the distinct bonds touching each atom in the hexagon mesh. Each boundary atom with two such bonds contributes one to $N_{\rm out}$. The vector word gives three motif counts. Let $Z$ count zigzag sites, $A$ armchair pairs and $H$ protruding hexagons. For this trajectory,
+\[
+  \Delta = N_{\rm out} - (Z + 2A + 3H) = 0 \qquad\text{on every valid rim.}
+\]
+Inner edge motifs contribute zero. A separate check for each rim prevents errors in different frames or at opposite tube ends from canceling.
+
+\panel{\begin{tikzpicture}[x=6.4mm,y=8.2mm]
+  \node[strong,anchor=east] at (-.6,4.7){Frame};
+  \node[strong,anchor=west] at (0,4.7){Outer edge atoms from motifs};
+  \node[strong,anchor=west] at (20,4.7){Mesh};
+  \foreach \y/\f/\z/\a/\h/\measured in {4/0/10/3/0/16,3/23/8/3/1/17,2/1590/6/3/2/18,1/5891/6/5/1/19}{
+    \node[strong,anchor=east] at (-.6,\y){\f};
+    \fill[Slate] (0,\y-.34) rectangle (\z,\y+.34);
+    \fill[Rust] (\z,\y-.34) rectangle ({\z+2*\a},\y+.34);
+    \node[strong,text=white] at ({\z/2},\y){$1\times\z$};
+    \node[strong,text=white] at ({\z+\a},\y){$2\times\a$};
+    \ifnum\h>0
+      \fill[Teal] ({\z+2*\a},\y-.34) rectangle ({\z+2*\a+3*\h},\y+.34);
+      \node[strong,text=white] at ({\z+2*\a+1.5*\h},\y){$3\times\h$};
+    \fi
+    \draw[Ink,line width=1.4pt] (\measured,\y-.41)--(\measured,\y+.41);
+    \node[strong] at (20.75,\y){\measured};
+  }
+\end{tikzpicture}}
+\panel{\dotkey{Slate}{Zigzag sites}\hspace{9mm}\dotkey{Rust}{Armchair pairs}\hspace{9mm}\dotkey{Teal}{Protruding hexagons}}
+\figcap{FIG. 16}{The first frame at each observed outer edge size. Each segment shows atoms per motif multiplied by the number of motifs. The dark tick marks the count measured on the mesh.}
+
+\sub{Check the included structures}
+\begingroup\small\color{Ink}\setlength{\topsep}{1pt}
+\begin{verbatim}
+target/release/edge-analysis -i tests/fixtures/rims.xyz --check-outer
+\end{verbatim}
+\endgroup
+The synthetic file has four frames and two open ends per frame. The first rim in frame 0 has five single zigzag sites and one group of three H atoms. The second rim has seven zigzag sites.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrlrrrrl@{}}
+\toprule
+\headrow Frame&\headrow Rim&\headrow Status&\headrow $Z$&\headrow $A$&\headrow $H$&\headrow Mesh&\headrow Check\\
+\midrule
+0&1&\code{ok}&5&0&1&8&\code{pass}\\
+0&2&\code{ok}&7&0&0&7&\code{pass}\\
+1&1&\code{interface_defect}&&&&&\code{not_applicable}\\
+1&2&\code{ok}&7&0&0&7&\code{pass}\\
+2&1&\code{four_outer}&&&&&\code{not_applicable}\\
+2&2&\code{ok}&0&5&0&10&\code{pass}\\
+3&1, 2&\code{ok} (each)&1&5&0&11&\code{pass}\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\figcap{READING THE TABLE}{All six applicable rims pass. A pentagon at one end in frame 1 leaves the other end valid. The CSV gives a separate row for each end, even when both yield identical counts.}
+\vfill
+\takeaway{Which rims qualify?}{A run with $k=5$ gives four outer atoms and invalidates the rim. On accepted trajectory rims, \code{three_outer_formula} gives $Z+2A+3H=L$.}

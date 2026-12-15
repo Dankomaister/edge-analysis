@@ -1,0 +1,46 @@
+\chapterpage{TRAJECTORY INPUT}{src/trajectory/lammps.rs\enspace $\cdot$\enspace src/trajectory/timeline.rs\enspace $\cdot$\enspace tests/timeline.rs}{LAMMPS and continuous time}{lammps}
+\lead{The default report follows a continuous clock across files. The detailed CSV preserves each retained frame's original timestep.}
+
+\sub{Read the snapshot header}
+\code{ITEM: TIMESTEP} on the first nonempty line selects the LAMMPS reader. The count, cell and columns can change between snapshots.
+
+\begingroup\tabstyle
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash\leavevmode}p{.43\linewidth}Y@{}}
+\toprule
+\headrow Header&\leavevmode\headrow How the reader uses it\\
+\midrule
+\code{ITEM: NUMBER OF ATOMS}&Read the stated number of atom rows, including non-carbon species.\\
+\code{ITEM: BOX BOUNDS pp pp ff}&Use periodic $x$ and $y$ and an open $z$ axis. Read three orthogonal lower and upper bounds.\\
+\code{ITEM: ATOMS element x y z}\newline\code{c_pe_atom c_coord}&Find \code{element} and positions by name. Ignore the energy and recorded coordination.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+The reader accepts Cartesian and scaled \href{https://docs.lammps.org/dump.html}{LAMMPS coordinates}, including unwrapped variants. A scaled value $s$ in bounds $l,h$ gives $l+s(h-l)$ before the minimum image test. Atom rows are one-based within a frame, independent of any ID column.
+
+\sub{Recognize a repeated snapshot}
+When the timestep decreases or repeats, compare adjacent snapshots. Also compare across file joins if either timestamp is missing. Skip the second snapshot if the periodic cell and the multiset of $(\text{species},x,y,z)$ match exactly in Cartesian coordinates. Ignore row order and energy. Keep both snapshots when time advances.
+
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+\draw[Line,line width=1.6pt] (0,0)--(13.2,0);
+\foreach \x/\raw/\kept/\shade in {
+  0/100/100/Teal,2.2/105/105/Teal,4.4/117/117/Teal,
+  6.6/0/Skip/Rust,8.8/3/120/Teal,11/3/Skip/Rust,13.2/7/124/Teal}{
+  \fill[\shade] (\x,0) circle (3.4pt);
+  \node[lab] at (\x,.52){Raw \raw};
+  \node[strong,text=\shade] at (\x,-.55){\kept};
+}
+\end{tikzpicture}}
+\figcap{SAME GEOMETRY AT EVERY STEP}{The lower row shows the continuous clock. Raw 0 repeats the preceding snapshot at 117. The second raw 3 repeats the first. Neither copy consumes a frame index.}
+
+\sub{Preserve the new sampling interval}
+The skipped snapshot at 0 anchors the restarted clock to 117. Raw step 3 is three steps later, so it gets time $117+3=120$. After dropping the repeated 3, the next interval gives $120+(7-3)=124$.
+A reset with changed coordinates instead advances by the last positive interval, or by one step if none is known.
+
+\begingroup\small\color{Ink}\setlength{\topsep}{1pt}
+\begin{verbatim}
+cargo test --locked --test timeline
+\end{verbatim}
+\endgroup
+The test checks the raw times, five retained frames, two skipped copies and the final continuous value. A range selection still observes the intervening timestamps.
+\vfill
+\takeaway{Multiple files.}{Use \code{-i first.xyz next.dump} for consecutive segments. The analyzer numbers retained frames from zero across files before applying \code{--frame}, \code{--stride} or \code{--range}.}
