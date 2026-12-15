@@ -1,0 +1,18 @@
+# Local trajectories, generated reports and research-only tools
+/assets/
+/results/
+/examples/
+/benchmarks/
+/local/
+/*.xyz
+/*.dump
+/.edge-analysis-*.tmp
+
+# Build products
+/target/
+/.lake/
+*.olean
+/docs/build/
+/docs/guide/build/
+/docs/*.zip
+/docs/guide/*.zip
