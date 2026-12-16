@@ -110,10 +110,25 @@ An outer atom is a [Klein site](../src/rim/sites.rs) if it has a Z/A/H label and
 
 The [edge report](output-formats.md#compact-table) counts assigned outer atoms in `length`. For an accepted rim this equals the number of lattice steps. A nonhexagonal interface ring or four consecutive outer atoms invalidate the assignment, so the report sets `length` to zero. If the mesh still yields a word, the report marks its configuration with a leading `*` and its chirality with a trailing `*`.
 
+## Optional trajectory alignment
+
+[`--align`](usage.md#aligned-trajectory) uses the [unwrapped mesh](../src/rim/alignment/mod.rs) only after the analyzer has classified each original frame. The fit is independent of whether the rim received a valid word.
+
+1. Select the connected patch with the most fused hexagons. Keep faces whose six vertices each belong to three hexagons. If fewer than three such faces remain or their normals fail to define an axis, try the whole patch. This allows short open tubes.
+2. Compute each face's unit area normal $u_i$ and form $M=\sum_i u_i u_i^T$. The unit eigenvector with smallest eigenvalue minimizes $\sum_i (u_i\cdot a)^2$ over unit directions $a$. Reversing any face leaves $M$ unchanged. To reject flat or nearly isotropic meshes, require the middle eigenvalue to be at least 5% of the trace and more than twice the smallest eigenvalue.
+3. Keep each bonded carbon component whole. In periodic frames, gather the compact Fe particle around its first atom and translate it and the other disconnected groups to their nearest images relative to the wall center. Choose the axis sign pointing away from the Fe centroid. Without this cue, choose an initial sign and test both signs against the reference on subsequent frames. Reversing the axis also reverses one transverse direction to preserve handedness.
+4. Rotate the wall upright, subtract its mean height and fit a circle to the projected wall atoms for the xy origin. The first usable selected frame defines the azimuth. For matched xy coordinates $(x_i,y_i)$ and reference positions $(X_i,Y_i)$, the [least-squares spin](../src/rim/alignment/spin.rs) is
+
+$$
+\theta=\operatorname{atan2}\left(\sum_i(x_iY_i-y_iX_i),\sum_i(x_iX_i+y_iY_i)\right).
+$$
+
+The spin fit uses common atom IDs. For unlabeled trajectories, each wall atom has a sorted list of differences between its bonded neighbors' row numbers and its own. If the full sequence is unchanged, pair the wall atoms in order. Otherwise use only patterns unique in both frames. For these inferred matches, refit using the majority within 30° of the initial estimate. Require at least three matches and a resultant length of at least 80% of the sum of the individual lengths. If the match fails, transport the previous transverse direction to the new axis and mark the frame `axis_only`. The reference stays fixed across workers, rejected rims and file boundaries.
+
 ## Assumptions and limitations
 
 - The method assumes a finite, locally honeycomb tube with an identifiable outside. The cutoff and interpretation of chordless six-rings as faces are modeling choices. Inspect representative frames and check sensitivity to the cutoff on new simulations.
-- Strong distortion, collapse, missing rings and overcoordination can change the inferred boundary or prevent a result. The program does not complete missing rings, fit a global tube axis or enforce constant chirality across frames.
+- Strong distortion, collapse, missing rings and overcoordination can change the inferred boundary or prevent a result. The rim analysis does not complete missing rings, assume a global tube axis or enforce constant chirality across frames. The optional export fits one straight axis per frame, so bends remain visible.
 - The interface test is local to recognized candidate loops. A buried wall defect or a detached ring can escape this test. Damage that destroys the loop can leave no qualifying rim or cause a mesh error.
 - Only exposed hexagons contribute to the inferred word. A lattice sum alone does not establish a realizable boundary. The Rust function `classify_atoms` works from the word alone, without coordinates or attachment information.
 - The library method `Edge::geometry` calculates ideal tube dimensions from $(n,m)$ and a supplied bond length. The MD structure can be strained.

@@ -1,4 +1,4 @@
-//! Keep both destination files intact until analysis succeeds.
+//! Keep destination files intact until analysis succeeds.
 mod options;
 
 use crate::pipeline;
@@ -42,8 +42,8 @@ fn write_file(
             return write(&mut File::options().write(true).open(path)?);
         }
     }
-    // A parse error in a later trajectory must not leave a partial table
-    // under the requested name. Stage the report on the same filesystem.
+    // A parse error in a later trajectory must not leave a partial file
+    // under the requested name. Stage the output on the same filesystem.
     let tmp = path.with_file_name(format!(
         ".edge-analysis-{}-{report}.tmp",
         std::process::id()
@@ -60,23 +60,30 @@ fn write_file(
     result
 }
 
+// The generated filenames are distinct, but existing links can alias.
+fn check_distinct(a: &Path, b: &Path) -> Result {
+    if a.try_exists()? && b.try_exists()? && same_file(a, b)? {
+        return Err(format!("{} and {} refer to the same file", a.display(), b.display()).into());
+    }
+    Ok(())
+}
+
 pub(crate) fn run() -> Result {
     let opts = Options::parse();
-    // The generated filenames are distinct, but existing links can alias.
-    if opts.edge_output.try_exists()?
-        && opts.ring_output.try_exists()?
-        && same_file(&opts.edge_output, &opts.ring_output)?
-    {
-        return Err(format!(
-            "{} and {} refer to the same file",
-            opts.edge_output.display(),
-            opts.ring_output.display()
-        )
-        .into());
+    check_distinct(&opts.edge_output, &opts.ring_output)?;
+    if let Some(path) = &opts.aligned_output {
+        check_distinct(path, &opts.edge_output)?;
+        check_distinct(path, &opts.ring_output)?;
     }
     write_file(&opts.inputs, &opts.edge_output, "edges", |edges| {
         write_file(&opts.inputs, &opts.ring_output, "rings", |ring_report| {
-            pipeline::run(&opts, edges, ring_report)
+            if let Some(path) = &opts.aligned_output {
+                write_file(&opts.inputs, path, "aligned", |aligned| {
+                    pipeline::run(&opts, edges, ring_report, Some(aligned))
+                })
+            } else {
+                pipeline::run(&opts, edges, ring_report, None)
+            }
         })
     })
 }

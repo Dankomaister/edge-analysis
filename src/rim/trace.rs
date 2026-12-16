@@ -8,7 +8,7 @@ use super::{
 };
 use crate::lattice::Edge;
 
-fn centroid(points: &[Point], ids: &[usize]) -> Point {
+pub(super) fn centroid(points: &[Point], ids: &[usize]) -> Point {
     std::array::from_fn(|i| ids.iter().map(|&v| points[v][i]).sum::<f64>() / ids.len() as f64)
 }
 

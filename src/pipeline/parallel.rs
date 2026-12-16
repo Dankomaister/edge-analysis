@@ -1,9 +1,9 @@
 //! Prefetch file blocks, analyze complete frames and emit rows in file order.
 //! At most two batches per worker are in flight, even if an early batch stalls.
-use super::{Stats, Worker};
+use super::{Observation, Series, Stats, Worker};
 use crate::cli::Options;
+use edge_analysis::Frames;
 use edge_analysis::trajectory::{Format, Timeline};
-use edge_analysis::{Frames, InterfaceRings, RingTime, RingTracker};
 use std::collections::VecDeque;
 use std::error::Error;
 use std::fs::File;
@@ -27,7 +27,7 @@ struct Batch {
     timeline: Timeline,
     duplicates: Vec<usize>,
     output: Vec<u8>,
-    rings: Vec<(RingTime, InterfaceRings)>,
+    observations: Vec<Observation>,
     stats: Stats,
     error: Option<String>,
 }
@@ -38,15 +38,10 @@ impl Batch {
             .with_timeline(std::mem::take(&mut self.timeline))
             .with_duplicate_schedule(std::mem::take(&mut self.duplicates));
         self.output.clear();
-        worker.consume(
-            frames,
-            opts,
-            &mut self.output,
-            &mut self.stats,
-            |time, rings| {
-                self.rings.push((time, rings));
-            },
-        )?;
+        worker.consume(frames, opts, &mut self.output, &mut self.stats, |item| {
+            self.observations.push(item);
+            Ok(())
+        })?;
         Ok(())
     }
 }
@@ -253,7 +248,7 @@ pub(super) fn run(
     opts: &Options,
     out: &mut impl Write,
     stats: &mut Stats,
-    tracker: &mut RingTracker,
+    series: &mut Series,
 ) -> Result<Timeline, Box<dyn Error>> {
     let file_start = timeline.source_count();
     let workers = opts.threads.min(size.div_ceil(BLOCK as u64) as usize);
@@ -332,8 +327,8 @@ pub(super) fn run(
             stats.merge(std::mem::take(&mut batch.stats));
             // Merge only in trajectory order. A lifetime can cross any
             // number of worker, block or input-file boundaries.
-            for (time, rings) in batch.rings.drain(..) {
-                tracker.observe(time, rings);
+            for item in batch.observations.drain(..) {
+                series.observe(item)?;
             }
         }
         Ok(())
@@ -350,9 +345,7 @@ pub(super) fn run(
         file.seek(io::SeekFrom::Start(offset))?;
         let frames = Frames::with_line_offset(BufReader::new(file), line, splitter.format)
             .with_timeline(splitter.timeline);
-        return Worker::default().consume(frames, opts, out, stats, |t, rings| {
-            tracker.observe(t, rings)
-        });
+        return Worker::default().consume(frames, opts, out, stats, |item| series.observe(item));
     }
     Ok(splitter.timeline)
 }

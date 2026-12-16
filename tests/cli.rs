@@ -236,6 +236,24 @@ fn ring_report_requires_a_separate_destination() {
 }
 
 #[test]
+fn aligned_trajectory_cannot_alias_input_or_reports() {
+    let case = Case::new();
+    let aligned = case.0.join("run-aligned.xyz");
+    for name in ["dump.xyz", "run-edge_info.txt", "run-edge_rings.txt"] {
+        let path = case.0.join(name);
+        if name != "dump.xyz" {
+            fs::write(&path, "previous").unwrap();
+        }
+        let original = case.read(name);
+        fs::hard_link(&path, &aligned).unwrap();
+        case.run(&["--align", "-o", "run"], false);
+        assert_eq!(case.read(name), original);
+        assert_eq!(case.read("run-aligned.xyz"), original);
+        fs::remove_file(&aligned).unwrap();
+    }
+}
+
+#[test]
 fn default_run_writes_both_reports_even_when_no_rings_qualify() {
     let case = Case::new();
     let edges = case.edges(&[]);
@@ -345,12 +363,17 @@ fn errors_in_later_files_preserve_existing_output() {
         for path in [edges, rings] {
             fs::write(case.0.join(path), format!("previous {path}")).unwrap();
         }
+        let aligned = edges.replace("edge_info.txt", "aligned.xyz");
+        fs::write(case.0.join(&aligned), "previous trajectory").unwrap();
         let before = fs::read_dir(&case.0).unwrap().count();
-        case.run(&[args, &["-i", "dump.xyz", "bad"]].concat(), false);
-        for path in [edges, rings] {
-            assert_eq!(case.read(path), format!("previous {path}"));
+        for extra in [&[][..], &["--align"]] {
+            case.run(&[args, extra, &["-i", "dump.xyz", "bad"]].concat(), false);
+            for path in [edges, rings] {
+                assert_eq!(case.read(path), format!("previous {path}"));
+            }
+            assert_eq!(case.read(&aligned), "previous trajectory");
+            assert_eq!(fs::read_dir(&case.0).unwrap().count(), before);
         }
-        assert_eq!(fs::read_dir(&case.0).unwrap().count(), before);
     }
 }
 
@@ -413,6 +436,8 @@ fn removed_options_are_unknown_and_absent_from_help() {
         assert!(!help.contains("Detailed CSV reports"));
         for flag in [
             "--input",
+            "--align",
+            "--precision <N>",
             "--output <PREFIX>",
             "--min-ring-samples",
             "--range",
@@ -455,6 +480,10 @@ fn reject_missing_conflicting_and_invalid_arguments() {
         &["-i"][..],
         &["-o"],
         &["-o", "one", "--output", "two"],
+        &["--precision"],
+        &["--precision", "-1"],
+        &["-p", "2.5"],
+        &["--precision", "65536"],
         &["--min-ring-samples"],
         &["--min-ring-samples", "0"],
         &["--min-ring-samples", "-1"],

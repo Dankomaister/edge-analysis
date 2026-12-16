@@ -5,11 +5,14 @@ use std::path::{Path, PathBuf};
 
 const EDGE_OUTPUT: &str = "edge_info.txt";
 const RING_OUTPUT: &str = "edge_rings.txt";
+const ALIGNED_OUTPUT: &str = "aligned.xyz";
 
 pub(crate) struct Options {
     pub inputs: Vec<PathBuf>,
     pub(super) edge_output: PathBuf,
     pub(super) ring_output: PathBuf,
+    pub aligned_output: Option<PathBuf>,
+    pub precision: usize,
     pub min_ring_samples: NonZeroUsize,
     pub range: FrameRange,
     pub threads: usize,
@@ -59,10 +62,12 @@ const EXAMPLES: &str = "\
 Examples:
   edge-analysis -i growth.dump
   edge-analysis -i growth.dump -o run1 --min-ring-samples 3
+  edge-analysis -i growth.dump -o run1 --align --precision 8
   edge-analysis -i part1.xyz part2.dump -r 0 10 2 -t 4 -c 1.85
   edge-analysis -i growth.dump -r 25 25 1
 
 With -o run1 the reports are run1-edge_info.txt and run1-edge_rings.txt.
+Adding --align also writes run1-aligned.xyz.
 Files form one trajectory in the order listed. Frame numbers start at zero
 after removal of duplicate restart snapshots.
 Both -r 0 10 2 and -r 0,10,2 select frames 0, 2, 4, 6, 8 and 10.";
@@ -74,6 +79,11 @@ timestamp is missing, it checks for a match only at a file join.
 The space-separated table uses continuous timesteps across restarts.
 LAMMPS dumps require orthogonal bounds, element and a complete coordinate set
 (x y z, xu yu zu, xs ys zs or xsu ysu zsu).
+
+--align exports a nonperiodic extended XYZ copy after analyzing each frame.
+The first usable tube sets the spin reference. Persistent atom IDs improve
+the fit. Check alignment=axis_only or alignment=unaligned in the headers
+for frames without a reliable spin match or axis, respectively.
 
 tube_size counts all carbons connected to the tube through C-C bonds.
 tube_size_clean counts the backbone alone, including fused rings. Subtract
@@ -113,8 +123,14 @@ fn command() -> Command {
                 .conflicts_with("FILE"),
         )
         .arg(
-            arg!(-o --output <PREFIX> "Prepend PREFIX- to both report filenames")
+            arg!(-o --output <PREFIX> "Prepend PREFIX- to all output filenames")
                 .value_parser(value_parser!(PathBuf)),
+        )
+        .arg(arg!(--align "After analysis, write selected frames with the CNT along +z to aligned.xyz"))
+        .arg(
+            arg!(-p --precision <N> "Decimal places for XYZ output coordinates")
+                .value_parser(value_parser!(u16))
+                .default_value("5"),
         )
         .arg(
             arg!(--"min-ring-samples" <N> "Require N consecutive selected frames to confirm ring closure or opening")
@@ -198,6 +214,10 @@ impl Options {
             inputs,
             edge_output: report_path(prefix.as_deref(), EDGE_OUTPUT),
             ring_output: report_path(prefix.as_deref(), RING_OUTPUT),
+            aligned_output: args
+                .get_flag("align")
+                .then(|| report_path(prefix.as_deref(), ALIGNED_OUTPUT)),
+            precision: usize::from(*args.get_one::<u16>("precision").unwrap()),
             min_ring_samples: *args.get_one("min-ring-samples").unwrap(),
             range,
             threads: args

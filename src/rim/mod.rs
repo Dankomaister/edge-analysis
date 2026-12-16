@@ -1,4 +1,5 @@
 //! Infer an oriented rim from carbon coordinates without assuming a tube axis.
+mod alignment;
 mod bonds;
 mod boundary;
 mod compact;
@@ -13,6 +14,7 @@ mod tube;
 mod tests;
 
 use crate::{Frame, InterfaceRings, lattice::Edge};
+pub use alignment::{Aligner, Alignment, Geometry};
 use bonds::{Graph, bonds};
 use mesh::Topology;
 pub use report::{AtomCounts, EdgeReport};
@@ -109,6 +111,7 @@ impl Analyzer {
     /// The cutoff and error conditions are the same as for [crate::analyze].
     pub fn analyze(&mut self, frame: &Frame, cutoff: f64) -> Result<Analysis, &'static str> {
         self.analyze_frame(frame, cutoff, None)
+            .map(|(data, _)| data)
     }
 
     /// Also collect the hexagons owning exposed sides of the reported rims
@@ -121,17 +124,28 @@ impl Analyzer {
         frame: &Frame,
         cutoff: f64,
     ) -> Result<(Analysis, InterfaceRings), &'static str> {
-        let mut rings = InterfaceRings::default();
-        let analysis = self.analyze_frame(frame, cutoff, Some(&mut rings))?;
-        Ok((analysis, rings))
+        self.analyze_snapshot(frame, cutoff)
+            .map(|(data, rings, _)| (data, rings))
     }
 
-    fn analyze_frame(
-        &mut self,
-        frame: &Frame,
+    /// Like [Self::analyze_with_rings], retaining the unwrapped coordinates
+    /// and mesh for optional alignment after the original frame is analyzed.
+    pub fn analyze_snapshot<'a>(
+        &'a mut self,
+        frame: &'a Frame,
+        cutoff: f64,
+    ) -> Result<(Analysis, InterfaceRings, Geometry<'a>), &'static str> {
+        let mut rings = InterfaceRings::default();
+        let (analysis, geometry) = self.analyze_frame(frame, cutoff, Some(&mut rings))?;
+        Ok((analysis, rings, geometry))
+    }
+
+    fn analyze_frame<'a>(
+        &'a mut self,
+        frame: &'a Frame,
         cutoff: f64,
         mut rings: Option<&mut InterfaceRings>,
-    ) -> Result<Analysis, &'static str> {
+    ) -> Result<(Analysis, Geometry<'a>), &'static str> {
         if frame
             .atom_ids
             .as_ref()
@@ -175,13 +189,21 @@ impl Analyzer {
             }
             rims.push(traced.rim);
         }
-        Ok(Analysis {
+        let analysis = Analysis {
             provisional,
             tube: topology.tube,
             hexagons: topology.faces.len(),
             rims,
             mesh_degrees: topology.mesh.mesh_degrees.clone(),
             outside: topology.outside.clone(),
-        })
+        };
+        Ok((
+            analysis,
+            Geometry {
+                frame,
+                xyz,
+                topology,
+            },
+        ))
     }
 }

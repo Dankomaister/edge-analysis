@@ -1,14 +1,41 @@
 //! Stream selected frames through one analyzer per worker, in input order.
+mod aligned;
 mod parallel;
 mod statistics;
 
 use crate::{cli::Options, output};
-use edge_analysis::{Analyzer, Frame, Frames, InterfaceRings, RingTime, RingTracker, Timeline};
+use aligned::Trajectory;
+use edge_analysis::{
+    Alignment, Analyzer, Frame, Frames, InterfaceRings, RingTime, RingTracker, Timeline,
+};
 use statistics::Stats;
 use std::error::Error;
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Write};
 use std::path::Path;
+
+struct Observation {
+    time: RingTime,
+    rings: InterfaceRings,
+    snapshot: Option<Box<(Frame, Option<Alignment>)>>,
+}
+
+// Both ring lifetimes and the spin reference span workers and input files.
+struct Series<'a> {
+    tracker: RingTracker,
+    trajectory: Option<Trajectory<'a>>,
+}
+
+impl Series<'_> {
+    fn observe(&mut self, item: Observation) -> io::Result<()> {
+        self.tracker.observe(item.time, item.rings);
+        if let (Some(writer), Some(snapshot)) = (&mut self.trajectory, item.snapshot) {
+            let (frame, wall) = *snapshot;
+            writer.write(item.time, frame, wall)?;
+        }
+        Ok(())
+    }
+}
 
 #[derive(Default)]
 struct Worker {
@@ -23,7 +50,7 @@ impl Worker {
         opts: &Options,
         out: &mut impl Write,
         stats: &mut Stats,
-        mut observe: impl FnMut(RingTime, InterfaceRings),
+        mut observe: impl FnMut(Observation) -> io::Result<()>,
     ) -> Result<Timeline, Box<dyn Error>> {
         let first = frames.timeline().next_index();
         let Some(mut index) = opts.range.first(first) else {
@@ -35,21 +62,29 @@ impl Worker {
                 .timeline()
                 .last()
                 .expect("a parsed frame has a continuous time");
-            let (analysis, rings) = self
+            let (analysis, rings, geometry) = self
                 .analyzer
-                .analyze_with_rings(&self.frame, opts.cutoff)
-                .ok()
-                .unzip();
-            // An unresolved selected frame interrupts consecutive evidence.
-            observe(
-                RingTime {
+                .analyze_snapshot(&self.frame, opts.cutoff)
+                .map(|(data, rings, geometry)| (Some(data), rings, Some(geometry)))
+                .unwrap_or_default();
+            stats.observe(analysis.as_ref().map_or(&[], |data| &data.rims));
+            output::write_frame(out, index, timestep, analysis.as_ref())?;
+            // Only after classification, ring extraction and report generation
+            // can the optional export consume the frame and its unwrapped mesh.
+            let snapshot = if opts.aligned_output.is_some() {
+                let wall = geometry.and_then(|g| g.prepare_alignment());
+                Some(Box::new((std::mem::take(&mut self.frame), wall)))
+            } else {
+                None
+            };
+            observe(Observation {
+                time: RingTime {
                     frame: index,
                     timestep,
                 },
-                rings.unwrap_or_default(),
-            );
-            stats.observe(analysis.as_ref().map_or(&[], |data| &data.rims));
-            output::write_frame(out, index, timestep, analysis.as_ref())?;
+                rings,
+                snapshot,
+            })?;
             let Some(next) = index.checked_add(opts.range.step) else {
                 break;
             };
@@ -71,18 +106,16 @@ fn analyze_file(
     opts: &Options,
     out: &mut impl Write,
     stats: &mut Stats,
-    tracker: &mut RingTracker,
+    series: &mut Series,
 ) -> Result<Timeline, Box<dyn Error>> {
     let file = File::open(path)?;
     let metadata = file.metadata()?;
     if opts.threads > 1 && metadata.is_file() && metadata.len() > parallel::BLOCK as u64 {
-        parallel::run(file, metadata.len(), timeline, opts, out, stats, tracker)
+        parallel::run(file, metadata.len(), timeline, opts, out, stats, series)
     } else {
         let frames =
             Frames::new(BufReader::with_capacity(256 * 1024, file)).with_timeline(timeline);
-        Worker::default().consume(frames, opts, out, stats, |t, rings| {
-            tracker.observe(t, rings)
-        })
+        Worker::default().consume(frames, opts, out, stats, |item| series.observe(item))
     }
 }
 
@@ -90,23 +123,30 @@ pub(crate) fn run(
     opts: &Options,
     writer: &mut dyn Write,
     rings: &mut dyn Write,
+    aligned: Option<&mut dyn Write>,
 ) -> Result<(), Box<dyn Error>> {
     let mut out = BufWriter::new(writer);
     writeln!(out, "{}", output::TABLE_HEADER)?;
     let mut stats = Stats::default();
-    let mut tracker = RingTracker::default();
+    let mut series = Series {
+        tracker: RingTracker::default(),
+        trajectory: aligned.map(|out| Trajectory::new(out, opts.precision)),
+    };
     let mut timeline = Timeline::default();
     for path in &opts.inputs {
         if opts.range.first(timeline.next_index()).is_none() {
             break;
         }
-        timeline = analyze_file(path, timeline, opts, &mut out, &mut stats, &mut tracker)
+        timeline = analyze_file(path, timeline, opts, &mut out, &mut stats, &mut series)
             .map_err(|e| format!("{}: {e}", path.display()))?;
     }
     out.flush()?;
     stats.finish(timeline.duplicates())?;
     let mut rings = BufWriter::new(rings);
-    output::write_rings(&mut rings, &tracker.finish(opts.min_ring_samples))?;
+    output::write_rings(&mut rings, &series.tracker.finish(opts.min_ring_samples))?;
     rings.flush()?;
+    if let Some(trajectory) = series.trajectory {
+        trajectory.finish()?;
+    }
     Ok(())
 }

@@ -48,6 +48,10 @@ target/release/edge-analysis -i part1.dump part2.dump -r 0 1000 10
 
 Use `-o PREFIX` or `--output PREFIX` to name both reports. The second command writes `run1-edge_info.txt` and `run1-edge_rings.txt`. To place both in an existing `results/` directory, use `-o results/run1`.
 
+Add [`--align`](docs/usage.md#aligned-trajectory) to export a copy of the selected frames with the CNT centered on the z-axis and its spin registered to the first usable wall. For example, `target/release/edge-analysis -i growth.dump --align -o run1` also writes `run1-aligned.xyz`. Both reports always use the original coordinates and periodic cell.
+
+XYZ coordinates default to five decimal places. Use `--precision 8` or `-p 8` to write eight decimal places.
+
 Input files form one timeline. The reader removes duplicate restart snapshots before numbering frames and reconstructs continuous timesteps. Use `-r START STOP STEP` to select retained frames. The stop is inclusive. See [frame selection and restarts](docs/usage.md#frames-and-restarts) for the exact rules.
 
 `edge_rings.txt` contains [one row per closed period](docs/output-formats.md#interface-ring-lifetimes) for exposed hexagons and nonhexagonal interface defects. Rows are grouped by size and ordered by the start of each period. The tracker matches the set of atom IDs across frames. **Keep the same row order when the input has no IDs.**

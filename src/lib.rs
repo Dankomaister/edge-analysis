@@ -6,6 +6,8 @@
 //! Only [Rim::Valid] records carry accepted oriented lattice words.
 //! To follow exposed hexagons and interface defects between frames, use
 //! [Analyzer::analyze_with_rings] and [RingTracker].
+//! For an optional aligned copy, call [Analyzer::analyze_snapshot], then
+//! [Geometry::prepare_alignment] and [Aligner::align] in trajectory order.
 //!
 //! ```
 //! use edge_analysis::{Analyzer, Frame, Frames};
@@ -43,7 +45,8 @@ pub mod trajectory;
 pub use atoms::{AtomSite, AtomType, classify_atoms};
 pub use motifs::{Motif, MotifType, classify_motifs};
 pub use rim::{
-    Analysis, Analyzer, AtomCounts, EdgeReport, KleinType, OuterEdgeCheck, Rim, RimAtom, analyze,
+    Aligner, Alignment, Analysis, Analyzer, AtomCounts, EdgeReport, Geometry, KleinType,
+    OuterEdgeCheck, Rim, RimAtom, analyze,
 };
 pub use rings::{InterfaceRings, RingLifetime, RingTime, RingTracker};
 /// Compatibility path for callers that imported the original XYZ reader.
