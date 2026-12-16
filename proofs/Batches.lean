@@ -38,6 +38,27 @@ def rangeOffset (first start step : Nat) :=
 
 def OnStride (start step i : Nat) : Prop := start ≤ i ∧ (i - start) % step = 0
 
+/-- The parallel scanner can stop immediately after this retained frame,
+even when the inclusive upper bound itself is off the stride. -/
+def lastSelected (start stop step : Nat) :=
+  stop - (stop - start) % step
+
+theorem last_selected (start stop step : Nat) (bounds : start ≤ stop) :
+    OnStride start step (lastSelected start stop step) ∧
+    lastSelected start stop step ≤ stop ∧
+    ∀ i, OnStride start step i → i ≤ stop → i ≤ lastSelected start stop step := by
+  have split := Nat.mod_add_div (stop - start) step
+  have eq : lastSelected start stop step = start + step * ((stop - start) / step) := by
+    unfold lastSelected
+    omega
+  rw [eq]
+  refine ⟨⟨by omega, by simp⟩, by omega, ?_⟩
+  rintro i ⟨lo, hi⟩ le
+  have := Nat.mul_le_mul_left step
+    (Nat.div_le_div_right (Nat.sub_le_sub_right le start) (c := step))
+  have := Nat.mod_add_div (i - start) step
+  omega
+
 /-- At k = 0 this gives the first aligned index. Each loop iteration
 advances by a whole step. -/
 theorem range_selected (first start step k : Nat) (positive : 0 < step) :

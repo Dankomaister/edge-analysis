@@ -68,16 +68,20 @@ fn smallest_axis(mut m: [Point; 3]) -> Option<Point> {
 }
 
 pub(super) fn axis(xyz: &[Point], faces: &[Hexagon]) -> Option<Point> {
-    if faces.len() < 3 {
-        return None;
-    }
     let mut m = [[0.; 3]; 3];
+    let mut normals = 0;
     for n in faces.iter().filter_map(|f| normal(xyz, f)) {
+        normals += 1;
         for i in 0..3 {
             for j in 0..3 {
                 m[i][j] += n[i] * n[j];
             }
         }
+    }
+    // A folded or collapsed face can have zero net area. It supplies
+    // no direction and cannot count toward the minimum for a fit.
+    if normals < 3 {
+        return None;
     }
     smallest_axis(m)
 }
@@ -108,6 +112,20 @@ pub(super) fn circle_center(xyz: &[Point], ids: &[usize]) -> Option<[f64; 2]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn axis_requires_three_usable_normals_and_ignores_face_orientation() {
+        let mut xyz = Vec::new();
+        for i in 0..6 {
+            let (s, c) = (i as f64 * std::f64::consts::FRAC_PI_3).sin_cos();
+            xyz.extend([[c, 0., s], [0., c, s], [-c, 1., s], [c, 0., 0.]]);
+        }
+        let face = |offset| std::array::from_fn(|i| 4 * i + offset);
+        assert!(axis(&xyz, &[face(0), face(1), face(3)]).is_none());
+        let z = axis(&xyz, &[face(0), face(1), face(2)]).unwrap();
+        assert!((z[2].abs() - 1.).abs() < 1e-12);
+        assert!(circle_center(&xyz, &face(3)).is_none());
+    }
 
     #[test]
     fn least_eigenvector_for_an_arbitrary_direction_and_degenerate_cases() {

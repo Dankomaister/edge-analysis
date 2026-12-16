@@ -51,7 +51,10 @@ pub(super) fn sub(a: Point, b: Point) -> Point {
 
 /// Minimum-image C–C graph. Atom indices are preserved even in mixed systems.
 pub(super) fn bonds(frame: &Frame, cutoff: f64) -> Result<(Graph, Vec<Point>), &'static str> {
-    if !cutoff.is_finite()
+    // Both kernels compare squared distances. Overflow or underflow
+    // here could silently drop bonds even strictly inside the cutoff.
+    let cutoff2 = cutoff * cutoff;
+    if !cutoff2.is_normal()
         || cutoff <= 0.0
         || frame
             .cell
@@ -61,11 +64,15 @@ pub(super) fn bonds(frame: &Frame, cutoff: f64) -> Result<(Graph, Vec<Point>), &
     {
         return Err("invalid_cutoff_or_cell");
     }
-    let xyz: Vec<_> = frame.atoms.iter().map(|a| a.pos).collect();
-    let mut carbons = Vec::with_capacity(xyz.len());
+    let mut xyz = Vec::with_capacity(frame.atoms.len());
+    let mut carbons = Vec::with_capacity(frame.atoms.len());
     let mut lo = [f64::INFINITY; 3];
     let mut hi = [f64::NEG_INFINITY; 3];
     for (i, atom) in frame.atoms.iter().enumerate() {
+        if !atom.pos.iter().all(|v| v.is_finite()) {
+            return Err("invalid_coordinates");
+        }
+        xyz.push(atom.pos);
         if atom.species == "C" {
             carbons.push(i);
             for k in 0..3 {
@@ -88,7 +95,7 @@ pub(super) fn bonds(frame: &Frame, cutoff: f64) -> Result<(Graph, Vec<Point>), &
                 && frame.cell[k].is_none_or(|length| (hi[k] - lo[k]) / length < 0.5)
         });
     if direct {
-        let adj = compact::bonds(&xyz, &carbons, cutoff * cutoff)?;
+        let adj = compact::bonds(&xyz, &carbons, cutoff2)?;
         return Ok((adj, xyz));
     }
     periodic_bonds(frame.cell, cutoff, xyz, &carbons)
@@ -131,6 +138,8 @@ pub(super) fn periodic_bonds(
     }
 
     // Lift each finite component into one periodic image before taking centroids.
+    // Periodic.lift_nearest and lift_check justify reusing an already
+    // lifted position and checking its consistency around each cycle.
     let mut seen = vec![false; xyz.len()];
     let mut stack = Vec::new();
     for &start in carbons {

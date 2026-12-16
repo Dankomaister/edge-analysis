@@ -50,6 +50,8 @@ pub(super) struct Trajectory<'a, 'b> {
     radius: Option<f64>,
     unaligned: usize,
     axis_only: usize,
+    wide_timestamps: usize,
+    wide_ids: usize,
 }
 
 impl<'a, 'b> Trajectory<'a, 'b> {
@@ -75,6 +77,8 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             radius: None,
             unaligned: 0,
             axis_only: 0,
+            wide_timestamps: 0,
+            wide_ids: 0,
         })
     }
 
@@ -99,12 +103,22 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             self.unaligned += 1;
             ("unaligned", None)
         };
-        let id = if frame.atom_ids.is_some() {
+        let id = if let Some(ids) = &frame.atom_ids {
+            // Preserve u64 identities even when a viewer uses signed IDs.
+            let wide = if self.aligned.is_some() {
+                ids.iter().any(|&id| id > i64::MAX as u64)
+            } else {
+                tube.iter().any(|a| ids[a.source_row - 1] > i64::MAX as u64)
+            };
+            self.wide_ids += usize::from(wide);
             ":id:I:1"
         } else {
             ""
         };
         let timestep = time.timestep;
+        // Keep the exact continuous clock in every output. Restart offsets
+        // can take it outside the raw input format's signed 64-bit range.
+        self.wide_timestamps += usize::from(i64::try_from(timestep).is_err());
         let index = time.frame;
         let precision = self.precision;
         if let Some(out) = &mut self.aligned {
@@ -166,6 +180,18 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             eprintln!(
                 "{} frame(s) aligned to z without a reliable spin match",
                 self.axis_only
+            );
+        }
+        if self.wide_timestamps > 0 {
+            eprintln!(
+                "warning: {} exported frame(s) have continuous timesteps outside the signed 64-bit XYZ input range",
+                self.wide_timestamps
+            );
+        }
+        if self.wide_ids > 0 {
+            eprintln!(
+                "warning: {} exported frame(s) have atom IDs above OVITO's signed 64-bit limit",
+                self.wide_ids
             );
         }
         Ok(())

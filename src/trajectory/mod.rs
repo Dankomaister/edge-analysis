@@ -179,7 +179,7 @@ impl<R: BufRead> Frames<R> {
             let format = *self.format.get_or_insert_with(|| Format::detect(&self.buf));
             match format {
                 Format::Xyz => self.read_xyz(frame)?,
-                Format::Lammps => self.read_lammps(frame, skip > 0 && self.schedule.is_some())?,
+                Format::Lammps => self.read_lammps(frame)?,
             }
             let first = std::mem::take(&mut self.file_start);
             if self

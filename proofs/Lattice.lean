@@ -217,21 +217,24 @@ theorem rotate_index (s : Edge) {k j : Nat} (hk : k < s.length) (hj : j < s.leng
         rw [List.length_drop, Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
         omega) _
 
+/-- A nonempty word needs only the offsets searched by the Rust loop. -/
+theorem Shift.exists_rotate {s t : Edge} (h : Shift s t) (hs : 0 < s.length) :
+    ∃ k < s.length, t = rotate s k := by
+  have hm := mem_rotations.mpr h
+  simp only [rotations, List.mem_map, List.mem_range] at hm
+  obtain ⟨k, hk, rfl⟩ := hm
+  by_cases hlt : k < s.length
+  · exact ⟨k, hlt, rfl⟩
+  · have : k = s.length := by omega
+    exact ⟨0, hs, by simp [this, rotate]⟩
+
 theorem shift_iff_index (s t : Edge) (hs : 0 < s.length) :
     Shift s t ↔ s.length = t.length ∧ ∃ k < s.length, ∀ j, (hj : j < t.length) →
       t[j] = s[(j+k) % s.length]'(Nat.mod_lt _ hs) := by
   constructor
   · intro h
     refine ⟨h.length, ?_⟩
-    have hex : ∃ k < s.length, t = rotate s k := by
-      have hm := mem_rotations.mpr h
-      simp only [rotations, List.mem_map, List.mem_range] at hm
-      obtain ⟨k, hk, rfl⟩ := hm
-      by_cases hlt : k < s.length
-      · exact ⟨k, hlt, rfl⟩
-      · have : k = s.length := by omega
-        exact ⟨0, hs, by simp [this, rotate]⟩
-    obtain ⟨k, hk, rfl⟩ := hex
+    obtain ⟨k, hk, rfl⟩ := h.exists_rotate hs
     exact ⟨k, hk, fun _ hj => rotate_index s hk (by rw [h.length]; exact hj)⟩
   · rintro ⟨hl, k, hk, hi⟩
     have he : t = rotate s k := by
@@ -303,6 +306,14 @@ theorem chiral_turn (s : Edge) :
   rfl
 
 def sector (p : Vec) : Prop := 0 < p.1 ∧ 0 ≤ p.2
+
+/-- The reporting sector permits clockwise angles up to, but excluding,
+60 degrees. The slope √3·y/x exceeds tan(30°) precisely when m > n. -/
+theorem sector_slope (p : Vec) (h : sector p) :
+    0 ≤ (cart p).2 ∧ (cart p).2 < (cart p).1 ∧
+      ((cart p).1 < 3 * (cart p).2 ↔ p.1 < p.2) := by
+  simp [sector, cart] at h ⊢
+  omega
 
 theorem sector_exists (p : Vec) (h : p ≠ (0, 0)) : ∃ r : Label, sector (turnBy r p) := by
   apply Classical.byContradiction

@@ -253,6 +253,28 @@ theorem wordDegrees_rotate (s : Edge) (k : Nat) (hk : k ≤ s.length) (hl : Lega
     decode_rotate s k hk]
   exact List.flatMap_append
 
+/-- The two offsets used by the tracer agree with decoding the canonical
+word. A cut at step k moves k runs and the sum of their lengths in atoms. -/
+theorem canonical_trace (i : Label) (ks : List Nat) (hl : Legal ks)
+    (hb : ks.sum = 2 * ks.length) (hn : chiral (walk i ks) ≠ (0, 0)) :
+    ∃ (r : Label) (k : Nat),
+      let s := relabel r (walk i ks)
+      sector (chiral (canonical s)) ∧ k < ks.length ∧ canonical s = rotate s k ∧
+      decode (canonical s) = ks.drop k ++ ks.take k ∧
+      wordDegrees (canonical s) =
+        (degrees ks).drop (ks.take k).sum ++ (degrees ks).take (ks.take k).sum := by
+  obtain ⟨r, hr, _⟩ := unique_normalization _ hn
+  let s := relabel r (walk i ks)
+  have len : s.length = ks.length := by simp [s, relabel, walk_length]
+  have hd : decode s = ks := by simp only [s, decode_relabel, decode_walk _ _ hl hb]
+  have hpos : 0 < ks.length := List.length_pos_iff.mpr (by rintro rfl; exact hn rfl)
+  obtain ⟨k, hk, he⟩ := (shift_canonical s).exists_rotate (by omega)
+  refine ⟨r, k, (shift_canonical s).chiral_eq ▸ hr, by omega, he, ?_, ?_⟩
+  · rw [he, decode_rotate s k (Nat.le_of_lt hk), hd]
+  · have h := wordDegrees_rotate s k (Nat.le_of_lt hk) (by rwa [hd])
+    rw [he]
+    simpa only [wordDegrees, hd] using h
+
 /-- For a word with nonzero chiral vector, the remaining checks in
 atom_sites characterize precisely the words of legal balanced runs.
 This statement concerns the encoding, without claiming physical

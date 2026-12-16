@@ -15,6 +15,29 @@ fn labels(word: &str) -> Vec<u8> {
 }
 
 #[test]
+fn motif_names_and_member_labels_for_each_block_size() {
+    for (word, outer, inner, label) in [
+        ("0", "zigzag_site", "anti_zigzag_site", "Z"),
+        ("01", "armchair_pair", "anti_armchair_pair", "A"),
+        ("021", "protruding_hexagon", "recessed_hexagon", "H"),
+        ("0321", "twofold_run", "threefold_run", "other"),
+    ] {
+        let motifs = classify_motifs(&labels(word)).unwrap();
+        assert_eq!(motifs.len(), 2);
+        for motif in motifs {
+            assert_eq!(motif.positions.len(), word.len());
+            if motif.mesh_degree == 2 {
+                assert_eq!(motif.kind.to_string(), outer);
+                assert_eq!(motif.kind.atom_type().unwrap().to_string(), label);
+            } else {
+                assert_eq!(motif.kind.to_string(), inner);
+                assert_eq!(motif.kind.atom_type(), None);
+            }
+        }
+    }
+}
+
+#[test]
 fn uniform_and_alternating_words() {
     for i in 0..6 {
         let sites = classify_atoms(&[i; 10]).unwrap();

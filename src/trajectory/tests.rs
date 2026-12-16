@@ -5,7 +5,7 @@ const NATIVE: &str = concat!(
     "ITEM: TIMESTEP\n42\nITEM: NUMBER OF ATOMS\n2\n",
     "ITEM: BOX BOUNDS pp pp ff\n0 10\n0 20\n0 30\n",
     "ITEM: ATOMS element x y z energy coord\n",
-    "Fe 12.3456 17.1000 29.99999999 -4.7 0\n",
+    "Fe     12.3456   17.1000 29.99999999 -4.7 0\n",
     "C 01.2 02.03 03.004 -8 3\n",
 );
 
@@ -85,16 +85,71 @@ fn mixed_frames_preserve_atom_order_and_reset_metadata() {
 #[test]
 fn rejects_bad_columns_and_unsupported_cells() {
     for comment in [
+        "Properties=species:S:1",
+        "Properties=pos:R:3",
         "Properties=id:I:1:species:S:1:pos:R:2",
         "Properties=species:S:1:pos:R:3:id:I:2",
         "Properties=species:S:1:pos:R:3:id:R:1",
         "Properties=id:I:1:species:S:1:pos:R:3:id:I:1",
         "Properties=species:S:1:pos:R:3:id:I",
         "pbc=\"T T T\"",
+        "pbc=\"F F\"",
+        "pbc=\"unknown\"",
+        "pbc=\"false",
         "Lattice=\"1 2 0 0 1 0 0 0 1\"",
         "Lattice=\"0 0 0 0 1 0 0 0 1\"",
     ] {
         assert!(header(comment).is_err(), "{comment}");
+    }
+    let overflow = format!("Properties=species:S:1:pos:R:3:extra:I:{}", usize::MAX);
+    assert!(header(&overflow).is_err());
+}
+
+#[test]
+fn repeated_xyz_metadata_cannot_silently_change_time_or_geometry() {
+    for (field, line) in [
+        ("timestep", "comment\u{a0}timestep=1 timestep=2"),
+        (
+            "Properties",
+            "Properties=species:S:1:pos:R:3 Properties=pos:R:3:species:S:1",
+        ),
+        ("pbc", "pbc=T pbc=F"),
+        (
+            "Lattice",
+            "Lattice='1 0 0 0 1 0 0 0 1' Lattice='2 0 0 0 2 0 0 0 2'",
+        ),
+    ] {
+        let err = header(line).err().unwrap();
+        assert_eq!(err.to_string(), format!("duplicate {field}"));
+    }
+}
+
+#[test]
+fn pbc_accepts_one_or_three_flags_and_skips_quoted_metadata() {
+    let lattice = "Lattice='10 0 0 0 20 0 0 0 30'";
+    let input = format!(
+        "0\nnote='pbc=F timestep=1' pbc = true {lattice}\n0\n{lattice} pbc='1 0 false'\n0\npbc=F\n"
+    );
+    let mut frames = Frames::new(input.as_bytes());
+    let periodic = frames.next().unwrap().unwrap();
+    assert_eq!(periodic.cell, [Some(10.), Some(20.), Some(30.)]);
+    assert_eq!(periodic.timestep, None);
+    let partial = frames.next().unwrap().unwrap();
+    assert_eq!(partial.cell, [Some(10.), None, None]);
+    assert_eq!(frames.next().unwrap().unwrap().cell, [None; 3]);
+}
+
+#[test]
+fn truncated_xyz_reports_the_missing_field_at_the_absolute_line() {
+    for (input, message) in [
+        ("1\n", "XYZ line 2: missing XYZ comment line"),
+        (
+            "1\nProperties=pos:R:3:species:S:1\n1 2 3\n",
+            "XYZ line 3: missing species",
+        ),
+    ] {
+        let err = Frames::new(input.as_bytes()).next().unwrap().unwrap_err();
+        assert_eq!(err.to_string(), message);
     }
 }
 
@@ -131,6 +186,24 @@ fn lammps_ids_are_read_even_with_compact_coordinates() {
     assert_eq!(frame.atom_ids, Some(vec![0, u64::MAX]));
     assert!(frames.read_into(&mut frame).unwrap());
     assert_eq!(frame.atom_ids, None);
+}
+
+#[test]
+fn lammps_column_counts_and_ids_use_the_same_field_boundaries() {
+    let input = NATIVE.replace("coord", "id");
+    // Both compact and general parsing must recognize the extra field.
+    // Otherwise an auxiliary value can silently become an atom's ID.
+    for row in ["C 01.2 02.03 03.004", "C 1 2 3"] {
+        let malformed = input.replace("C 01.2 02.03 03.004 -8 3", &format!("{row} -8\u{a0}5 3"));
+        let err = Frames::new(malformed.as_bytes())
+            .next()
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "LAMMPS line 11: expected 6 atom fields, got 7"
+        );
+    }
 }
 
 #[test]

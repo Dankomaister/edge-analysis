@@ -1,4 +1,4 @@
-//! Fast path for the compact fixed-point coordinates in the two trajectories.
+//! Fast path for compact fixed-point coordinates in XYZ and LAMMPS rows.
 //! Any unrecognized form is handled by the ordinary parser.
 use super::Atom;
 
@@ -51,7 +51,7 @@ pub(super) fn common(atom: &mut Atom, line: &str, extras: Option<usize>) -> Opti
     if let Some(count) = extras {
         // The LAMMPS schema requires the exact number of trailing fields.
         let rest = &line[line.len() - text.len()..];
-        if rest.trim_end().split_ascii_whitespace().count() != count {
+        if rest.split_whitespace().count() != count {
             return None;
         }
     }

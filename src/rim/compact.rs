@@ -99,6 +99,13 @@ mod tests {
                 crate::rim::bonds::periodic_bonds(frame.cell, 1.85, xyz.clone(), &carbons).unwrap();
             assert_eq!(crate::rim::bonds::bonds(&frame, 1.85).unwrap(), expected);
             assert_eq!(pairs(&xyz, &carbons, 1.85 * 1.85).unwrap(), expected.0);
+            // Dispatch normally selects only the highest available ISA.
+            #[cfg(target_arch = "x86_64")]
+            if is_x86_feature_detected!("avx2") {
+                // SAFETY: AVX2 support checked above, including on AVX-512 hosts.
+                let graph = unsafe { avx2(&xyz, &carbons, 1.85 * 1.85) }.unwrap();
+                assert_eq!(graph, expected.0);
+            }
         }
     }
 

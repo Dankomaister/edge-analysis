@@ -47,6 +47,15 @@ fn lammps_varying_counts_and_global_error_lines() {
 }
 
 #[test]
+fn invalid_utf8_at_a_batch_boundary_is_reported_at_the_same_line() {
+    let mut data = b"1\ntimestep=0\nFe 1 1 1".to_vec();
+    data.resize(1024 * 1024 - 1, b' ');
+    data.extend_from_slice(b"\n\xff\n");
+    compare(&data, &[], false);
+    compare(&data, &["-r", "0,0,1"], true);
+}
+
+#[test]
 fn parallel_matches_serial_on_sampled_rims() {
     // Padding pushes each frame into a separate batch without making
     // the debug test analyze hundreds of identical nanotubes.

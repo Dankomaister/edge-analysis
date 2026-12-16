@@ -605,6 +605,25 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
 }
 
 #[test]
+fn marker_ids_wrap_without_colliding_with_source_rows() {
+    let dir = directory();
+    // Reserve ID 1 for the omitted iron and 2 for a wall atom. Only one
+    // marker fits above the input IDs in the signed 64-bit range.
+    let input = snapshot(1, 0)
+        .replace("100 Fe ", "1 Fe ")
+        .replace("101 C ", "2 C ")
+        .replace("102 C ", &format!("{} C ", i64::MAX - 1));
+    fs::write(dir.join("dump.xyz"), input).unwrap();
+    run(&dir, &["--unwrap"]);
+    let bytes = fs::read(dir.join("unwrapped.xyz")).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    let frame = Frames::new(bytes.as_slice()).next().unwrap().unwrap();
+    let ids = frame.atom_ids.unwrap();
+    assert_eq!(ids.len(), 128 + 32);
+    assert_eq!(&ids[128..131], &[i64::MAX as u64, 3, 4]);
+}
+
+#[test]
 fn unwrap_keeps_empty_frames_and_unfitted_tube_coordinates() {
     let dir = directory();
     let input = "1\ntimestep=10\nFe 1 2 3\n7\ntimestep=20\nFe 2 3 4\n\

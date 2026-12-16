@@ -139,6 +139,51 @@ theorem bond_unique {d L u v : Point} {r : Int} (hr : 0 < r)
   have := component_bound hr sv i
   omega
 
+/-! During the component walk either endpoint may already have been
+translated by a whole number of periods. -/
+
+theorem lift_nearest {a b x y L u : Int} (hx : Image a L x) (hy : Image b L y) :
+    Nearest (y-x) L u ↔ Nearest (b-a) L u := by
+  obtain ⟨i,rfl⟩ := hx
+  obtain ⟨j,rfl⟩ := hy
+  unfold Nearest
+  apply and_congr_left
+  intro _
+  constructor
+  · rintro ⟨k,rfl⟩
+    exact ⟨k+j-i, by grind⟩
+  · rintro ⟨k,rfl⟩
+    exact ⟨k-j+i, by grind⟩
+
+/-- Assigning x + u to an unseen neighbor preserves its image class. -/
+theorem lift_image {x y L u : Int} (hu : Nearest (y-x) L u) : Image y L (x+u) := by
+  obtain ⟨k,hk⟩ := hu.1
+  exact ⟨k,by omega⟩
+
+/-- For a previously visited neighbor, the componentwise tolerance
+in periodic_bonds accepts exactly when the two stored positions already
+realize the bond. Distinct images differ by more than the tolerance. -/
+theorem lift_check {x y L u : Point} {r : Int} (hr : 0 < r)
+    (cell : ∀ i, L i = 0 ∨ 2*r < L i)
+    (nearest : ∀ i, Nearest (y i - x i) (L i) (u i)) (bond : sq u < r*r) :
+    (∀ i, -r ≤ x i + u i - y i ∧ x i + u i - y i ≤ r) ↔
+      sq (fun i => y i - x i) < r*r := by
+  have raw (z l : Int) : Image z l z := ⟨0, by simp⟩
+  constructor
+  · intro close
+    have same : u = fun i => y i - x i := by
+      funext i
+      have := cell i
+      have := close i
+      have := gap (lift_image (nearest i)) (raw _ _) (by omega)
+      omega
+    rwa [← same]
+  · intro within i
+    have eq := bond_unique (d := fun i => y i - x i) hr cell
+      (fun i => (nearest i).1) (fun _ => raw _ _) bond within
+    simp [eq]
+    omega
+
 /-! Compact carbon coordinates. The bounds here are coordinate extrema
 of carbon atoms, independently of the bounds of the simulation box. -/
 

@@ -40,13 +40,19 @@ impl FrameRange {
         };
         (next <= self.stop).then_some(next)
     }
+
+    /// Last retained index on the stride, assuming enough input frames.
+    /// See Batches.last_selected for the scanner's early stop.
+    pub fn last(self) -> usize {
+        self.stop - (self.stop - self.start) % self.step
+    }
 }
 
-fn positive_length(text: &str) -> Result<f64, &'static str> {
+fn bond_cutoff(text: &str) -> Result<f64, &'static str> {
     text.parse::<f64>()
         .ok()
-        .filter(|v| v.is_finite() && *v > 0.0)
-        .ok_or("expected a finite positive length in angstroms")
+        .filter(|&v| v > 0.0 && (v * v).is_normal())
+        .ok_or("expected a positive length in angstroms whose square is a normal finite number")
 }
 
 fn report_path(prefix: Option<&Path>, name: &str) -> PathBuf {
@@ -171,7 +177,7 @@ fn command() -> Command {
         )
         .arg(
             arg!(-c --cutoff <DISTANCE> "Strict carbon-carbon bond cutoff in Å")
-                .value_parser(positive_length)
+                .value_parser(bond_cutoff)
                 .default_value("1.85"),
         )
         .after_help(EXAMPLES)
@@ -246,6 +252,30 @@ impl Options {
                 .or_else(|| std::thread::available_parallelism().ok())
                 .map_or(1, NonZeroUsize::get),
             cutoff: *args.get_one("cutoff").unwrap(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FrameRange;
+
+    #[test]
+    fn range_lookups_match_explicit_selection_even_at_the_index_limit() {
+        for base in [0, usize::MAX - 12] {
+            for start in base..=base + 12 {
+                for stop in start..=base + 12 {
+                    for step in (1..=13).chain([usize::MAX]) {
+                        let range = FrameRange { start, stop, step };
+                        let selected = (start..=stop).step_by(step);
+                        assert_eq!(Some(range.last()), selected.clone().last());
+                        for first in base..=base + 12 {
+                            let expected = selected.clone().find(|&i| i >= first);
+                            assert_eq!(range.first(first), expected);
+                        }
+                    }
+                }
+            }
         }
     }
 }

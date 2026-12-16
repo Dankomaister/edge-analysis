@@ -79,7 +79,9 @@ pub(super) fn header(mut text: &str) -> io::Result<Header> {
     let mut periodic = None;
     // Skip ordinary comment words and unneeded key/value pairs.
     while !text.is_empty() {
-        let end = text.find(['=', ' ', '\t']).unwrap_or(text.len());
+        let end = text
+            .find(|c: char| c == '=' || c.is_whitespace())
+            .unwrap_or(text.len());
         let key = &text[..end];
         text = text[end..].trim_start();
         let Some(rest) = text.strip_prefix('=') else {
@@ -96,11 +98,13 @@ pub(super) fn header(mut text: &str) -> io::Result<Header> {
         }
         text = text.trim_start();
         match key {
+            "timestep" if timestep.is_some() => return Err(invalid("duplicate timestep")),
             "timestep" => {
                 timestep = Some(value.parse().map_err(|_| invalid("invalid timestep"))?);
             }
             "Properties" if columns.is_some() => return Err(invalid("duplicate Properties")),
             "Properties" => columns = Some(Columns::parse(value)?),
+            "Lattice" if lengths.is_some() => return Err(invalid("duplicate Lattice")),
             "Lattice" => {
                 let values = value
                     .split_whitespace()
@@ -111,6 +115,7 @@ pub(super) fn header(mut text: &str) -> io::Result<Header> {
                 };
                 lengths = Some([x, y, z]);
             }
+            "pbc" if periodic.is_some() => return Err(invalid("duplicate pbc")),
             "pbc" => {
                 let flags = value
                     .split_whitespace()

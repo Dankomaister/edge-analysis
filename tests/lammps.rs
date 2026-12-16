@@ -59,6 +59,7 @@ fn malformed_or_unsupported_dumps_report_the_line_and_stop() {
         ("pp pp ff", "pp pf ff", 5),
         ("-5 5", "5 5", 6),
         ("10 14", "10 14 0.5", 7),
+        ("ITEM: ATOMS", "ITEM: BONDS", 9),
         ("element", "type", 9),
         ("id z element", "element z element", 9),
         ("id z element", "x z element", 9),
@@ -77,6 +78,40 @@ fn malformed_or_unsupported_dumps_report_the_line_and_stop() {
         );
         assert!(frames.next().is_none());
     }
+}
+
+#[test]
+fn truncated_headers_and_overflowing_scaled_coordinates_are_errors() {
+    let scaled = ONE
+        .replace("id z element y x", "id zs element ys xs")
+        .replace("9 2 C 12 4", "9 0 C 0 1e308");
+    for (input, message) in [
+        ("ITEM: TIMESTEP\n", "line 2: unexpected end"),
+        (
+            scaled.as_str(),
+            "line 10: scaled coordinate outside finite range",
+        ),
+    ] {
+        let err = Frames::new(input.as_bytes()).next().unwrap().unwrap_err();
+        assert!(err.to_string().contains(message), "{err}");
+    }
+}
+
+#[test]
+fn skipped_rows_are_validated_even_when_a_parallel_restart_scan_fails() {
+    let bad = ONE.replace("500", "510").replace("C 12", "C bad");
+    let last = ONE.replace("500", "520");
+    // The restart at 500 requires parsing the malformed preceding snapshot.
+    // The padding exceeds the parallel threshold without adding more frames.
+    let input = format!("{ONE}{bad}{ONE}{last}{}", "\n".repeat(1 << 20));
+    let run = |threads| {
+        common::run(
+            input.as_bytes(),
+            &["-r", "0,3,3", "--threads", threads],
+            false,
+        )
+    };
+    assert!(run("1") == run("4"));
 }
 
 fn cli(input: &str, args: &[&str]) -> String {

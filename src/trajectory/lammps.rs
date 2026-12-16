@@ -12,7 +12,7 @@ struct Columns {
 
 impl Columns {
     fn parse(line: &str) -> io::Result<Self> {
-        let fields: Vec<_> = line.split_ascii_whitespace().collect();
+        let fields: Vec<_> = line.split_whitespace().collect();
         let ["ITEM:", "ATOMS", names @ ..] = fields.as_slice() else {
             return Err(invalid("expected ITEM: ATOMS and column names"));
         };
@@ -50,7 +50,8 @@ impl Columns {
         let mut species = "";
         let mut pos = [0.; 3];
         let mut count = 0;
-        for (i, field) in line.split_ascii_whitespace().enumerate() {
+        // Keep column boundaries identical to the shared atom ID parser.
+        for (i, field) in line.split_whitespace().enumerate() {
             count += 1;
             if i == self.element {
                 species = field;
@@ -79,7 +80,7 @@ impl Columns {
 }
 
 fn periodicity(line: &str) -> io::Result<[bool; 3]> {
-    let fields: Vec<_> = line.split_ascii_whitespace().collect();
+    let fields: Vec<_> = line.split_whitespace().collect();
     let ["ITEM:", "BOX", "BOUNDS", x, y, z] = fields.as_slice() else {
         return Err(invalid(
             "expected orthogonal ITEM: BOX BOUNDS with three boundary flags (triclinic cells are unsupported)",
@@ -101,8 +102,8 @@ impl<R: BufRead> Frames<R> {
         Ok(self.buf.trim())
     }
 
-    pub(super) fn read_lammps(&mut self, frame: &mut Frame, skip_atoms: bool) -> io::Result<()> {
-        if !self.buf.split_ascii_whitespace().eq(["ITEM:", "TIMESTEP"]) {
+    pub(super) fn read_lammps(&mut self, frame: &mut Frame) -> io::Result<()> {
+        if !self.buf.split_whitespace().eq(["ITEM:", "TIMESTEP"]) {
             return Err(invalid("expected ITEM: TIMESTEP"));
         }
         let timestep = self
@@ -111,7 +112,7 @@ impl<R: BufRead> Frames<R> {
             .map_err(|_| invalid("invalid timestep"))?;
         if !self
             .required_line()?
-            .split_ascii_whitespace()
+            .split_whitespace()
             .eq(["ITEM:", "NUMBER", "OF", "ATOMS"])
         {
             return Err(invalid("expected ITEM: NUMBER OF ATOMS"));
@@ -124,7 +125,7 @@ impl<R: BufRead> Frames<R> {
         let mut lo = [0.; 3];
         let mut lengths = [0.; 3];
         for axis in 0..3 {
-            let mut values = self.required_line()?.split_ascii_whitespace();
+            let mut values = self.required_line()?.split_whitespace();
             let (Some(lower), Some(upper), None) = (values.next(), values.next(), values.next())
             else {
                 return Err(invalid(
@@ -140,31 +141,23 @@ impl<R: BufRead> Frames<R> {
         frame.cell = std::array::from_fn(|i| periodic[i].then_some(lengths[i]));
         frame.timestep = Some(timestep);
         let columns = Columns::parse(self.required_line()?)?;
-        if skip_atoms {
-            for _ in 0..count {
-                self.line += 1;
-                if self.reader.skip_until(b'\n')? == 0 {
-                    return Err(invalid("unexpected end of LAMMPS atom list"));
+        // A restart comparison can fail on a skipped row. Workers must
+        // still validate it and report the same error as a serial reader.
+        self.read_atoms(
+            frame,
+            count,
+            "unexpected end of LAMMPS frame",
+            columns.id,
+            |atom, line| {
+                if columns.element == 0
+                    && columns.xyz == [1, 2, 3]
+                    && !columns.scaled
+                    && super::decimal::common(atom, line, Some(columns.count - 4)).is_some()
+                {
+                    return Ok(());
                 }
-            }
-        } else {
-            self.read_atoms(
-                frame,
-                count,
-                "unexpected end of LAMMPS frame",
-                columns.id,
-                |atom, line| {
-                    if columns.element == 0
-                        && columns.xyz == [1, 2, 3]
-                        && !columns.scaled
-                        && super::decimal::common(atom, line, Some(columns.count - 4)).is_some()
-                    {
-                        return Ok(());
-                    }
-                    columns.atom(atom, line.trim(), lo, lengths)
-                },
-            )?;
-        }
-        Ok(())
+                columns.atom(atom, line, lo, lengths)
+            },
+        )
     }
 }

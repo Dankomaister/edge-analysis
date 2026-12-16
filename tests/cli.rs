@@ -156,6 +156,18 @@ fn global_range_step_survives_parallel_batches_and_unterminated_files() {
 }
 
 #[test]
+fn bounded_selection_can_be_repeated_without_opening_later_files() {
+    let case = Case::new();
+    let args = [
+        "-i", "dump.xyz", "missing", "-r", "0,2,1", "--align", "--unwrap",
+    ];
+    let expected = case.edges(&args);
+    assert_eq!(case.edges(&args), expected);
+    case.run(&["-i", "dump.xyz", "missing", "-r", "0,3,1"], false);
+    assert_eq!(case.read("edge_info.txt"), expected);
+}
+
+#[test]
 fn stop_before_a_malformed_frame() {
     let case = Case::new();
     let path = case.0.join("next");
@@ -578,9 +590,47 @@ fn reject_missing_conflicting_and_invalid_arguments() {
         &["--cutoff", "-1"],
         &["-c", "NaN"],
         &["--cutoff", "inf"],
+        &["--cutoff", "1e-160"],
+        &["--cutoff", "1e200"],
     ] {
         case.run(args, false);
     }
+}
+
+#[test]
+fn wide_atom_ids_are_preserved_and_warn_only_for_exported_atoms() {
+    let case = Case::new();
+    let input = format!(
+        "1\nProperties=species:S:1:pos:R:3:id:I:1\nFe 1 2 3 {}\n",
+        u64::MAX
+    );
+    fs::write(case.0.join("dump.xyz"), input).unwrap();
+    let sheet = case.command(&["--unwrap"]);
+    assert!(sheet.status.success());
+    assert!(!String::from_utf8_lossy(&sheet.stderr).contains("OVITO"));
+    let aligned = case.command(&["--align"]);
+    assert!(aligned.status.success());
+    assert!(String::from_utf8_lossy(&aligned.stderr).contains("OVITO"));
+    assert!(case.read("aligned.xyz").contains(&u64::MAX.to_string()));
+}
+
+#[test]
+fn wide_times_are_preserved_across_exports_with_a_readback_warning() {
+    let case = Case::new();
+    let input = format!("1\ntimestep={}\nFe 0 0 0\n1\n\nFe 1 0 0\n", i64::MAX);
+    fs::write(case.0.join("dump.xyz"), input).unwrap();
+    let output = case.command(&["--align", "--unwrap"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("signed 64-bit XYZ input range"));
+    let next = i128::from(i64::MAX) + 1;
+    for file in ["aligned.xyz", "unwrapped.xyz"] {
+        assert!(case.read(file).contains(&format!("timestep={next} ")));
+    }
+    assert!(
+        case.read("unwrapped-bonds.dump")
+            .contains(&format!("ITEM: TIMESTEP\n{next}\n"))
+    );
+    assert!(case.read("edge_info.txt").contains(&next.to_string()));
 }
 
 #[test]

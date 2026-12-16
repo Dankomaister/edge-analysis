@@ -96,9 +96,16 @@ impl Anchors {
     }
 
     fn fit(&self, current: &Self, oriented: bool) -> Option<Rotation> {
-        let pairs = self.correspondences(current);
+        let mut pairs = self.correspondences(current);
+        // An atom at the axis in either frame carries no azimuth. Counting
+        // it as an inlier can make one informative match look like three.
+        pairs.retain(|&([u, v], [x, y])| (x != 0. || y != 0.) && (u != 0. || v != 0.));
+        if pairs.len() < 3 {
+            return None;
+        }
         // The two possible signs of an unoriented axis are related by a
         // half turn about x. Flip y and z together to preserve chirality.
+        // See Alignment.spin_proper and Alignment.least_squares.
         let mut sums = [[0.; 2]; 2];
         for &([u, v], [x, y]) in &pairs {
             sums[0][0] += x * u + y * v;
@@ -219,5 +226,49 @@ impl Aligner {
         }
         reference.previous = wall.basis;
         (wall.xyz, locked)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn anchors(points: &[[f64; 2]]) -> Anchors {
+        Anchors(
+            points
+                .iter()
+                .enumerate()
+                .map(|(rank, &xy)| Anchor {
+                    key: Key::Neighbors([rank as isize; 4]),
+                    rank,
+                    xy,
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn spin_needs_three_azimuths_and_refits_after_rejecting_outliers() {
+        let sparse = anchors(&[[0., 0.], [1., 0.], [0., 1.]]);
+        assert!(sparse.fit(&sparse, true).is_none());
+
+        let reference = anchors(&[[1., 0.], [0., 1.], [-1., 0.], [0., -1.]]);
+        // A 90 degree spin on the first three pairs and one spurious match.
+        let current = anchors(&[[0., 1.], [-1., 0.], [0., -1.], [0., -1.]]);
+        let rotation = reference.fit(&current, true).unwrap();
+        assert_eq!(rotation.apply([2., 3., 4.]), [3., -2., 4.]);
+    }
+
+    #[test]
+    fn unmatched_bare_wall_keeps_the_nearer_sign_and_transverse_direction() {
+        let previous = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]];
+        let wall = Alignment {
+            xyz: Vec::new(),
+            basis: [[0., 1., 0.], [1., 0., 0.], [0., 0., -1.]],
+            oriented: false,
+            anchors: anchors(&[]),
+        };
+        let rotation = Rotation::transport(previous, &wall);
+        assert_eq!(rotation.apply([3., 2., -4.]), [2., 3., 4.]);
     }
 }

@@ -34,7 +34,7 @@
 \figcap{FIG. 3}{Schematic of the same XYZ rows in both frames. The orange bonds belong to one hexagon each. The red bonds belong to none. The distance between rows 183 and 159 crosses the $1.85\A$ cutoff.}
 
 \sub{Can the two ends of a bond reconnect?}
-Keep this loop and all C--C bonds owned by no hexagon. The search can then follow the rim and the attached carbons without taking a shortcut through the hexagonal wall. For each extra bond $u$--$v$ touching the loop, \code{shortest_ring} skips that bond and searches breadth first from $v$ to $u$.
+Keep this loop and all C--C bonds owned by no hexagon. The search can then follow the rim and the attached carbons without taking a shortcut through the hexagonal wall. For each extra bond $u$--$v$ touching the loop at $u$, \code{shortest_ring} skips the bond and searches breadth first from $v$ to $u$. If both ends touch the loop, use the smaller ID (or row) as $u$ and search once.
 
 In frame 2307, skip $199$--$183$. The shortest return path spans four bonds.
 \[

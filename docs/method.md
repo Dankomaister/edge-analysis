@@ -31,7 +31,9 @@ Build a graph from the current boundary and all C–C bonds owned by no hexagon.
 - A missing path means the bond closes no ring. A dangling chain can still qualify as an attachment.
 - A path of $d$ bonds closes a ring of size $d+1$. Any such shortest ring with size other than six gives `Rim::InterfaceDefect` on this rim. The other end is tested separately.
 
-The [search](../src/rim/defects.rs) excludes routes through the interior mesh and imposes no ring-size limit. It reports one shortest cycle per tested bond and removes duplicates. Equally short alternatives can exist. With explicit IDs the search visits neighbors in ascending ID order so row permutations give the same tie break. A defective interface takes precedence over a four-outer assignment. The remaining mesh may still supply a provisional word in the compact table.
+The [search](../src/rim/defects.rs) excludes routes through the interior mesh and imposes no ring-size limit. Each extra bond is tested once per rim. If both endpoints lie on the rim, the search starts at the endpoint with the larger atom ID (or larger row number without IDs). Otherwise it starts at the off-rim endpoint. With explicit IDs, the search visits neighbors in ascending ID order so row permutations give the same tie break. It keeps one shortest cycle per tested bond and removes duplicate cycles.
+
+A defective interface takes precedence over a four-outer assignment. The remaining mesh may still supply a provisional word in the compact table.
 
 ## Ring tracking and sampling
 
@@ -114,7 +116,7 @@ The [edge report](output-formats.md#compact-table) counts assigned outer atoms i
 
 [`--align`](usage.md#aligned-trajectory) and [`--unwrap`](usage.md#unwrapped-trajectory) share the same [alignment](../src/rim/alignment/mod.rs) after the analyzer has classified each original frame. The fit is independent of whether the rim received a valid word.
 
-1. Within the component counted by `tube_size`, select the connected patch with the most fused hexagons. Keep faces whose six vertices each belong to three hexagons. If fewer than three such faces remain or their normals fail to define an axis, try the whole patch. This allows short open tubes.
+1. Within the component counted by `tube_size`, select the connected patch with the most fused hexagons. Keep faces whose six vertices each belong to three hexagons. Ignore faces with degenerate area normals. If fewer than three usable normals remain or they fail to define an axis, try the whole patch. This allows short open tubes.
 2. Compute each face's unit area normal $u_i$ and form $M=\sum_i u_i u_i^T$. The unit eigenvector with smallest eigenvalue minimizes $\sum_i (u_i\cdot a)^2$ over unit directions $a$. Reversing any face leaves $M$ unchanged. To reject flat or nearly isotropic meshes, require the middle eigenvalue to be at least 5% of the trace and more than twice the smallest eigenvalue.
 3. Keep each bonded carbon component whole. In periodic frames, gather the compact Fe particle around its first atom and translate it and the other disconnected groups to their nearest images relative to the wall center. Choose the axis sign pointing away from the Fe centroid. Without this cue, choose an initial sign and test both signs against the reference on subsequent frames. Reversing the axis also reverses one transverse direction to preserve handedness.
 4. Rotate the wall upright, subtract its mean height and fit a circle to the projected wall atoms for the xy origin. The first usable selected frame defines the azimuth. For matched xy coordinates $(x_i,y_i)$ and reference positions $(X_i,Y_i)$, the [least-squares spin](../src/rim/alignment/spin.rs) is
@@ -123,7 +125,7 @@ $$
 \theta=\operatorname{atan2}\left(\sum_i(x_iY_i-y_iX_i),\sum_i(x_iX_i+y_iY_i)\right).
 $$
 
-The spin fit uses common atom IDs. For unlabeled trajectories, each wall atom has a sorted list of differences between its bonded neighbors' row numbers and its own. If the full sequence is unchanged, pair the wall atoms in order. Otherwise use only patterns unique in both frames. For these inferred matches, refit using the majority within 30° of the initial estimate. Require at least three matches and a resultant length of at least 80% of the sum of the individual lengths. If the match fails, transport the previous transverse direction to the new axis and mark the frame `axis_only`. The reference stays fixed across workers, rejected rims and file boundaries.
+The spin fit uses common atom IDs when both frames supply them. A pair with either atom on the axis supplies no spin information and is excluded. Mixing labeled and unlabeled frames gives no matches against the other format. For unlabeled trajectories, each wall atom has a sorted list of differences between its bonded neighbors' row numbers and its own. If the full sequence is unchanged, pair the wall atoms in order. Otherwise use only patterns unique in both frames. For these inferred matches, keep the chosen axis sign and refit using the majority within 30° of the initial estimate. Require at least three matches and a resultant length of at least 80% of the sum of the individual lengths. If the match fails, transport the previous transverse direction to the new axis and mark the frame `axis_only`. The reference stays fixed across workers, rejected rims and file boundaries.
 
 ## Unrolling the aligned tube
 
@@ -140,7 +142,7 @@ The angular interval is $[-\pi,\pi)$ with the seam on the negative x side of the
 
 ### Reconstructing the edge word
 
-The [marker calculation](../src/pipeline/markers.rs) uses the [lattice vectors](edge-vectors.md) of each valid rim. For sheet width $W=2\pi R$ and chiral indices $(n,m)$, the effective bond length is
+The [marker calculation](../src/pipeline/markers.rs) uses the [lattice vectors](edge-vectors.md) of each valid rim in the selected component that winds once around the fitted axis. Without an axis fit the export retains the component in 3D and emits no markers. For sheet width $W=2\pi R$ and chiral indices $(n,m)$, the effective bond length is
 
 $$
 \ell_{\mathrm{CC}}=\frac{W}{\sqrt{3(n^2+nm+m^2)}}.
@@ -148,11 +150,11 @@ $$
 
 Each center-to-center step has length $\sqrt{3}\,\ell_{\mathrm{CC}}$. Rotate the chiral vector onto the x-axis, choosing the sign from the signed seam crossings of the measured rim. Turning both axes together preserves handedness. The steps sum to $(+W,0)$ or $(-W,0)$ in the x–z plane.
 
-For each step, reconstruct the starting vertices of its $k_j$ exposed bonds in [boundary order](#from-steps-to-atoms). The first vertex is an inner carbon and the next $k_j-1$ are outer carbons. Each vertex is the centroid of three neighboring hexagon centers in the ideal lattice. The next run supplies the shared endpoint. This gives $2L$ distinct perimeter sites for a word of length $L$, including the closing bond exactly once.
+For each step, reconstruct the starting vertices of its $k_j$ exposed bonds in [boundary order](#from-steps-to-atoms). The first vertex is an inner carbon and the next $k_j-1$ are outer carbons. Each vertex is the centroid of three neighboring hexagon centers in the ideal lattice. The next run supplies the shared endpoint. This gives one marker per boundary position, $2L$ in all for a word of length $L$. The final bond connects to the periodic copy of the first site. The ideal reconstruction can overlap itself.
 
 Match the sites to the measured rim atom rows and fit a single translation using the circular mean of the x offsets and the arithmetic mean of the z offsets. The export writes one `X` per translated site at $y=-2$ Å. Consecutive sites, including the last and first across the periodic boundary, are separated by $\ell_{\mathrm{CC}}$ before rounding.
 
-Along y and z, each cell face lies 20 Å beyond the largest absolute coordinate on that axis, including both carbons and `X` markers.
+Along y and z, the half-length of the sheet cell is 20 Å plus the largest absolute coordinate on that axis, including both carbons and `X` markers before rounding.
 
 ## Assumptions and limitations
 
@@ -175,23 +177,28 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 lake build
 ```
 
+After the build, CI replays each compiled proof module through the Lean kernel. On Linux, run `lake env leanchecker -v $(basename -a -s .lean proofs/*.lean)` to repeat that check.
+
 The [tube tests](../tests/tubes.rs) cover chiralities, reflections, rotations, wrapping, attachments and defects. [Trajectory tests](../tests/trajectory.rs) compare the complete compact report and check which rim is rejected for a pentagon or four consecutive outer atoms. [Annotation tests](../tests/annotations.rs) cross-check the counts against individual atoms. [Timeline](../tests/timeline.rs), [CLI](../tests/cli.rs), [LAMMPS](../tests/lammps.rs) and [parallel](../tests/parallel.rs) tests check parser behavior, restart copies, continuous time, global selection and output order.
+
+The [lattice tests](../src/lattice.rs) enumerate all words of up to six steps in the reporting sector and check the run, atom and reflection formulas. The [mesh tests](../src/rim/tests.rs) compare the backbone calculation with single-atom deletions on 512 graphs. The [ring filter tests](../src/rings.rs) compare streaks with sliding windows for all ten-frame detection histories, including the sample counts and last sightings. The [alignment tests](../tests/alignment.rs) check rigid motions, seam bonds, marker positions and consistency between exports and reports.
 
 The Lean files state results about the mathematical model under explicit hypotheses.
 
 | Proof | Scope |
 |---|---|
-| [Periodic](../proofs/Periodic.lean) | Minimum images, scaled coordinates, distance bounds and arithmetic used by the bond search. |
-| [Rim](../proofs/Rim.lean) | Six-cycle reuse, owner changes, turn rule, closure and equal unrolled displacements. |
-| [Interface](../proofs/Interface.lean) | Return paths, shortest cycles and exclusion assuming correct search results. |
+| [Periodic](../proofs/Periodic.lean) | Minimum images, consistency of periodic lifts, scaled coordinates, distance bounds and arithmetic used by the bond search. |
+| [Rim](../proofs/Rim.lean) | Six-cycle reuse, owner changes, turns, closure, reflected chiral indices, unrolled displacements and ideal marker positions along the perimeter. |
+| [Interface](../proofs/Interface.lean) | Return paths, shortest cycles and direction independence of the defect decision, assuming correct search results. |
 | [Rings](../proofs/Rings.lean) | Exposed owners and defects, atom-set identity, persistent numeric IDs, maximal runs, symmetric confirmation, transition dates, exclusion of censored IDs, duration, lifespan and report ordering. |
-| [Orientation](../proofs/Orientation.lean) | Translation, rotation, cyclic shift and traversal reversal of the score. |
+| [Orientation](../proofs/Orientation.lean) | Translation, rotation, reflection, cyclic shift and traversal reversal of the score. |
+| [Alignment](../proofs/Alignment.lean) | Handedness of the spin rotation and least-squares optimality for a fixed set of matches and a normalized resultant. The axis fit, correspondence choice and outlier tests remain assumptions. |
 | [Lattice](../proofs/Lattice.lean) | Vector counts, translations, basis choice, cyclic equivalence and geometry. |
-| [Atoms](../proofs/Atoms.lean) | Run inversion, perimeter degrees and the change of starting point. |
+| [Atoms](../proofs/Atoms.lean) | Run inversion, perimeter degrees and the corresponding step and atom offsets at the canonical cut. |
 | [AtomTypes](../proofs/AtomTypes.lean) | Degree-dependent labels, turns and equal counts of twofold and threefold same-degree bonds. |
 | [Motifs](../proofs/Motifs.lean) | Cyclic partition, unique membership and the weighted outer atom count. |
 | [Klein](../proofs/Klein.lean) | Direct attachments, locality and counting a decorated site once. |
 | [EdgeReport](../proofs/EdgeReport.lean) | Validity, outer atom counts and reported length, connected and clean tube sizes given the graph decomposition, attached carbon count, duplicate handling and increasing time. |
-| [Batches](../proofs/Batches.lean) | Frame selection and ordered coverage across file and batch boundaries. |
+| [Batches](../proofs/Batches.lean) | Frame selection, the last index on the stride and ordered coverage across file and batch boundaries. |
 
 The choice of a physical rim, the Rust implementation, floating-point roundoff and numerical evaluation of geometry remain outside the formal proofs.

@@ -51,6 +51,7 @@ impl EdgeReport<'_> {
 impl Analysis {
     /// One letter per physical outer motif in the order of the canonical
     /// lattice word. Invalid rims retain only diagnostic mesh information.
+    /// Returns `None` for a missing rim or an inconsistent trace.
     pub fn edge_report(&self, rim_index: usize) -> Option<EdgeReport<'_>> {
         let mut report = EdgeReport {
             tube_size: self.tube_size(),
@@ -68,7 +69,7 @@ impl Analysis {
         // Each run starts with one inner atom. The k-1 remaining atoms
         // form one maximal outer motif for k > 1, even at the cyclic cut.
         // This is the outer half of Edge::motifs without per-motif arrays.
-        if runs.len() != edge.labels().len() || atoms.len() != 2 * runs.len() {
+        if !edge.matches_trace(runs, atoms.len()) {
             return None;
         }
         let mut string = String::with_capacity(runs.len());
@@ -101,17 +102,13 @@ impl Analysis {
                 MotifType::ProtrudingHexagon => {
                     ('H', &mut report.atoms.hexagon, &mut report.klein.hexagon)
                 }
-                // The tracer rejects these before it constructs Rim::Valid.
-                MotifType::TwofoldRun => return None,
-                _ => unreachable!("outer atoms have degree two"),
+                _ => unreachable!("a checked trace has only Z, A and H outer motifs"),
             };
             string.push(letter);
             *atoms += outer.len();
             *klein += decorated;
         }
-        if !rows.is_empty() {
-            return None;
-        }
+        debug_assert!(rows.is_empty());
         report.configuration = Some(edge);
         report.string = Some(string);
         Some(report)

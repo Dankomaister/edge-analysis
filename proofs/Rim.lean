@@ -199,6 +199,48 @@ theorem perimeter_chiral (i : Label) (ks : List Nat) (h : ks.sum = 2 * ks.length
   rw [perimeter_span, circuit i ks h, displacement_eq]
   simp [add,diff]
 
+/-- The marker formula in src/pipeline/markers.rs, relative to the preceding
+face center. In coordinates scaled by three, the offset from the new
+center is the sum of the two indicated steps. -/
+def marker (i : Label) (j : Nat) : Vec :=
+  add (neighbor i) (add (step (Fin.ofNat 6 (i.val + 3 + j)))
+                       (step (Fin.ofNat 6 (i.val + 4 + j))))
+
+theorem marker_position (i : Label) (j : Nat) :
+    marker i j = add (vertex i) (bonds (i+3) j) := by
+  have prev : Fin.ofNat 6 (i.val + 3 + j) = advance i j + 5 := by
+    apply Fin.ext
+    simp only [advance, Fin.val_ofNat, Fin.val_add]
+    omega
+  rw [marker, prev, Nat.add_right_comm i.val 4 j, one_run]
+  change add (neighbor i) (vertex (advance i j)) = _
+  simp [add, diff]
+  omega
+
+/-- Every emitted position agrees with the exposed-bond walk from the
+first vertex, after any prefix of runs and any offset within a run. -/
+theorem marker_perimeter (i : Label) (ks : List Nat) (j : Nat) :
+    add (displacement (walk i ks)) (marker (finish i ks) j) =
+      add (vertex i) (add (perimeter i ks) (bonds (finish i ks + 3) j)) := by
+  rw [marker_position, perimeter_span]
+  simp [add, diff]
+  omega
+
+/-- Consecutive sites are one bond apart. At the end of a run the
+next face supplies the same endpoint, including at the cyclic seam. -/
+theorem marker_bond (i : Label) (j : Nat) :
+    normSq (diff (marker i (j+1)) (marker i j)) = 3 ∧
+    marker i j = add (neighbor i) (marker (advance i j) 0) := by
+  constructor
+  · rw [marker_position, marker_position, bonds]
+    have cancel (a b c : Vec) : diff (add a (add b c)) (add a b) = c := by
+      apply Prod.ext <;> simp [add, diff] <;> omega
+    rw [cancel]
+    exact (regular _).2.1
+  · rw [marker_position, marker_position, one_run]
+    simp [bonds, add, diff]
+    omega
+
 theorem walk_append (i : Label) (xs ys : List Nat) :
     walk i (xs ++ ys) = walk i xs ++ walk (finish i xs) ys := by
   induction xs generalizing i <;> simp_all [walk,finish]
@@ -206,6 +248,43 @@ theorem walk_append (i : Label) (xs ys : List Nat) :
 theorem finish_append (i : Label) (xs ys : List Nat) :
     finish i (xs ++ ys) = finish (finish i xs) ys := by
   induction xs generalizing i <;> simp_all [finish]
+
+private theorem chiral_append (xs ys : Edge) :
+    chiral (xs ++ ys) = add (chiral xs) (chiral ys) := by
+  induction xs with
+  | nil => simp [chiral, add]
+  | cons i xs ih => simp [chiral, ih, add, Int.add_assoc]
+
+/-- In a reflected traversal the incoming step of a run corresponds to
+the old outgoing step. The endpoint corrections cancel on a circuit. -/
+private theorem mirror_walk (i : Label) (ks : List Nat) :
+    finish (1 - finish i ks) ks.reverse = 1 - i ∧
+    add (chiral (walk (1 - finish i ks) ks.reverse)) (step (1-i)) =
+      add (chiral (walk i ks)).swap (step (1 - finish i ks)) := by
+  induction ks generalizing i with
+  | nil => simp [finish, walk, chiral]
+  | cons k ks ih =>
+    have inv : advance (1 - advance i k) k = 1 - i := by
+      apply Fin.ext
+      simp only [advance, Fin.val_ofNat, Fin.val_sub]
+      omega
+    have swap : ∀ i : Label, step (1-i) = (step i).swap := by decide
+    obtain ⟨hf, hs⟩ := ih (advance i k)
+    rw [List.reverse_cons, finish, finish_append, walk_append, hf, finish, finish, inv]
+    refine ⟨rfl, ?_⟩
+    rw [chiral_append]
+    simp only [add, Prod.mk.injEq, Prod.fst_swap, Prod.snd_swap, swap, walk, chiral] at hs ⊢
+    omega
+
+/-- Reflecting the physical rim reverses the order of the exposed runs.
+The label reflection i ↦ 1-i exchanges the two basis vectors. Both
+indices remain in the reporting sector when n and m are positive. -/
+theorem mirror_chiral (i : Label) (ks : List Nat) (hb : ks.sum = 2 * ks.length) :
+    chiral (walk (1-i) ks.reverse) = (chiral (walk i ks)).swap := by
+  have h := (mirror_walk i ks).2
+  rw [circuit i ks hb] at h
+  simp [add] at h
+  exact Prod.ext h.1 h.2
 
 theorem walk_relabel (i d : Label) (ks : List Nat) :
     relabel d (walk i ks) = walk (i+d) ks := by

@@ -450,10 +450,12 @@ namespace Restart
 
 /-- Atom coordinates and periodic lengths use a common unit of exact
 ticks. Compare declared IDs, species and positions with multiplicity,
-allowing permutations of the rows. -/
+allowing permutations of the rows. The ID declaration remains observable
+even when the atom list is empty. -/
 structure Snapshot where
   stamp : Option Int
   fileStart : Bool
+  hasIds : Bool
   atoms : List (Option Nat × String × Int × Int × Int)
   cell : Option Int × Option Int × Option Int
 
@@ -463,12 +465,12 @@ def boundary (a b : Snapshot) : Bool :=
   | _, _ => b.fileStart
 
 def duplicate (a b : Snapshot) : Bool :=
-  boundary a b && a.atoms.isPerm b.atoms && decide (a.cell = b.cell)
+  boundary a b && decide (a.hasIds = b.hasIds) && a.atoms.isPerm b.atoms && decide (a.cell = b.cell)
 
 /-- A missing timestamp permits removal only across a file boundary.
 An advancing raw time or a change to any atom or the cell keeps the frame. -/
 theorem duplicate_iff (a b : Snapshot) :
-    duplicate a b = true ↔ a.atoms.Perm b.atoms ∧ a.cell = b.cell ∧
+    duplicate a b = true ↔ a.hasIds = b.hasIds ∧ a.atoms.Perm b.atoms ∧ a.cell = b.cell ∧
       (match a.stamp, b.stamp with
        | some t, some u => u ≤ t
        | _, _ => b.fileStart = true) := by
@@ -491,13 +493,13 @@ theorem sorted_iff {α : Type} {le : α → α → Prop}
 /-- The serial reader can reuse the previous retained geometry after
 skipping b, provided it compares the next raw time against b's stamp. -/
 theorem cached_geometry (a b c : Snapshot) (same : duplicate a b) :
-    duplicate { b with atoms := a.atoms, cell := a.cell } c = duplicate b c := by
-  obtain ⟨perm,cell,_⟩ := (duplicate_iff a b).mp same
+    duplicate { b with hasIds := a.hasIds, atoms := a.atoms, cell := a.cell } c = duplicate b c := by
+  obtain ⟨ids,perm,cell,_⟩ := (duplicate_iff a b).mp same
   have equiv : a.atoms.Perm c.atoms ↔ b.atoms.Perm c.atoms :=
     ⟨fun h => perm.symm.trans h, fun h => perm.trans h⟩
   apply Bool.eq_iff_iff.mpr
   rw [duplicate_iff, duplicate_iff]
-  simp only [equiv, cell]
+  simp only [ids, equiv, cell]
 
 structure Clock where
   time : Int
@@ -536,16 +538,17 @@ def retain (prev : Snapshot) : List Snapshot → List Snapshot
   | f :: rest =>
     if duplicate prev f then retain f rest else f :: retain f rest
 
-/-- A changed cell, any difference in the species-position multiset,
+/-- A changed cell, ID declaration, ID-species-position multiset,
 or forward raw time forces retention, even at a file boundary. -/
 theorem keep_changed_or_later (a b : Snapshot) (rest : List Snapshot)
-    (different : ¬a.atoms.Perm b.atoms ∨ a.cell ≠ b.cell ∨
+    (different : a.hasIds ≠ b.hasIds ∨ ¬a.atoms.Perm b.atoms ∨ a.cell ≠ b.cell ∨
       ∃ t u, a.stamp = some t ∧ b.stamp = some u ∧ t < u) :
     retain a (b :: rest) = b :: retain b rest := by
   have keep : ¬duplicate a b = true := by
     intro copy
-    obtain ⟨perm,cell,stamp⟩ := (duplicate_iff a b).mp copy
-    rcases different with rows | box | ⟨t,u,ht,hu,later⟩
+    obtain ⟨ids,perm,cell,stamp⟩ := (duplicate_iff a b).mp copy
+    rcases different with changed | rows | box | ⟨t,u,ht,hu,later⟩
+    · exact changed ids
     · exact rows perm
     · exact box cell
     · rw [ht, hu] at stamp
@@ -643,7 +646,7 @@ theorem frame_count (frames : List Snapshot) :
 -- At the repeated geometry the raw clock resets to zero. The next
 -- interval is seven, although the preceding interval was five.
 example :
-    let f : Int → Snapshot := fun t => ⟨some t, false, [(none,"C",1,2,3)], (none,none,none)⟩
+    let f : Int → Snapshot := fun t => ⟨some t, false, false, [(none,"C",1,2,3)], (none,none,none)⟩
     (timeline [f 10, f 15, f 0, f 7]).map (fun r => (r.1.2,r.2)) =
       [(0,10),(1,15),(2,22)] := by decide
 

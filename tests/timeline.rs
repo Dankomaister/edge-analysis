@@ -1,5 +1,5 @@
 //! Duplicate detection and the continuous clock run before frame selection.
-use edge_analysis::{Frame, Frames};
+use edge_analysis::{Frame, Frames, trajectory::Format};
 
 #[test]
 fn continuous_time_keeps_raw_intervals_and_observes_skipped_frames() {
@@ -99,4 +99,41 @@ fn restart_copies_preserve_the_atom_id_at_each_position() {
         [Some(vec![7, 8]), Some(vec![7, 8]), Some(vec![7, 9]), None]
     );
     assert_eq!(frames.timeline().duplicates(), 1);
+}
+
+#[test]
+fn empty_snapshots_still_record_changes_to_the_id_declaration() {
+    let plain = "0\ntimestep=10\n";
+    let ids = "0\ntimestep=10 Properties=id:I:1:species:S:1:pos:R:3\n";
+    let input = format!("{plain}{ids}{ids}{plain}");
+    let mut frames = Frames::new(input.as_bytes());
+    let retained: Vec<_> = frames.by_ref().map(|f| f.unwrap().atom_ids).collect();
+    assert_eq!(retained, [None, Some(vec![]), None]);
+    assert_eq!(frames.timeline().duplicates(), 1);
+    assert_eq!(frames.timeline().last(), Some(12));
+}
+
+#[test]
+fn header_only_updates_forget_geometry_and_keep_full_timestamp_differences() {
+    let input = format!("1\ntimestep={}\nC 1 2 3\n", i64::MIN);
+    let mut first = Frames::new(input.as_bytes());
+    first.next().unwrap().unwrap();
+    let mut timeline = first.timeline();
+    assert!(timeline.advance_header(Format::Lammps, "bad").is_err());
+    assert_eq!(timeline.next_index(), 1);
+    timeline
+        .advance_header(Format::Lammps, &i64::MAX.to_string())
+        .unwrap();
+
+    // The intervening header carries no geometry. Even an exact repeat of
+    // the first frame must be retained, and the previous interval exceeds i64.
+    let mut rest = Frames::new(input.as_bytes()).with_timeline(timeline);
+    rest.next().unwrap().unwrap();
+    let mut timeline = rest.timeline();
+    let interval = i128::from(i64::MAX) - i128::from(i64::MIN);
+    assert_eq!(timeline.last(), Some(i128::from(i64::MAX) + interval));
+    timeline.advance_header(Format::Xyz, "untimed").unwrap();
+    assert_eq!(timeline.last(), Some(i128::from(i64::MAX) + 2 * interval));
+    assert_eq!(timeline.next_index(), 4);
+    assert_eq!(timeline.duplicates(), 0);
 }

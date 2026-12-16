@@ -89,6 +89,65 @@ fn pendant_rings_count_only_in_the_total_even_if_they_are_hexagons() {
 }
 
 #[test]
+fn backbone_matches_single_atom_deletions_for_three_extra_carbons() {
+    // Independent of Tarjan's low links. Reach the original hexagon
+    // after deleting each possible atom (or no atom for the total).
+    fn reachable(graph: &Graph, cut: usize) -> [bool; 9] {
+        let seed = usize::from(cut == 0);
+        let mut reached = [false; 9];
+        reached[seed] = true;
+        let mut stack = vec![seed];
+        while let Some(u) = stack.pop() {
+            for &v in &graph[u] {
+                if v != cut && !reached[v] {
+                    reached[v] = true;
+                    stack.push(v);
+                }
+            }
+        }
+        reached
+    }
+
+    // A pendant branch, a separate cluster or a fused ring can form.
+    // With only nine vertices, any other six-cycle shares at least
+    // three atoms with the original, hence belongs to the same block.
+    let options = [
+        (0, 6),
+        (1, 6),
+        (2, 7),
+        (3, 7),
+        (4, 8),
+        (5, 8),
+        (6, 7),
+        (7, 8),
+        (8, 6),
+    ];
+    for mask in 0..1 << options.len() {
+        let mut graph = vec![Neighbors::default(); 9];
+        for i in 0..6 {
+            connect(&mut graph, i, (i + 1) % 6).unwrap();
+        }
+        for (i, &(u, v)) in options.iter().enumerate() {
+            if mask & (1 << i) != 0 {
+                connect(&mut graph, u, v).unwrap();
+            }
+        }
+        let connected = reachable(&graph, usize::MAX);
+        let mut robust = connected;
+        for cut in 0..graph.len() {
+            let after = reachable(&graph, cut);
+            for i in 0..graph.len() {
+                robust[i] &= i == cut || after[i];
+            }
+        }
+        let tube = select_tube(&graph, &hexagons(&graph, None));
+        let count = |members: [bool; 9]| members.into_iter().filter(|&b| b).count();
+        assert_eq!(tube.sizes.total, count(connected), "mask={mask}");
+        assert_eq!(tube.sizes.clean, count(robust), "mask={mask}");
+    }
+}
+
+#[test]
 fn equal_backbones_select_the_larger_component_in_either_order() {
     let mut graph = vec![Neighbors::default(); 14];
     for start in [0, 6] {
@@ -139,6 +198,35 @@ fn tube_size_tracks_nonmesh_bonds_in_the_cached_topology() {
         assert_eq!(analysis.tube_size(), total);
         assert_eq!(analysis.tube_size_clean(), clean);
     }
+}
+
+#[test]
+fn ambiguous_orientation_preserves_defects_without_a_word() {
+    let frame = crate::Frames::new(include_bytes!("../../tests/fixtures/rims.xyz").as_slice())
+        .next_after(1)
+        .unwrap()
+        .unwrap();
+    let (graph, mut xyz) = bonds(&frame, 1.85).unwrap();
+    let topology = Topology::build(graph, None).unwrap();
+    // Keep the bonds fixed while forcing every triple product to zero.
+    for p in &mut xyz {
+        p[2] = 0.;
+    }
+    let mut outcomes = (0, 0);
+    for sides in topology.mesh.loops {
+        match trace(sides, &topology.faces, &xyz, &topology.outside, None) {
+            Ok(Some(Trace {
+                rim: Rim::InterfaceDefect { rings },
+                provisional: None,
+            })) => {
+                assert_eq!(rings, [vec![2, 3, 9, 52, 51]]);
+                outcomes.0 += 1;
+            }
+            Err("ambiguous_orientation") => outcomes.1 += 1,
+            _ => panic!("expected a pentagon or an orientation error"),
+        }
+    }
+    assert_eq!(outcomes, (1, 1));
 }
 
 #[test]
@@ -282,6 +370,52 @@ fn local_search_matches_fresh_dfs_for_insertions_deletions_and_chords() {
 }
 
 #[test]
+fn invalid_numeric_inputs_do_not_silently_drop_bonds() {
+    let mut frame = Frame::default();
+    for cutoff in [0., -1., f64::NAN, f64::INFINITY, 1e-200, 1e-155, 1e200] {
+        assert_eq!(
+            analyze(&frame, cutoff).unwrap_err(),
+            "invalid_cutoff_or_cell"
+        );
+    }
+    frame.atoms.push(Atom {
+        species: "C".into(),
+        pos: [0.; 3],
+    });
+    for coordinate in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        frame.atoms[0].pos[2] = coordinate;
+        assert_eq!(analyze(&frame, 1.85).unwrap_err(), "invalid_coordinates");
+    }
+}
+
+#[test]
+fn finite_cycle_lifts_across_multiple_images_and_leaves_open_axes_alone() {
+    let square = [[5., 0., 9.], [6.5, 0., 9.], [6.5, 0., 10.5], [5., 0., 10.5]];
+    let mut frame = Frame {
+        atoms: square
+            .into_iter()
+            .map(|pos| Atom {
+                species: "C".into(),
+                pos,
+            })
+            .collect(),
+        cell: [Some(6.), None, Some(10.)],
+        ..Frame::default()
+    };
+    let graph = bonds(&frame, 1.6).unwrap().0;
+    let shifts = [(0., 0.), (-12., 30.), (18., -10.), (-6., -20.)];
+    for (atom, (dx, dz)) in frame.atoms.iter_mut().zip(shifts) {
+        atom.pos[0] += dx;
+        atom.pos[2] += dz;
+    }
+    let (wrapped, lifted) = bonds(&frame, 1.6).unwrap();
+    assert_eq!(wrapped, graph);
+    assert_eq!(lifted, square);
+    frame.atoms[2].pos[1] += 6.;
+    assert!(bonds(&frame, 1.6).unwrap().0[2].is_empty());
+}
+
+#[test]
 fn strict_cutoff_and_periodic_network() {
     let mut frame = Frame {
         timestep: None,
@@ -307,17 +441,19 @@ fn strict_cutoff_and_periodic_network() {
     assert_eq!(&*bonds(&frame, 1.6).unwrap().0[0], &[1]);
 }
 
+fn eight_atom_rim() -> [boundary::Side; 8] {
+    std::array::from_fn(|from| boundary::Side {
+        from,
+        to: (from + 1) % 8,
+        owner: 0,
+    })
+}
+
 #[test]
 fn shortest_path_ties_follow_persistent_atom_ids() {
     // Two equal paths from 8 to 11. Both incident bonds must pick the
     // same pentagon even when rows 9 and 10 swap.
-    let sides: Vec<_> = (0..8)
-        .map(|from| boundary::Side {
-            from,
-            to: (from + 1) % 8,
-            owner: 0,
-        })
-        .collect();
+    let sides = eight_atom_rim();
     let mut outside = vec![Neighbors::default(); 12];
     for (u, v) in [(0, 8), (8, 9), (8, 10), (9, 11), (10, 11), (11, 1)] {
         connect(&mut outside, u, v).unwrap();
@@ -328,4 +464,24 @@ fn shortest_path_ties_follow_persistent_atom_ids() {
         assert_eq!(cycles, [vec![1, 2, 12, row + 1, 9]]);
         ids.swap(9, 10);
     }
+}
+
+#[test]
+fn a_bond_between_rim_atoms_has_only_one_shortest_ring() {
+    // Chord 0--4 splits an eight-atom rim into two pentagons. Starting
+    // the search at opposite ends would select opposite halves.
+    let sides = eight_atom_rim();
+    let mut outside = vec![Neighbors::default(); 8];
+    connect(&mut outside, 0, 4).unwrap();
+    let mut ids = [1, 2, 7, 6, 5, 4, 3, 8];
+    for expected in [vec![1, 5, 6, 7, 8], vec![1, 2, 3, 4, 5]] {
+        let cycles = defects::interface_rings(&sides, &outside, Some(&ids));
+        assert_eq!(cycles, [expected]);
+        ids.rotate_left(4);
+    }
+
+    let mut outside = vec![Neighbors::default(); 8];
+    connect(&mut outside, 1, 5).unwrap();
+    let cycles = defects::interface_rings(&sides, &outside, None);
+    assert_eq!(cycles, [vec![2, 3, 4, 5, 6]]);
 }

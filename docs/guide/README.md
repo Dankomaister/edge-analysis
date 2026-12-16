@@ -20,7 +20,9 @@ Each analysis writes two files in the current directory by default. `edge_info.t
 
 In the edge table, `tube_size` counts the connected tube including attached carbons. `tube_size_clean` counts the backbone alone, including fused caps and rings. Page 22 shows how their difference relates to the three attachments in frame 586.
 
-Use `-o PREFIX` or `--output PREFIX` to give both files a common prefix. For example, `-o sample` writes `sample-edge_info.txt` and `sample-edge_rings.txt`. Use `-o results/sample` to place both files in an existing `results/` directory.
+Use `-o PREFIX` or `--output PREFIX` to give all outputs a common prefix. For example, `-o sample` writes `sample-edge_info.txt` and `sample-edge_rings.txt`. Use `-o results/sample` to place both files in an existing `results/` directory.
+
+The optional [aligned and unwrapped trajectories](../usage.md#aligned-trajectory) share the same selection and clock as the reports. Use `--align` for a 3D copy and `--unwrap` for the sheet, ideal rim markers and original C–C bonds. The [method notes](../method.md#optional-trajectory-alignment) explain the axis and spin fits and how to interpret the exported coordinates.
 
 ## Rebuild the PDF
 

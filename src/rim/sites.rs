@@ -85,13 +85,13 @@ impl Analysis {
     /// Returns `None` for a missing, defective or inconsistent rim.
     /// Only the first bond to each attached carbon matters (see `Klein.lean`).
     pub fn rim_atoms(&self, rim_index: usize) -> Option<Vec<RimAtom>> {
-        let Rim::Valid { edge, atoms, .. } = self.rims.get(rim_index)? else {
+        let Rim::Valid { edge, runs, atoms } = self.rims.get(rim_index)? else {
             return None;
         };
-        let sites = edge.atom_sites()?;
-        if sites.len() != atoms.len() {
+        if !edge.matches_trace(runs, atoms.len()) {
             return None;
         }
+        let sites = edge.atom_sites()?;
         let mut result = Vec::with_capacity(atoms.len());
         for (&atom_row, site) in atoms.iter().zip(sites) {
             let index = atom_row.checked_sub(1)?;
@@ -122,9 +122,12 @@ impl Analysis {
     /// Check the rim at the zero-based index in [Analysis::rims].
     /// Returns `None` for a missing rim, a defect or an undecodable boundary.
     pub fn outer_edge_check(&self, rim_index: usize) -> Option<OuterEdgeCheck> {
-        let Rim::Valid { edge, atoms, .. } = self.rims.get(rim_index)? else {
+        let Rim::Valid { edge, runs, atoms } = self.rims.get(rim_index)? else {
             return None;
         };
+        if !edge.matches_trace(runs, atoms.len()) {
+            return None;
+        }
         let mut counts = OuterEdgeCheck {
             outer_edge_atoms: 0,
             zigzag_sites: 0,

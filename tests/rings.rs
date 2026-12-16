@@ -104,6 +104,13 @@ fn identities_follow_atom_sets_through_reordering_and_topology_reuse() {
         analyzer.analyze_with_rings(&frame, 1.85).unwrap_err(),
         "invalid_atom_ids"
     );
+    // Restoring the length with another atom's ID still violates
+    // the injectivity required by the ring key.
+    frame.atom_ids.as_mut().unwrap().push(1000);
+    assert_eq!(
+        analyzer.analyze_with_rings(&frame, 1.85).unwrap_err(),
+        "invalid_atom_ids"
+    );
 }
 
 fn closed_periods(sightings: &[usize], last: usize, k: usize) -> Vec<RingLifetime> {

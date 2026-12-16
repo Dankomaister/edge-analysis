@@ -1,7 +1,19 @@
 //! Compare compact counts with per-atom annotations on the synthetic tubes.
-use edge_analysis::{AtomType, Frames, KleinType, Rim, analyze};
+use edge_analysis::{AtomType, Frames, KleinType, Rim, analyze, lattice::Edge};
 
 const INPUT: &[u8] = include_bytes!("fixtures/rims.xyz");
+
+#[test]
+fn klein_display_matches_the_human_readable_name() {
+    for (kind, name) in [
+        (KleinType::Zigzag, "Klein zigzag"),
+        (KleinType::Armchair, "Klein armchair"),
+        (KleinType::ProtrudingHexagon, "Klein protruding hexagon"),
+    ] {
+        assert_eq!(kind.name(), name);
+        assert_eq!(kind.to_string(), name.to_lowercase().replace(' ', "_"));
+    }
+}
 
 #[test]
 fn klein_site_keeps_its_hexagon_partners_and_attachment() {
@@ -25,6 +37,26 @@ fn klein_site_keeps_its_hexagon_partners_and_attachment() {
     assert_eq!(motifs[tip.site.motif].positions, [12, 13, 14]);
     // The inner pair spans the cut of the cyclic word.
     assert_eq!(motifs[atoms[0].site.motif].positions, [15, 0]);
+}
+
+#[test]
+fn mismatched_words_runs_and_rows_cannot_supply_a_valid_report() {
+    let frame = Frames::new(INPUT).next().unwrap().unwrap();
+    for edit in 0..3 {
+        let mut data = analyze(&frame, 1.85).unwrap();
+        let Rim::Valid { edge, runs, atoms } = &mut data.rims[0] else {
+            panic!("expected a valid rim")
+        };
+        match edit {
+            // Same number of steps but a different sequence of turns.
+            0 => *edge = Edge::from_labels(&[0; 8]).unwrap(),
+            1 => runs.rotate_left(1),
+            _ => atoms.truncate(14),
+        }
+        assert!(data.edge_report(0).is_none());
+        assert!(data.rim_atoms(0).is_none());
+        assert!(data.outer_edge_check(0).is_none());
+    }
 }
 
 #[test]

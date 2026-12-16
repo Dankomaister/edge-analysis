@@ -55,6 +55,13 @@ pub(super) fn interface_rings(
     for side in sides {
         let u = side.from;
         for &v in &outside[u] {
+            // A chord occurs in both endpoints' outside lists. Its flag
+            // is symmetric (Interface.nonhex_symm), but tied return paths
+            // can differ by direction. Use the smaller ID as u just once.
+            let v_on_rim = graph[v].len() > outside[v].len();
+            if v_on_rim && atom_ids.map_or(v < u, |ids| ids[v] < ids[u]) {
+                continue;
+            }
             let Some(mut ring) = shortest_ring(&graph, u, v) else {
                 continue; // a dangling chain
             };

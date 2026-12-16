@@ -6,7 +6,7 @@ pub(crate) use options::Options;
 use std::error::Error;
 use std::fs::{self, File};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 type Result = std::result::Result<(), Box<dyn Error>>;
 
@@ -25,22 +25,43 @@ fn same_file(input: &Path, output: &Path) -> io::Result<bool> {
     }
 }
 
-fn write_file(
-    inputs: &[PathBuf],
-    path: &Path,
-    report: &str,
-    write: impl FnOnce(&mut dyn Write) -> Result,
-) -> Result {
-    if path.try_exists()? {
-        for input in inputs {
-            if same_file(input, path).map_err(|e| format!("{}: {e}", input.display()))? {
+fn check_destinations(opts: &Options) -> Result {
+    let mut existing = Vec::new();
+    let paths = [&opts.edge_output, &opts.ring_output]
+        .into_iter()
+        .chain(&opts.aligned_output)
+        .chain(opts.unwrapped_output.iter().flatten());
+    for path in paths {
+        let exists = path.try_exists()?;
+        for input in &opts.inputs {
+            // A bounded selection can finish before a later file is needed.
+            // A missing file cannot alias an existing one. Opening it, if
+            // necessary, is the reader's responsibility on every run.
+            if input == path || (exists && input.try_exists()? && same_file(input, path)?) {
                 return Err(format!("output would overwrite input {}", input.display()).into());
             }
         }
-        // Streams and devices such as /dev/null cannot be replaced by rename.
-        if !path.metadata()?.is_file() {
-            return write(&mut File::options().write(true).open(path)?);
+        if exists {
+            for &other in &existing {
+                if same_file(path, other)? {
+                    return Err(format!(
+                        "{} and {} refer to the same file",
+                        path.display(),
+                        other.display()
+                    )
+                    .into());
+                }
+            }
+            existing.push(path.as_path());
         }
+    }
+    Ok(())
+}
+
+fn write_file(path: &Path, report: &str, write: impl FnOnce(&mut dyn Write) -> Result) -> Result {
+    // Streams and devices such as /dev/null cannot be replaced by rename.
+    if path.try_exists()? && !path.metadata()?.is_file() {
+        return write(&mut File::options().write(true).open(path)?);
     }
     // A parse error in a later trajectory must not leave a partial file
     // under the requested name. Stage the output on the same filesystem.
@@ -62,7 +83,7 @@ fn write_file(
 
 fn write_aligned(opts: &Options, write: impl FnOnce(Option<&mut dyn Write>) -> Result) -> Result {
     match &opts.aligned_output {
-        Some(path) => write_file(&opts.inputs, path, "aligned", |out| write(Some(out))),
+        Some(path) => write_file(path, "aligned", |out| write(Some(out))),
         None => write(None),
     }
 }
@@ -74,31 +95,16 @@ fn write_unwrapped(
     let Some([xyz, bonds]) = &opts.unwrapped_output else {
         return write(None);
     };
-    write_file(&opts.inputs, xyz, "unwrapped", |xyz| {
-        write_file(&opts.inputs, bonds, "bonds", |bonds| {
-            write(Some([xyz, bonds]))
-        })
+    write_file(xyz, "unwrapped", |xyz| {
+        write_file(bonds, "bonds", |bonds| write(Some([xyz, bonds])))
     })
 }
 
 pub(crate) fn run() -> Result {
     let opts = Options::parse();
-    // The generated filenames are distinct, but existing links can alias.
-    let mut paths = vec![&opts.edge_output, &opts.ring_output];
-    paths.extend(&opts.aligned_output);
-    paths.extend(opts.unwrapped_output.iter().flatten());
-    for (i, a) in paths.iter().enumerate() {
-        for b in &paths[..i] {
-            if a.try_exists()? && b.try_exists()? && same_file(a, b)? {
-                return Err(
-                    format!("{} and {} refer to the same file", a.display(), b.display()).into(),
-                );
-            }
-        }
-    }
-    let inputs = &opts.inputs;
-    write_file(inputs, &opts.edge_output, "edges", |edges| {
-        write_file(inputs, &opts.ring_output, "rings", |rings| {
+    check_destinations(&opts)?;
+    write_file(&opts.edge_output, "edges", |edges| {
+        write_file(&opts.ring_output, "rings", |rings| {
             write_aligned(&opts, |aligned| {
                 write_unwrapped(&opts, |unwrapped| {
                     pipeline::run(&opts, edges, rings, aligned, unwrapped)

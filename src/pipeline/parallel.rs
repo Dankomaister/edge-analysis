@@ -262,7 +262,7 @@ pub(super) fn run(
     let mut splitter = Splitter {
         timeline,
         file_start,
-        stop: opts.range.stop - (opts.range.stop - opts.range.start) % opts.range.step,
+        stop: opts.range.last(),
         ..Splitter::default()
     };
     thread::scope(|scope| -> Result<(), Box<dyn Error>> {

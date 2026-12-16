@@ -50,13 +50,13 @@ Use `-o PREFIX` or `--output PREFIX` to name both reports. The second command wr
 
 Add [`--align`](docs/usage.md#aligned-trajectory) to export a copy of the selected frames with the CNT centered on the z-axis and its spin registered to the first usable wall. For example, `target/release/edge-analysis -i growth.dump --align -o run1` also writes `run1-aligned.xyz`. Both reports always use the original coordinates and periodic cell.
 
-Use [`--unwrap`](docs/usage.md#unwrapped-trajectory) to unroll the CNT into a sheet. Each frame in `unwrapped.xyz` starts with exactly `tube_size` carbon atoms with their original C–C neighbors, including attached chains. [`X` markers](docs/usage.md#reconstructed-edge-markers) follow the carbons and show the ideal positions of the inner and outer rim atoms reconstructed from each valid edge word. Alignment runs internally. Add `--align` to also keep the full 3D trajectory.
+Use [`--unwrap`](docs/usage.md#unwrapped-trajectory) to unroll the CNT into a sheet. Each frame in `unwrapped.xyz` starts with exactly `tube_size` carbon atoms and their original C–C neighbors, including attached chains. On the sheet, [`X` markers](docs/usage.md#reconstructed-edge-markers) follow the carbons and show the ideal inner and outer atoms of each valid rim that winds once around the selected tube. Alignment runs internally. If the axis fit fails, that frame keeps its 3D coordinates and has no markers. Add `--align` to also keep the full 3D trajectory.
 
 ```sh
 target/release/edge-analysis -i growth.dump --align --unwrap -o run1
 ```
 
-The `X` markers lie in the plane y = −2 Å. The cell includes both carbons and markers, with 20 Å of vacuum on each side along y and z. To [view the original bonds in OVITO](docs/usage.md#viewing-bonds-in-ovito), open `run1-unwrapped.xyz` and add `run1-unwrapped-bonds.dump` with the **Load trajectory** modifier.
+The `X` markers lie in the plane y = −2 Å. The sheet includes at least 20 Å of vacuum on each side along y and z before coordinate rounding. To [view the original bonds in OVITO](docs/usage.md#viewing-bonds-in-ovito), open `run1-unwrapped.xyz` and add `run1-unwrapped-bonds.dump` with the **Load trajectory** modifier.
 
 Both XYZ exports include a [`motif` column](docs/usage.md#motif-labels-in-both-xyz-exports) for coloring atoms in OVITO. The codes are 0 for unassigned atoms, 1 for zigzag, 2 for armchair and 3 for protruding hexagons. Coordinates default to five decimal places. Use `--precision 8` or `-p 8` to write eight decimal places.
 

@@ -151,6 +151,22 @@ def Nonhex (G : Graph V) (u v : V) : Prop :=
   ∃ p n, Cycle G u v p n ∧ ringSize n ≠ 6 ∧
     ∀ q m, Cycle G u v q m → ringSize n ≤ ringSize m
 
+theorem Cycle.reverse (c : Cycle G u v p n) :
+    Cycle G v u (fun i => p (n-i)) n := by
+  refine ⟨G.symm c.closing, ⟨c.path.2.1, by simp [c.path.1], ?_⟩, ?_, c.size⟩
+  · intro i hi
+    change G.adj (p (n-i)) (p (n-(i+1)))
+    rw [show n-i = n-(i+1)+1 by omega]
+    exact G.symm (c.path.2.2 _ (by omega))
+  · intro i j hij hj
+    exact Ne.symm (c.simple _ _ (by omega) (by omega))
+
+/-- A bond with both endpoints on the rim needs only one search, even
+when the two directions could select different tied shortest cycles. -/
+theorem nonhex_symm (h : Nonhex G u v) : Nonhex G v u := by
+  obtain ⟨p,n,c,flag,least⟩ := h
+  exact ⟨_, n, c.reverse, flag, fun _ _ d => least _ _ d.reverse⟩
+
 theorem shortest_size (h : Shortest (without G u v) u v p n) {q m}
     (c : Cycle G u v q m) : ringSize n ≤ ringSize m :=
   Nat.add_le_add_right (h.2 q m c.avoids) 1

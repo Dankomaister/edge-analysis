@@ -53,26 +53,46 @@ theorem det_transform (i j k x y z : V R) :
   simp only [det, transform, dot]
   grind
 
-/-- Includes all proper rotations. -/
-theorem proper (o i j k : V R) (s : Segment R) (h : det i j k = 1) :
-    score (transform i j k o) (move (transform i j k) s) = score o s := by
+theorem score_transform (o i j k : V R) (s : Segment R) :
+    score (transform i j k o) (move (transform i j k) s) = det i j k * score o s := by
   have linear (x y : V R) : sub (transform i j k x) (transform i j k y)
       = transform i j k (sub x y) := by
     unfold sub transform dot
     congr 1 <;> grind
-  simp only [score, move, linear, det_transform, h]
+  simp only [score, move, linear, det_transform]
+
+/-- Includes all proper rotations. -/
+theorem proper (o i j k : V R) (s : Segment R) (h : det i j k = 1) :
+    score (transform i j k o) (move (transform i j k) s) = score o s := by
+  rw [score_transform, h]
   grind
 
 def total (o : V R) (ss : List (Segment R)) : R := (ss.map (score o)).sum
 
+theorem transform_total (o i j k t : V R) (ss : List (Segment R)) :
+    let f := add t ∘ transform i j k
+    total (f o) (ss.map (move f)) = det i j k * total o ss := by
+  intro f
+  have single (s : Segment R) : score (f o) (move f s) = det i j k * score o s :=
+    (translate _ _ (move (transform i j k) s)).trans (score_transform _ _ _ _ _)
+  induction ss <;> simp only [total, List.map_cons, List.map_nil, List.sum_nil,
+    List.sum_cons, single] at * <;> grind
+
 theorem rigid_total (o i j k t : V R) (ss : List (Segment R)) (h : det i j k = 1) :
     let f := add t ∘ transform i j k
     total (f o) (ss.map (move f)) = total o ss := by
-  intro f
-  have single : score (f o) ∘ move f = score o := by
-    funext s
-    exact (translate _ _ (move (transform i j k) s)).trans (proper _ _ _ _ _ h)
-  simp only [total, List.map_map, single]
+  dsimp only
+  rw [transform_total, h]
+  grind
+
+/-- A reflection changes the sign, so the orientation rule reverses
+the traversal of an unambiguous rim. -/
+theorem mirror_total (o i j k t : V R) (ss : List (Segment R)) (h : det i j k = -1) :
+    let f := add t ∘ transform i j k
+    total (f o) (ss.map (move f)) = -total o ss := by
+  dsimp only
+  rw [transform_total, h]
+  grind
 
 theorem append_total (o : V R) (xs ys : List (Segment R)) :
     total o (xs ++ ys) = total o xs + total o ys := by

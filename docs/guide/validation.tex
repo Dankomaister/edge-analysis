@@ -2,7 +2,7 @@
 \lead{Rust tests check the outputs. Lean verifies the mathematical model.}
 
 \sub{What should a fresh build report?}
-The four synthetic tubes in \code{tests/fixtures/rims.xyz} each have two open ends. A leading Fe row exposes numbering errors. The table uses the default cutoff of $1.85\A$.
+Each tube in \code{tests/fixtures/rims.xyz} has two open ends. The cutoff is $1.85\A$.
 
 \begingroup\tabstyle
 \begin{tabularx}{\linewidth}{@{}rlYrrr@{}}
@@ -27,13 +27,14 @@ Tests recover $(10,0)$, $(9,3)$ and $(6,5)$ on synthetic tubes and $(5,6)$ after
 \toprule
 \headrow Module in \code{proofs/}&\leavevmode\headrow Scope of the proof\\
 \midrule
-\code{Periodic}&Minimum images, uniqueness for $2r_c<D_\alpha$, compact bounds, decimal operands and eight-lane masks.\\[2pt]
-\code{Interface}&Given correct searches, \code{excluded_iff} links the interface defect flag to a shortest ring of size other than six through a tested bond.\\[2pt]
+\code{Periodic}&Minimum images, periodic lifts, cutoff bounds, decimals and vector masks.\\[2pt]
+\code{Interface}&Shortest cycles and rim exclusion, assuming correct search results.\\[2pt]
 \code{Rings}&Ring identity, confirmed state changes, censoring, duration and report order.\\[2pt]
-\code{Orientation}&Rotations, translations and cyclic shifts preserve the score. Reversal negates it.\\[2pt]
-\code{Rim}&Turns, balanced displacements, independence of the cut and six-ring reuse.\\[2pt]
+\code{Orientation}&Rotations preserve the score. Reflection and reversal each negate it.\\[2pt]
+\code{Alignment}&Handedness and least-squares spin for fixed atom matches.\\[2pt]
+\code{Rim}&Turns, reflection, perimeter reconstruction and six-ring reuse.\\[2pt]
 \code{Lattice}&Translations, counts, length bound, basis, cyclic shifts and geometry.\\[2pt]
-\code{Atoms}&The word gives the runs and degrees, with $L$ atoms of each degree.\\[2pt]
+\code{Atoms}&Runs, degrees, equal inner and outer counts, and the canonical cut.\\[2pt]
 \code{AtomTypes}&Signed turns, atom labels and equal counts of 2--2 and 3--3 bonds.\\[2pt]
 \code{Motifs}&One motif per row, cyclic alignment and the outer edge sum.\\[2pt]
 \code{Batches}&Frame selection across batch and file boundaries, and output order.\\[2pt]
@@ -67,14 +68,17 @@ cargo build --release --locked
 target/release/edge-analysis -i tests/fixtures/rims.xyz -r 0 3 2
 \end{verbatim}
 \endgroup
-Run from the repository root. Each analysis writes two files in the current directory by default. The edge table is \code{edge_info.txt} (\guidepage{report}) and the ring table is \code{edge_rings.txt} (\guidepage{rings}).
+Run from the repository root to write \code{edge_info.txt} (\guidepage{report}) and \code{edge_rings.txt} (\guidepage{rings}).
 
 \begingroup\tabstyle\renewcommand{\arraystretch}{1.08}
 \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash\leavevmode}p{.34\linewidth}Y@{}}
 \toprule
-\code{-i}, \code{--input FILE...}&List files in order or repeat \code{-i}. A single positional path also works. The default is \code{dump.xyz}.\\[4pt]
-\code{-o}, \code{--output PREFIX}&Prefix both filenames. Use \code{-o sample} for \code{sample-edge_info.txt} and \code{sample-edge_rings.txt}, or \code{-o results/sample} to place both files in an existing \code{results/} directory.\\[4pt]
-\code{--min-ring-samples N}&Require $N$ consecutive detections or misses to confirm a change (default 2).\\[4pt]
+\code{-i}, \code{--input FILE...}&List files in order or repeat \code{-i}. Default input is \code{dump.xyz}.\\[4pt]
+\code{-o}, \code{--output PREFIX}&Use \code{-o sample} to prefix all output names with \code{sample-}.\\[4pt]
+\code{--align}&Write the 3D trajectory with the tube along $z$ in \code{aligned.xyz}.\\[4pt]
+\code{--unwrap}&Unroll the tube in \code{unwrapped.xyz} with ideal rim markers. Load \code{unwrapped-bonds.dump} in OVITO for the original bonds.\\[4pt]
+\code{-p}, \code{--precision N}&Write $N$ decimal places in XYZ coordinates (default 5).\\[4pt]
+\code{--min-ring-samples N}&Confirm changes after $N$ consecutive hits or misses (default 2).\\[4pt]
 \code{-r}, \code{--range START STOP STEP}&Number retained frames from 0 across files (\guidepage{lammps}). The stop is inclusive. Require $0\le\mathrm{start}\le\mathrm{stop}$ and a positive step.\\[4pt]
 \code{-t}, \code{--threads N}&Set analysis workers. The default uses all available CPUs.\\[4pt]
 \code{-c}, \code{--cutoff DISTANCE}&Count bonds strictly shorter than this distance (default $1.85\A$).\\
@@ -82,10 +86,10 @@ Run from the repository root. Each analysis writes two files in the current dire
 \end{tabularx}
 \endgroup
 
-Omit the range to process all retained frames. Use \code{-r 1 1 1} to inspect frame 1 or \code{-r 0,3,2} to sample frames 0 and 2. The same indices apply across multiple input files.
+Omit the range to process all retained frames. Both XYZ exports mark outer atoms with 1 (Z), 2 (A) or 3 (H). All other atoms have code 0.
 
 \sub{Check the selected frames}
-Open \code{edge_info.txt}. The header is followed by four rows, two per selected frame. The first column gives the continuous timestep. The last column, \code{valid}, tells you which rims to count.
+Expect two rows per selected frame. Use the last column, \code{valid}, to decide which rims to count.
 \begingroup\tabstyle
 \begin{tabularx}{\linewidth}{@{}rrllY@{}}
 \toprule
@@ -97,7 +101,7 @@ Open \code{edge_info.txt}. The header is followed by four rows, two per selected
 \end{tabularx}
 \endgroup
 
-\sub{Check the project}
+\sub{Run the Rust checks and Lean proofs}
 \begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
 \begin{verbatim}
 cargo test --locked
@@ -105,6 +109,5 @@ cargo clippy --locked --all-targets -- -D warnings
 lake build
 \end{verbatim}
 \endgroup
-The final command checks the proofs with the pinned Lean toolchain. Rust builds independently.
 \vfill
 \takeaway{Check both files.}{With only two selected frames, no ring can complete a closure and opening at the default threshold. Expect just a header in \code{edge_rings.txt}. Counts go to standard error.}

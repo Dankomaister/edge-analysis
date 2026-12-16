@@ -8,7 +8,11 @@ impl Frame {
     /// Compare the full geometry and declared atom IDs, disregarding row
     /// order and auxiliary columns. Input coordinates are finite.
     fn same_geometry(&self, other: &Frame) -> bool {
-        if self.cell != other.cell || self.atoms.len() != other.atoms.len() {
+        // Even a zero-atom frame can add or remove the ID declaration.
+        if self.cell != other.cell
+            || self.atoms.len() != other.atoms.len()
+            || self.atom_ids.is_some() != other.atom_ids.is_some()
+        {
             return false;
         }
         if self.atoms == other.atoms && self.atom_ids == other.atom_ids {
@@ -186,16 +190,20 @@ impl Timeline {
         }
     }
 
-    /// Advance a retained snapshot from its timestamp alone. Without atom
-    /// data this operation cannot test either adjacent pair for duplication.
+    /// Advance one retained snapshot using the XYZ comment line or the
+    /// LAMMPS value line after `ITEM: TIMESTEP`. Without atom data this
+    /// operation cannot test either adjacent pair for duplication.
     pub fn advance_header(&mut self, format: Format, line: &str) -> io::Result<()> {
         self.advance(Self::timestamp(format, line)?, false);
         self.previous = None;
         Ok(())
     }
 
-    /// Advance the parallel scanner. Adjacent records usually have increasing
-    /// times, so their geometry is parsed only by the worker.
+    /// Advance the parallel scanner and return whether this record is a
+    /// restart copy. Supply the timestamp line as in [Self::advance_header],
+    /// and complete frame bytes for `record` and its immediate predecessor.
+    /// At a batch boundary, pass `None` for `previous` to compare against
+    /// the snapshot saved by [Self::remember_record] or [Frames].
     pub fn scan_record(
         &mut self,
         format: Format,
@@ -218,7 +226,8 @@ impl Timeline {
         Ok(duplicate)
     }
 
-    /// Save a single record across a block or file boundary.
+    /// Save the final record scanned by [Self::scan_record] for comparisons
+    /// across the next block or file boundary. This does not advance time.
     pub fn remember_record(&mut self, bytes: &[u8]) {
         let previous = self
             .previous
@@ -232,7 +241,8 @@ impl Timeline {
         }
     }
 
-    /// A worker already knows which physical indices to skip.
+    /// Copy the clock without its last snapshot for a worker that already
+    /// knows which physical indices to skip.
     pub fn clock(&self) -> Self {
         Self {
             previous: None,

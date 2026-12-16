@@ -234,7 +234,10 @@ mod tests {
                     } else if window.iter().all(|&x| !x)
                         && let Some(s) = start.take()
                     {
-                        expected.push((s, i));
+                        let samples = seen[s..i].iter().filter(|&&b| b).count();
+                        // Rings.Complete.evidence places the last actual
+                        // sighting immediately before the confirming gap.
+                        expected.push((s, i - 1, i, samples));
                     }
                 }
                 if left_censored || start.is_some() {
@@ -258,7 +261,7 @@ mod tests {
                 let actual = tracker.finish(NonZeroUsize::new(k).unwrap());
                 let intervals: Vec<_> = actual
                     .iter()
-                    .map(|r| (r.start.frame, r.end().frame))
+                    .map(|r| (r.start.frame, r.last_seen.frame, r.end().frame, r.samples))
                     .collect();
                 assert_eq!(intervals, expected, "history={seen:?}, k={k}");
             }

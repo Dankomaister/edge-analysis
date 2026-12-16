@@ -88,13 +88,10 @@ impl Edge {
         if self.chirality() == (0, 0) {
             return None;
         }
-        let labels = self.labels();
-        let mut degrees = Vec::with_capacity(2 * labels.len());
-        for (step, &direction) in labels.iter().enumerate() {
-            // Invert next = (direction + k - 2) mod 6, including the seam.
-            let next = labels[(step + 1) % labels.len()];
-            let k = (next + 8 - direction) % 6;
-            if k == 0 {
+        let expected = 2 * self.labels().len();
+        let mut degrees = Vec::with_capacity(expected);
+        for (step, k) in self.decoded_runs().enumerate() {
+            if k == 0 || degrees.len() + k > expected {
                 return None;
             }
             // At a face change the faces share a third bond into the wall.
@@ -102,6 +99,6 @@ impl Edge {
             degrees.push((step, 3));
             degrees.extend((1..k).map(|_| (step, 2)));
         }
-        (degrees.len() == 2 * labels.len()).then_some(degrees)
+        (degrees.len() == expected).then_some(degrees)
     }
 }

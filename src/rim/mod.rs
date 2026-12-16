@@ -19,6 +19,7 @@ use bonds::{Graph, bonds};
 use mesh::Topology;
 pub use report::{AtomCounts, EdgeReport};
 pub use sites::{KleinType, OuterEdgeCheck, RimAtom};
+use std::collections::HashSet;
 use trace::trace;
 pub use tube::TubeAtom;
 use tube::TubeSizes;
@@ -91,11 +92,13 @@ impl Analysis {
 ///
 /// # Errors
 ///
-/// Returns a structural status when the cutoff or periodic cell is invalid,
-/// a declared ID list has the wrong length, a carbon has more than four
-/// neighbors, a component winds around the cell, the mesh is nonmanifold
-/// or orientation is ambiguous. An empty list of rims is a successful
-/// analysis with no qualifying perimeter.
+/// The cutoff must be positive with a normal finite square and each periodic
+/// length must be finite and greater than twice the cutoff. All coordinates
+/// must be finite and a declared ID list must have one unique ID per atom.
+/// Returns a structural status for invalid input, more than four carbon
+/// neighbors, a component winding around the cell, a nonmanifold mesh or
+/// ambiguous orientation. An empty list of rims is a successful analysis
+/// with no qualifying perimeter.
 pub fn analyze(frame: &Frame, cutoff: f64) -> Result<Analysis, &'static str> {
     Analyzer::default().analyze(frame, cutoff)
 }
@@ -147,12 +150,16 @@ impl Analyzer {
         cutoff: f64,
         mut rings: Option<&mut InterfaceRings>,
     ) -> Result<(Analysis, Geometry<'a>), &'static str> {
-        if frame
-            .atom_ids
-            .as_ref()
-            .is_some_and(|ids| ids.len() != frame.atoms.len())
-        {
-            return Err("invalid_atom_ids");
+        // Public callers can construct a Frame without passing through
+        // the reader. Ring identity depends on injectivity (Rings.mapped_ids).
+        if let Some(ids) = &frame.atom_ids {
+            if ids.len() != frame.atoms.len() {
+                return Err("invalid_atom_ids");
+            }
+            let mut seen = HashSet::with_capacity(ids.len());
+            if ids.iter().any(|id| !seen.insert(*id)) {
+                return Err("invalid_atom_ids");
+            }
         }
         let (adj, xyz) = bonds(frame, cutoff)?;
         if self.previous.as_ref().is_none_or(|t| t.bonds != adj) {
