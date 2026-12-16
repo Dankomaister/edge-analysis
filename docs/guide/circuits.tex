@@ -32,7 +32,7 @@ Of the 16 runs, three have one bond, ten have two and three have three, giving $
 
 \textbf{Why the two paths agree.} In the ideal lattice, each run moves between two carbon sites offset from their hexagon centers. Across a circuit the intermediate offsets cancel. At the cut the start and end have the same offset, leaving exactly $\Ch$.
 \vfill
-\takeaway{CSV result.}{The sequence \word{0001100011001111} gives $(8,8,0,0,0,0)$. A shift of the sequence by one run shifts the atom list by the number of bonds in that run.}
+\takeaway{Direction counts.}{The sequence \word{0001100011001111} gives $(8,8,0,0,0,0)$. A shift of the sequence by one run shifts the atom list by the number of bonds in that run.}
 
 \chapterpage{INTERPRETATION}{src/lattice.rs\enspace / \enspace Edge::geometry\qquad docs/edge-vectors.md}{Different paths, same circumference}{geometry}
 \lead{Unrolling the tube separates the start and end of a circuit by $\Ch$. The path can bend or backtrack while its endpoints remain fixed.}

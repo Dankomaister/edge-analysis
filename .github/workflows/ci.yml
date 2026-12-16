@@ -27,11 +27,9 @@ jobs:
       - run: cargo test --locked
       - run: cargo doc --locked --no-deps
       - run: cargo build --release --locked
-      - name: Compare release output with the synthetic reference tables
+      - name: Compare the release report with the synthetic reference table
         shell: bash
-        run: |
-          target/release/edge-analysis -i tests/fixtures/rims.xyz | diff -u tests/fixtures/rims.txt -
-          target/release/edge-analysis -i tests/fixtures/rims.xyz --csv | diff -u tests/fixtures/rims.csv -
+        run: target/release/edge-analysis -i tests/fixtures/rims.xyz | diff -u tests/fixtures/rims.txt -
 
   lean:
     name: Lean proofs

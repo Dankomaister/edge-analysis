@@ -2,7 +2,7 @@
 mod options;
 
 use crate::{output, pipeline};
-pub(crate) use options::{Options, Output};
+pub(crate) use options::Options;
 use std::error::Error;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
@@ -11,7 +11,7 @@ use std::path::Path;
 fn report(opts: &Options, writer: &mut dyn Write) -> Result<(), Box<dyn Error>> {
     let mut out = BufWriter::new(writer);
     if let Some(word) = &opts.sequence {
-        output::write_sequence(&mut out, word, opts.output)?;
+        output::write_sequence(&mut out, word)?;
         out.flush()?;
         Ok(())
     } else {

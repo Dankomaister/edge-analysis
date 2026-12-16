@@ -1,47 +1,44 @@
 //! End-to-end contracts for both ends of a tube, including rejected rims.
-mod common;
-use common::report;
 use edge_analysis::{Frames, Rim, analyze};
+use std::process::Command;
 
-#[test]
-fn compact_and_detailed_reports_match_the_original_analysis() {
-    assert_eq!(report(&[]), include_str!("fixtures/rims.txt"));
-    assert_eq!(report(&["--csv"]), include_str!("fixtures/rims.csv"));
+fn report(args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
+        .arg("tests/fixtures/rims.xyz")
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{args:?} {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
 }
 
 #[test]
-fn summary_excludes_provisional_words_and_breaks_ties_by_word() {
-    assert_eq!(
-        report(&["--summary"]),
-        concat!(
-            "sequence,L,n,m,occurrences,first_frame,first_rim\n",
-            "0000000,7,7,0,2,0,2\n",
-            "00101010101,11,6,5,2,3,1\n",
-            "00000051,8,7,0,1,0,1\n",
-            "0101010101,10,5,5,1,2,2\n"
-        )
-    );
+fn compact_report_matches_the_original_analysis() {
+    assert_eq!(report(&[]), include_str!("fixtures/rims.txt"));
 }
 
 #[test]
 fn pentagon_is_reported_once_and_only_on_its_own_rim() {
-    assert_eq!(
-        report(&["--defects"]),
-        "frame,timestep,rim,ring,size,atom_rows\n1,110,1,1,5,2 3 9 52 51\n"
-    );
-    let checks = report(&["--check-outer"]);
-    let rows: Vec<_> = checks.lines().skip(1).collect();
-    assert_eq!(rows.len(), 8);
-    assert_eq!(rows[0], "0,100,1,ok,8,5,0,1,0,8,0,pass");
-    assert_eq!(rows[2], "1,110,1,interface_defect,,,,,,,,not_applicable");
-    assert_eq!(rows[4], "2,120,1,four_outer,,,,,,,,not_applicable");
-    assert_eq!(rows.iter().filter(|r| r.ends_with(",0,pass")).count(), 6);
+    let frame = Frames::new(include_bytes!("fixtures/rims.xyz").as_slice())
+        .next_after(1)
+        .unwrap()
+        .unwrap();
+    let data = analyze(&frame, 1.85).unwrap();
+    let [Rim::InterfaceDefect { rings }, Rim::Valid { .. }] = data.rims.as_slice() else {
+        panic!("expected a pentagon and an intact opposite end");
+    };
+    assert_eq!(rings, &[vec![2, 3, 9, 52, 51]]);
+    assert!(!data.edge_report(0).unwrap().valid());
+    assert!(data.edge_report(1).unwrap().valid());
 }
 
 #[test]
-fn unresolved_frame_has_one_placeholder_and_no_atom_records() {
-    let args = ["--frame", "0", "--cutoff", "0.5"];
-    let result = report(&args);
+fn unresolved_frame_has_one_placeholder() {
+    let result = report(&["-r", "0,0,1", "--cutoff", "0.5"]);
     let fields = result
         .lines()
         .nth(1)
@@ -55,14 +52,6 @@ fn unresolved_frame_has_one_placeholder_and_no_atom_records() {
         ]
     );
     assert_eq!(result.lines().count(), 2);
-    for mode in ["--atoms", "--klein", "--summary", "--motifs", "--defects"] {
-        assert_eq!(report(&[&args[..], &[mode]].concat()).lines().count(), 1);
-    }
-    let detailed = report(&[&args[..], &["--csv"]].concat());
-    let row: Vec<_> = detailed.lines().nth(1).unwrap().split(',').collect();
-    assert_eq!(row.len(), 22);
-    assert_eq!(row[..4], ["0", "100", "no_rim", "0"]);
-    assert!(row[4..].iter().all(|v| v.is_empty()));
 }
 
 #[test]
@@ -85,5 +74,5 @@ fn four_outer_export_keeps_all_species_row_order_and_metadata() {
         analyze(&actual, 1.85).unwrap().rims.as_slice(),
         [Rim::FourOuter { .. }, Rim::Valid { .. }]
     ));
-    assert!(report(&["--four-outer-xyz", "--frame", "0"]).is_empty());
+    assert!(report(&["--four-outer-xyz", "-r", "0,0,1"]).is_empty());
 }

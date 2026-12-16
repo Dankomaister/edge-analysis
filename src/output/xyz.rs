@@ -1,5 +1,5 @@
 //! Export each affected snapshot once, preserving all species and source rows.
-use super::{Snapshot, list};
+use super::Snapshot;
 use edge_analysis::Rim;
 use std::io::{self, Write};
 
@@ -34,8 +34,8 @@ impl Snapshot<'_> {
         let mut separator = "";
         for rim in rims {
             if let Rim::FourOuter { groups } = rim {
-                for rows in groups {
-                    write!(out, "{separator}{}", list(rows))?;
+                for [a, b, c, d] in groups {
+                    write!(out, "{separator}{a} {b} {c} {d}")?;
                     separator = "|";
                 }
             }

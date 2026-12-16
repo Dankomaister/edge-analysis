@@ -71,16 +71,8 @@ fn mixed_inputs_share_one_timeline_and_global_range() {
         selected.lines().collect::<Vec<_>>(),
         [lines[0], lines[2], lines[4], lines[6]]
     );
-    let csv = case.run(
-        &["--csv", "-i", "dump.xyz", "next", "--range", "1,5,2"],
-        true,
-    );
-    let rows: Vec<_> = csv
-        .lines()
-        .skip(1)
-        .map(|s| s.split_once(",no_rim,").unwrap().0)
-        .collect();
-    assert_eq!(rows, ["1,105", "3,0", "5,7"]);
+    let packed = case.run(&["-i", "dump.xyz", "next", "--range", "1,5,2"], true);
+    assert_eq!(packed, selected);
     let single = case.run(&["-i", "dump.xyz", "next", "-r", "3,3,2"], true);
     assert_eq!(single.lines().collect::<Vec<_>>(), [lines[0], lines[4]]);
 }
@@ -88,7 +80,16 @@ fn mixed_inputs_share_one_timeline_and_global_range() {
 #[test]
 fn range_syntax_and_unaligned_stop() {
     let case = Case::new();
-    let expected = case.run(&["--frame", "0"], true);
+    let expected = case.run(&["-r", "0", "0", "1"], true);
+    assert_eq!(expected.lines().count(), 2);
+    assert!(
+        expected
+            .lines()
+            .nth(1)
+            .unwrap()
+            .trim_start()
+            .starts_with("100 ")
+    );
     for args in [
         &["-r", "0,1,2", "dump.xyz"][..],
         &["--range", "0, 1, 2"],
@@ -100,7 +101,7 @@ fn range_syntax_and_unaligned_stop() {
 }
 
 #[test]
-fn global_stride_survives_parallel_batches_and_unterminated_files() {
+fn global_range_step_survives_parallel_batches_and_unterminated_files() {
     let case = Case::new();
     // Both files span multiple 1 MiB blocks. Part one ends without
     // a newline. Part two restarts at zero with the same geometry.
@@ -163,8 +164,8 @@ fn stop_before_a_malformed_frame() {
 fn output_redirects_the_entire_table_including_sequence_mode() {
     let case = Case::new();
     for (args, option) in [
-        (&["-i", "dump.xyz", "next", "--csv"][..], "-o"),
-        (&["--sequence", "00101", "--motifs"], "--output"),
+        (&["-i", "dump.xyz", "next"][..], "-o"),
+        (&["--sequence", "00101"], "--output"),
     ] {
         let expected = case.run(args, true);
         assert!(expected.lines().count() > 1);
@@ -205,14 +206,69 @@ fn default_cutoff_excludes_a_bond_exactly_at_1_85() {
     let ring =
         "6\ntimestep=10\nC 0 0 0\nC 1.85 0 0\nC 2.7 1.5 0\nC 1.75 3 0\nC 0 3 0\nC -0.9 1.5 0\n";
     fs::write(case.0.join("ring"), ring).unwrap();
-    let default = case.run(&["ring", "--csv"], true);
-    assert_eq!(
-        default,
-        case.run(&["-i", "ring", "--csv", "--cutoff", "1.85"], true)
-    );
-    assert!(default.contains("0,10,no_rim,0,"));
-    let larger = case.run(&["-c", "1.86", "--csv", "-i", "ring"], true);
-    assert!(larger.contains("0,10,no_rim,1,"));
+    let default = case.run(&["ring"], true);
+    assert_eq!(default, case.run(&["-i", "ring", "--cutoff", "1.85"], true));
+    // A single closed hexagon contributes six atoms to tube_size.
+    let tube_size = |table: &str| {
+        table
+            .lines()
+            .nth(1)
+            .unwrap()
+            .split_whitespace()
+            .nth(4)
+            .unwrap()
+            .parse::<usize>()
+            .unwrap()
+    };
+    assert_eq!(tube_size(&default), 0);
+    let larger = case.run(&["-c", "1.86", "-i", "ring"], true);
+    assert_eq!(tube_size(&larger), 6);
+}
+
+#[test]
+fn removed_options_are_unknown_and_absent_from_help() {
+    let case = Case::new();
+    let short = case.run(&["-h"], true);
+    let long = case.run(&["--help"], true);
+    for help in [&short, &long] {
+        assert!(!help.contains("Detailed CSV reports"));
+        for flag in [
+            "--input",
+            "--output",
+            "--range",
+            "--threads",
+            "--cutoff",
+            "--sequence",
+            "--four-outer-xyz",
+        ] {
+            assert!(help.contains(flag), "missing {flag}");
+        }
+    }
+    for args in [
+        &["--frame", "0"][..],
+        &["--stride", "2"],
+        &["--bond-length", "1.42"],
+        &["--csv"],
+        &["--summary"],
+        &["--defects"],
+        &["--atoms"],
+        &["--klein"],
+        &["--motifs"],
+        &["--check-outer"],
+    ] {
+        let flag = args[0];
+        assert!(!short.contains(flag) && !long.contains(flag));
+        let out = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
+            .current_dir(&case.0)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{flag}");
+        assert!(out.stdout.is_empty());
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains(&format!("unexpected argument '{flag}'"))
+        );
+    }
 }
 
 #[test]
@@ -227,28 +283,12 @@ fn reject_missing_conflicting_and_invalid_arguments() {
         &["-r", "0", "3", "0"],
         &["--range", "0,3,-1"],
         &["-r", "2,1,1"],
-        &["-r", "1,3,1", "--frame", "2"],
-        &["-r", "1,3,1", "--stride", "2"],
         &["--sequence", "00101", "-i", "dump.xyz"],
         &["--sequence", "00101", "-r", "0,1,1"],
+        &["--sequence", "00101", "--threads", "1"],
+        &["--sequence", "00101", "--cutoff", "1.85"],
         &["--sequence", "00101", "--four-outer-xyz"],
-        &["--csv", "--four-outer-xyz"],
-        &["--motifs", "--four-outer-xyz"],
-        &["--motifs", "--atoms"],
-        &["--summary", "--motifs"],
-        &["--summary", "--defects"],
-        &["--summary", "--atoms"],
-        &["--motifs", "--defects"],
-        &["--atoms", "--defects"],
-        &["--klein", "--atoms"],
-        &["--sequence", "00101", "--klein"],
-        &["--check-outer", "--sequence", "00101"],
-        &["--summary", "--check-outer"],
-        &["--check-outer", "--atoms"],
-        &["--motifs", "--check-outer"],
-        &["--check-outer", "--defects"],
-        &["--frame", "-1"],
-        &["--bond-length", "NaN"],
+        &["-r", "3,3,1"],
         &["--unknown"],
         &["-t", "0"],
         &["-t", "1.5"],
@@ -283,11 +323,14 @@ fn restart_across_block_boundary_precedes_selection() {
             .map(|s| s.split_whitespace().next().unwrap())
             .collect();
         assert_eq!(times, ["10", "20", "27", "35"]);
-        let selected = run(&["--csv", "-r", "0", "3", "2"]);
+        let selected = run(&["-r", "0", "3", "2"]);
         let selected_rows = selected.lines().skip(1).collect::<Vec<_>>();
         assert_eq!(selected_rows.len(), 2);
-        assert!(selected_rows[1].starts_with("2,7,no_rim,"));
-        let single = run(&["--frame", "3"]);
+        assert_eq!(
+            selected_rows,
+            [full.lines().nth(1).unwrap(), full.lines().nth(3).unwrap()]
+        );
+        let single = run(&["-r", "3,3,1"]);
         assert_eq!(single.lines().nth(1), full.lines().nth(4));
     }
 }
@@ -317,7 +360,7 @@ fn untimed_file_join_survives_leading_blanks_and_an_oversized_first_frame() {
             .map(|s| s.split_whitespace().next().unwrap())
             .collect();
         assert_eq!(times, ["100", "105", "117", "150"]);
-        assert!(run(&["--frame", "3", "--csv"]).contains("\n3,150,no_rim,"));
+        assert_eq!(run(&["-r", "3,3,1"]).lines().nth(1), full.lines().nth(4));
     }
 
     // The same untimed geometry within one file must remain a separate frame.
@@ -343,6 +386,35 @@ fn restart_across_formats_keeps_first_copy_and_new_sampling_interval() {
         .map(|s| s.split_whitespace().next().unwrap())
         .collect();
     assert_eq!(times, ["200", "220", "223", "227", "231"]);
-    let csv = case.run(&["-i", "xyz", "next", "--csv", "--frame", "2"], true);
-    assert!(csv.lines().nth(1).unwrap().starts_with("2,3,no_rim,"));
+    let single = case.run(&["-i", "xyz", "next", "-r", "2,2,1"], true);
+    assert_eq!(single.lines().nth(1), table.lines().nth(3));
+}
+
+#[test]
+fn four_outer_export_tracks_retained_and_source_indices_across_restarts() {
+    let case = Case::new();
+    let fixture = include_str!("fixtures/rims.xyz");
+    fs::write(case.0.join("fixture"), fixture).unwrap();
+    let snapshot = case.run(&["fixture", "--four-outer-xyz"], true);
+    let at = |step| snapshot.replace(" timestep=120", &format!(" timestep={step}"));
+    // Two copies at zero duplicate the last frame of the first file.
+    fs::write(case.0.join("first"), at(120)).unwrap();
+    fs::write(case.0.join("second"), at(0) + &at(0) + &at(5)).unwrap();
+    let selected = case.run(
+        &[
+            "-i",
+            "first",
+            "second",
+            "--range",
+            "1,1,1",
+            "--four-outer-xyz",
+        ],
+        true,
+    );
+    let comment = selected.lines().nth(1).unwrap();
+    assert!(
+        comment
+            .contains("source=\"second\" frame=1 local_frame=2 continuous_timestep=125 timestep=5")
+    );
+    assert_eq!(selected.lines().count(), snapshot.lines().count());
 }

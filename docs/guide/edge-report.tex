@@ -39,11 +39,11 @@ An exposed run with $k$ sides starts with one inner atom. The other $k-1$ atoms 
 \[
   \text{length}=2\,\#\mathrm A+\#\mathrm Z+3\,\#\mathrm H=10+4+3=17.
 \]
-The \code{four_outer} status preserves the diagnostic word. Use \mbox{\code{--four-outer-xyz -o path.xyz}} to export full snapshots. The comment gives the global index after filtering (\code{frame}), the original index within the source file (\code{local_frame}) and the four atom rows (\code{outer_rows}). The export includes every species in the original row order.
+A rim with four successive outer atoms retains a diagnostic word. Use \mbox{\code{--four-outer-xyz -o path.xyz}} to export full snapshots. The comment gives the global index after filtering (\code{frame}), the original index within the source file (\code{local_frame}) and the four atom rows (\code{outer_rows}). The export includes every species in the original row order.
 
 \sub{Which carbons belong to the tube?}
 The code selects the largest carbon block containing a hexagon that stays connected after any one vertex is removed. This includes fused cap and interface rings. A triangle that hangs from one site through a single bond contributes no additional tube atoms. The original site remains part of the tube.
 
 \textbf{Continuous time.} A skipped copy adds no time. On \guidepage{lammps}, raw step 0 repeats the structure at step 117. The next raw step, 3, gives continuous time 120. A reset with changed geometry advances by the previous interval. Without timestamps, time starts at zero and advances by one per retained frame.
 \vfill
-\takeaway{Check \code{valid} first.}{For \code{valid=0}, the string is \code{None} and all six counts are zero. A provisional word, chirality and length can describe the remaining hexagonal mesh. These rows do not enter configuration statistics.}
+\takeaway{Check \code{valid} first.}{For \code{valid=0}, the string is \code{None} and all six counts are zero. A provisional word, chirality and length can describe the remaining hexagonal mesh. Exclude these rows when counting configurations.}

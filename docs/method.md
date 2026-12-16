@@ -22,7 +22,7 @@ The [tube size calculation](../src/rim/tube.rs) uses an iterative Tarjan travers
 Build a graph from the current boundary and all C–C bonds owned by no hexagon. For each of those extra bonds incident on the boundary, temporarily exclude the bond and search for a shortest return path between its endpoints.
 
 - A missing path means the bond closes no ring. A dangling chain can still qualify as an attachment.
-- A path of $d$ bonds closes a ring of size $d+1$. Any such shortest ring with size other than six gives `interface_defect` on this rim. The other end is tested separately.
+- A path of $d$ bonds closes a ring of size $d+1$. Any such shortest ring with size other than six gives `Rim::InterfaceDefect` on this rim. The other end is tested separately.
 
 The [search](../src/rim/defects.rs) excludes routes through the interior mesh and imposes no ring-size limit. It reports one shortest cycle per tested bond and removes duplicates. Equally short alternatives can exist. A defective interface takes precedence over a four-outer assignment. The remaining mesh may still supply a provisional word in the compact table.
 
@@ -66,19 +66,19 @@ Each run starts with one inner atom of mesh degree three. Its remaining $k_j-1$ 
 | 2 | 1 | Zigzag site, `Z` |
 | 3 | 2 | Armchair pair, `A` |
 | 4 | 3 | Protruding hexagon, `H` |
-| 5 | 4 | Reject the rim as `four_outer` |
+| 5 | 4 | Reject the rim as `Rim::FourOuter` |
 
 The [atom decoder](../src/atoms.rs) recovers the run lengths from successive labels, including the last-to-first turn. The [motif partition](../src/motifs.rs) groups maximal cyclic blocks of the same degree. Every position belongs to one motif, including groups that cross the word cut. Inner atoms have a motif and no Z/A/H label.
 
-An outer atom is a [Klein site](../src/rim/sites.rs) if it has a Z/A/H label and at least one direct C–C bond owned by no hexagon. Extra neighbors and longer chains add no further count for that atom. The independent `--check-outer` report compares the number of degree-two boundary atoms with the number of Z sites plus twice the A pairs plus three times the H motifs.
+An outer atom is a [Klein site](../src/rim/sites.rs) if it has a Z/A/H label and at least one direct C–C bond owned by no hexagon. Extra neighbors and longer chains add no further count for that atom. The library method `Analysis::outer_edge_check` compares the number of degree-two boundary atoms with the number of Z sites plus twice the A pairs plus three times the H motifs.
 
 ## Assumptions and limitations
 
 - The method assumes a finite, locally honeycomb tube with an identifiable outside. The cutoff and interpretation of chordless six-rings as faces are modeling choices. Inspect representative frames and check sensitivity to the cutoff on new simulations.
 - Strong distortion, collapse, missing rings and overcoordination can change the inferred boundary or prevent a result. The program does not complete missing rings, fit a global tube axis or enforce constant chirality across frames.
-- The interface test is local to recognized candidate loops. A buried wall defect or a detached ring can escape this test. Damage that destroys the loop can yield `no_rim` or a mesh error.
+- The interface test is local to recognized candidate loops. A buried wall defect or a detached ring can escape this test. Damage that destroys the loop can leave no qualifying rim or cause a mesh error.
 - Only exposed hexagons contribute to the inferred word. A lattice sum alone does not establish a realizable boundary. Direct word input cannot check coordinates or attachments.
-- Geometry calculated from $(n,m)$ describes an ideal tube at the supplied bond length. The MD structure can be strained. Frequencies count observations and depend on sampling.
+- The library method `Edge::geometry` calculates ideal tube dimensions from $(n,m)$ and a supplied bond length. The MD structure can be strained.
 
 ## Verification
 
@@ -93,7 +93,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 lake build
 ```
 
-The [tube tests](../tests/tubes.rs) cover chiralities, reflections, rotations, wrapping, attachments and defects. [Trajectory tests](../tests/trajectory.rs) compare complete tables. [Timeline](../tests/timeline.rs), [CLI](../tests/cli.rs), [LAMMPS](../tests/lammps.rs) and [parallel](../tests/parallel.rs) tests check parser behavior, restart copies, continuous time, global selection and output order.
+The [tube tests](../tests/tubes.rs) cover chiralities, reflections, rotations, wrapping, attachments and defects. [Trajectory tests](../tests/trajectory.rs) compare the complete compact report and verify XYZ exports. [Annotation tests](../tests/annotations.rs) cross-check the counts against individual atoms. [Timeline](../tests/timeline.rs), [CLI](../tests/cli.rs), [LAMMPS](../tests/lammps.rs) and [parallel](../tests/parallel.rs) tests check parser behavior, restart copies, continuous time, global selection and output order.
 
 The Lean files state results about the mathematical model under explicit hypotheses.
 

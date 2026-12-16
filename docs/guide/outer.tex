@@ -1,5 +1,5 @@
-\chapterpage{TRAJECTORY CHECK}{src/rim/sites.rs\enspace / \enspace outer\_edge\_check\qquad tests/trajectory.rs\enspace $\cdot$\enspace proofs/Motifs.lean}{Checking the outer edge count}{outer}
-\lead{Each valid rim has one outer edge atom per lattice step. The check compares a physical count against that prediction. Invalid rims are marked \code{not_applicable}.}
+\chapterpage{TRAJECTORY CHECK}{src/rim/sites.rs\enspace / \enspace outer\_edge\_check\qquad tests/annotations.rs\enspace $\cdot$\enspace proofs/Motifs.lean}{Checking the outer edge count}{outer}
+\lead{Each valid rim has one outer edge atom per lattice step. The check compares a physical count against that prediction. For invalid rims the library returns \code{None}.}
 
 \sub{Count the same atoms two ways}
 Rust counts the distinct bonds touching each atom in the hexagon mesh. Each boundary atom with two such bonds contributes one to $N_{\rm out}$. The vector word gives three motif counts. Let $Z$ count zigzag sites, $A$ armchair pairs and $H$ protruding hexagons. For this trajectory,
@@ -32,7 +32,7 @@ Inner edge motifs contribute zero. A separate check for each rim prevents errors
 \sub{Check the included structures}
 \begingroup\small\color{Ink}\setlength{\topsep}{1pt}
 \begin{verbatim}
-target/release/edge-analysis -i tests/fixtures/rims.xyz --check-outer
+cargo test --locked --test annotations outer_counts_match_the_compact_report
 \end{verbatim}
 \endgroup
 The synthetic file has four frames and two open ends per frame. The first rim in frame 0 has five single zigzag sites and one group of three H atoms. The second rim has seven zigzag sites.
@@ -42,16 +42,16 @@ The synthetic file has four frames and two open ends per frame. The first rim in
 \toprule
 \headrow Frame&\headrow Rim&\headrow Status&\headrow $Z$&\headrow $A$&\headrow $H$&\headrow Mesh&\headrow Check\\
 \midrule
-0&1&\code{ok}&5&0&1&8&\code{pass}\\
-0&2&\code{ok}&7&0&0&7&\code{pass}\\
-1&1&\code{interface_defect}&&&&&\code{not_applicable}\\
-1&2&\code{ok}&7&0&0&7&\code{pass}\\
-2&1&\code{four_outer}&&&&&\code{not_applicable}\\
-2&2&\code{ok}&0&5&0&10&\code{pass}\\
-3&1, 2&\code{ok} (each)&1&5&0&11&\code{pass}\\
+0&1&Valid&5&0&1&8&$\Delta=0$\\
+0&2&Valid&7&0&0&7&$\Delta=0$\\
+1&1&Pentagon&&&&&\code{None}\\
+1&2&Valid&7&0&0&7&$\Delta=0$\\
+2&1&Four outer atoms&&&&&\code{None}\\
+2&2&Valid&0&5&0&10&$\Delta=0$\\
+3&1, 2&Valid (each)&1&5&0&11&$\Delta=0$\\
 \bottomrule
 \end{tabular*}
 \endgroup
-\figcap{READING THE TABLE}{All six applicable rims pass. A pentagon at one end in frame 1 leaves the other end valid. The CSV gives a separate row for each end, even when both yield identical counts.}
+\figcap{READING THE TABLE}{All six applicable rims pass. A pentagon at one end in frame 1 leaves the other end valid. The test compares the mesh count with the compact report for each end independently.}
 \vfill
 \takeaway{Which rims qualify?}{A run with $k=5$ gives four outer atoms and invalidates the rim. On accepted trajectory rims, \code{three_outer_formula} gives $Z+2A+3H=L$.}

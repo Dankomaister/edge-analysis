@@ -1,64 +1,64 @@
-//! Cross-check CLI annotations from independent rim, atom and motif tables.
-mod common;
-use common::report;
-use std::collections::{BTreeMap, HashSet};
+//! Compare compact counts with per-atom annotations on the synthetic tubes.
+use edge_analysis::{AtomType, Frames, KleinType, Rim, analyze};
+
+const INPUT: &[u8] = include_bytes!("fixtures/rims.xyz");
 
 #[test]
-fn klein_sites_are_filtered_without_renumbering_partners() {
-    let atoms = report(&["--atoms"]);
-    let klein = report(&["--klein"]);
-    assert_eq!(atoms.lines().next(), klein.lines().next());
-    let selected: Vec<_> = atoms
-        .lines()
-        .skip(1)
-        .filter(|s| !s.split(',').nth(12).unwrap().is_empty())
-        .collect();
-    assert_eq!(selected, klein.lines().skip(1).collect::<Vec<_>>());
-    assert_eq!(selected.len(), 17);
-    // The central H has two partners on the perimeter and one attachment outside it.
+fn klein_site_keeps_its_hexagon_partners_and_attachment() {
+    let frame = Frames::new(INPUT).next().unwrap().unwrap();
+    let data = analyze(&frame, 1.85).unwrap();
+    let atoms = data.rim_atoms(0).unwrap();
+    let tip = &atoms[13];
+    assert_eq!(tip.atom_row, 52);
+    assert_eq!(tip.klein, Some(KleinType::ProtrudingHexagon));
+    assert_eq!(tip.site.kind, Some(AtomType::Hexagon));
     assert_eq!(
-        selected[0],
-        "0,100,1,13,52,6,5,1,2,H,51 53,11,klein_protruding_hexagon,54"
+        tip.site.partners.map(|p| p.map(|i| atoms[i].atom_row)),
+        [Some(51), Some(53)]
     );
+    assert_eq!(tip.attached_rows, [54]);
+
+    let Rim::Valid { edge, .. } = &data.rims[0] else {
+        panic!("expected a valid rim")
+    };
+    let motifs = edge.motifs().unwrap();
+    assert_eq!(motifs[tip.site.motif].positions, [12, 13, 14]);
+    // The inner pair spans the cut of the cyclic word.
+    assert_eq!(motifs[atoms[0].site.motif].positions, [15, 0]);
 }
 
 #[test]
-fn motifs_partition_every_valid_perimeter_including_the_cyclic_cut() {
-    let atoms = report(&["--atoms"]);
-    let motifs = report(&["--motifs"]);
-    let mut positions = BTreeMap::new();
-    let mut rows = HashSet::new();
-    for line in atoms.lines().skip(1) {
-        let f: Vec<_> = line.split(',').collect();
-        assert_eq!(f.len(), 14);
-        assert!(rows.insert((f[0], f[4])), "reused atom in {line}");
-        let key = (f[0], f[1], f[2], f[3]);
-        assert!(positions.insert(key, (f[4], f[8], f[9], f[11])).is_none());
-    }
-    assert_eq!(positions.len(), 2 * (8 + 7 + 7 + 10 + 11 + 11));
-    assert!(motifs.contains("0,100,1,12,anti_armchair_pair,3,2,15 0,9 10\n"));
-    for line in motifs.lines().skip(1) {
-        let f: Vec<_> = line.split(',').collect();
-        assert_eq!(f.len(), 9);
-        let (degree, label, size) = match f[4] {
-            "zigzag_site" => ("2", "Z", 1),
-            "armchair_pair" => ("2", "A", 2),
-            "protruding_hexagon" => ("2", "H", 3),
-            "anti_zigzag_site" => ("3", "", 1),
-            "anti_armchair_pair" => ("3", "", 2),
-            "recessed_hexagon" => ("3", "", 3),
-            _ => panic!("unexpected motif in {line}"),
-        };
-        assert_eq!(f[5], degree);
-        assert_eq!(f[6], size.to_string());
-        assert_eq!(f[7].split_whitespace().count(), size);
-        assert_eq!(f[8].split_whitespace().count(), size);
-        for (p, row) in f[7].split_whitespace().zip(f[8].split_whitespace()) {
-            assert_eq!(
-                positions.remove(&(f[0], f[1], f[2], p)),
-                Some((row, degree, label, f[3]))
-            );
+fn outer_counts_match_the_compact_report() {
+    let mut valid = 0;
+    let mut decorated = 0;
+    for frame in Frames::new(INPUT) {
+        let data = analyze(&frame.unwrap(), 1.85).unwrap();
+        for index in 0..data.rims.len() {
+            let report = data.edge_report(index).unwrap();
+            let counts = data.outer_edge_check(index);
+            if !report.valid() {
+                assert!(counts.is_none());
+                assert!(data.rim_atoms(index).is_none());
+                continue;
+            }
+
+            valid += 1;
+            let counts = counts.unwrap();
+            assert_eq!(counts.difference(), 0);
+            assert_eq!(counts.outer_edge_atoms, report.length());
+            assert_eq!(counts.zigzag_sites, report.atoms.zigzag);
+            assert_eq!(2 * counts.armchair_pairs, report.atoms.armchair);
+            assert_eq!(3 * counts.protruding_hexagons, report.atoms.hexagon);
+
+            let atoms = data.rim_atoms(index).unwrap();
+            assert_eq!(atoms.len(), 2 * report.length());
+            let count = |kind| atoms.iter().filter(|a| a.klein == Some(kind)).count();
+            assert_eq!(count(KleinType::Zigzag), report.klein.zigzag);
+            assert_eq!(count(KleinType::Armchair), report.klein.armchair);
+            assert_eq!(count(KleinType::ProtrudingHexagon), report.klein.hexagon);
+            decorated += report.klein.zigzag + report.klein.armchair + report.klein.hexagon;
         }
     }
-    assert!(positions.is_empty());
+    assert_eq!(valid, 6);
+    assert_eq!(decorated, 17);
 }

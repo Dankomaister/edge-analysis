@@ -1,5 +1,5 @@
 \chapterpage{TRAJECTORY INPUT}{src/trajectory/lammps.rs\enspace $\cdot$\enspace src/trajectory/timeline.rs\enspace $\cdot$\enspace tests/timeline.rs}{LAMMPS and continuous time}{lammps}
-\lead{The default report follows a continuous clock across files. The detailed CSV preserves each retained frame's original timestep.}
+\lead{The default report follows a continuous clock across files. In Rust, \code{Frame::timestep} keeps the original value when available.}
 
 \sub{Read the snapshot header}
 \code{ITEM: TIMESTEP} on the first nonempty line selects the LAMMPS reader. The count, cell and columns can change between snapshots.
@@ -33,7 +33,7 @@ When the timestep decreases or repeats, compare adjacent snapshots. Also compare
 \figcap{SAME GEOMETRY AT EVERY STEP}{The lower row shows the continuous clock. Raw 0 repeats the preceding snapshot at 117. The second raw 3 repeats the first. Neither copy consumes a frame index.}
 
 \sub{Preserve the new sampling interval}
-The skipped snapshot at 0 anchors the restarted clock to 117. Raw step 3 is three steps later, so it gets time $117+3=120$. After dropping the repeated 3, the next interval gives $120+(7-3)=124$.
+The copy at 0 anchors the new clock to 117. Raw step 3 gives $117+3=120$. After dropping the repeated 3, the next interval gives $120+(7-3)=124$.
 A reset with changed coordinates instead advances by the last positive interval, or by one step if none is known.
 
 \begingroup\small\color{Ink}\setlength{\topsep}{1pt}
@@ -41,6 +41,6 @@ A reset with changed coordinates instead advances by the last positive interval,
 cargo test --locked --test timeline
 \end{verbatim}
 \endgroup
-The test checks the raw times, five retained frames, two skipped copies and the final continuous value. A range selection still observes the intervening timestamps.
+The test checks five retained frames, two skipped copies and a final continuous time of 124.
 \vfill
-\takeaway{Multiple files.}{Use \code{-i first.xyz next.dump} for consecutive segments. The analyzer numbers retained frames from zero across files before applying \code{--frame}, \code{--stride} or \code{--range}.}
+\takeaway{Multiple files.}{With \code{-i first.xyz next.dump}, frame indices span both files. In the diagram, \code{-r 0 4 2} selects times 100, 117 and 124.}

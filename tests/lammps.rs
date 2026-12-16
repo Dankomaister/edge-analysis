@@ -115,15 +115,16 @@ fn selected_frames_use_retained_indices_across_a_timestep_reset() {
         ONE.replace("500", "10"),
         ONE.replace("500", "20")
     );
-    let report = cli(&input, &["--csv", "--stride", "2"]);
+    let report = cli(&input, &["-r", "0,2,2"]);
     let rows: Vec<_> = report.lines().skip(1).collect();
     assert_eq!(rows.len(), 2);
-    assert!(rows[0].starts_with("0,500,no_rim,"));
-    assert!(rows[1].starts_with("2,20,no_rim,"));
-    assert_eq!(
-        cli(&input, &["--csv", "--frame", "2"]).lines().nth(1),
-        Some(rows[1])
-    );
+    assert_eq!(rows[0].split_whitespace().next(), Some("500"));
+    assert_eq!(rows[1].split_whitespace().next(), Some("520"));
+    assert_eq!(cli(&input, &["-r", "2,2,1"]).lines().nth(1), Some(rows[1]));
+    let mut frames = Frames::new(input.as_bytes());
+    assert_eq!(frames.next_after(2).unwrap().unwrap().timestep, Some(20));
+    assert_eq!(frames.timeline().duplicates(), 2);
+    assert_eq!(frames.timeline().last(), Some(520));
     let bad = format!("{ONE}{}", ONE.replace("C 12", "C bad"));
     let mut frames = Frames::new(bad.as_bytes());
     let error = frames.next_after(1).unwrap_err();
@@ -131,23 +132,6 @@ fn selected_frames_use_retained_indices_across_a_timestep_reset() {
     assert!(frames.next().is_none());
     let mut truncated = Frames::new(&ONE.as_bytes()[..ONE.find("9 2 C").unwrap()]);
     assert!(truncated.next_after(1).is_err());
-}
-
-#[test]
-fn stride_requires_a_positive_integer_and_a_trajectory() {
-    for args in [
-        &["--stride", "0"][..],
-        &["--stride", "-1"],
-        &["--stride", "2", "--frame", "0"],
-        &["--stride", "1", "--sequence", "00101"],
-    ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(!output.status.success());
-        assert!(!output.stderr.is_empty());
-    }
 }
 
 #[test]
@@ -173,14 +157,9 @@ fn xyz_and_native_dumps_produce_identical_reports() {
     }
     for args in [
         &[][..],
-        &["--csv"],
-        &["--frame", "1"],
-        &["--summary"],
-        &["--defects"],
-        &["--atoms"],
-        &["--klein"],
-        &["--motifs"],
-        &["--check-outer"],
+        &["-r", "1,1,1"],
+        &["--range", "0", "3", "2"],
+        &["--four-outer-xyz"],
     ] {
         let reference = cli(xyz, args);
         assert!(reference.lines().count() > 1, "{args:?}");

@@ -15,7 +15,7 @@ pub enum KleinType {
 }
 
 impl KleinType {
-    /// Human-readable name. The CSV and `Display` use snake case.
+    /// Human-readable name. The `Display` implementation uses snake case.
     pub fn name(self) -> &'static str {
         match self {
             Self::Zigzag => "Klein zigzag",

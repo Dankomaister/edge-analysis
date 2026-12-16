@@ -280,7 +280,7 @@ theorem unroll_scale (p : Vec) (h : p ≠ (0,0)) : 0 < squared (cart p) := by
     have h₂ := Int.sq_nonneg (2*x+y)
     grind
 
--- Frame zero, in the chosen basis and with the CSV cut.
+-- Frame zero, in the chosen basis and with the canonical word cut.
 example : walk 0 [2,2,3,2,1,2,2,3,2,1,2,3,2,2,2,1] =
     [0,0,0,1,1,0,0,0,1,1,0,0,1,1,1,1] := by decide
 

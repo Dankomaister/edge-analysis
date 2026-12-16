@@ -16,7 +16,7 @@ The four frames in \code{tests/fixtures/rims.xyz} are independent synthetic stru
  \bottomrule
 \end{tabularx}
 \endgroup
-\figcap{REGRESSION TEST}{The suite compares both tables with stored text and verifies that the LAMMPS and XYZ readers give the same reports. The \code{--summary} table groups six valid rims into four distinct words.}
+\figcap{REGRESSION TEST}{Tests compare the report with \code{tests/fixtures/rims.txt} and check that equivalent LAMMPS and XYZ inputs give the same table and the same four-outer export.}
 
 \sub{What the Rust tests exercise}
 Tests recover $(10,0)$, $(9,3)$ and $(6,5)$ on synthetic tubes and $(5,6)$ after reflection. A 4-, 5-, 7-, 8- or 9-ring invalidates only the modified end. Tests also vary attachment lengths, compare serial and parallel runs, and check duplicate removal across file and block boundaries.
@@ -80,18 +80,15 @@ Run from the repository root. This writes both rims of frames 0 and 2 in the for
 \end{tabularx}
 \endgroup
 
-Use one selector at a time. Choose \code{--frame N} for a single frame, \code{--stride N} for every $N$th frame from zero or \code{--range} for a bounded sample. Omit all three to process every retained frame.
+Omit the range to process all retained frames. Use \code{-r 1 1 1} to inspect frame 1 or \code{-r 0,3,2} to sample frames 0 and 2. The same indices apply across multiple input files.
 
-\sub{Read the detailed table with \code{--csv}}
+\sub{Choose the output}
 \begingroup\tabstyle\renewcommand{\arraystretch}{1.13}
 \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash\leavevmode}p{.30\linewidth}Y@{}}
 \toprule
-\code{frame}, \code{timestep}, \code{rim}&Global frame after filtering, raw timestep and one-based rim number.\\[2pt]
-\code{status}, \code{hexagons}&Outcome and six-ring count. Only \code{ok} rows have edge vectors. A \code{four_outer} row has no ring list.\\[2pt]
-\code{sequence}, \code{L}, \code{n0} to \code{n5}&Cyclic word, step count and multiplicities. Import the word as \textbf{text} to preserve leading zeroes.\\[2pt]
-\code{n}, \code{m}, \code{circumference_A}, \code{diameter_A}, \code{angle_deg}&Chiral indices, ideal lengths (\AA) and clockwise angle (degrees).\\[2pt]
-\code{exposed_sides}, \code{boundary_atoms}&Run lengths and one-based atom rows, including iron in the numbering. The last atom bonds to the first.\\[2pt]
-\code{defect_sizes}, \code{defect_atoms}&Ring sizes and atom lists for \code{interface_defect}. Spaces separate rows within a ring and \code{|} separates rings.\\
+Default table&One line per candidate rim with continuous time, the oriented word, motif string, chirality and atom counts. Check \code{valid} before counting configurations.\\[4pt]
+\code{--four-outer-xyz}&Write each affected frame once with all species, coordinates, source path, frame numbers, times and affected atom rows. The synthetic input gives frame 2.\\[4pt]
+\code{--sequence WORD}&Classify a word of digits 0 through 5 without a trajectory. The position table lists the step, adjacent directions, mesh degree, atom label, partner positions and motif number.\\
 \bottomrule
 \end{tabularx}
 \endgroup
@@ -106,4 +103,4 @@ lake build
 \endgroup
 The final command checks the proofs with the pinned Lean toolchain. Rust builds independently.
 \vfill
-\takeaway{Link the tables.}{Match \code{frame}, \code{rim} and \code{motif} across atom, Klein and motif records. Motif numbers start at one on each rim. See \guidepage{dual} for an example.}
+\takeaway{Read a word.}{Try \code{target/release/edge-analysis --sequence 00101}. The two members of motif 6 span the cut at positions 9 and 0. See \guidepage{dual} for another group crossing the cut.}

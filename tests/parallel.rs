@@ -30,7 +30,10 @@ fn compare(data: &[u8], args: &[&str], success: bool) {
     );
     assert_eq!(parallel.status, serial.status);
     assert_eq!(parallel.stderr, serial.stderr);
-    assert!(parallel.stdout == serial.stdout, "CSV differs for {args:?}");
+    assert!(
+        parallel.stdout == serial.stdout,
+        "output differs for {args:?}"
+    );
 }
 
 #[test]
@@ -44,7 +47,7 @@ fn xyz_large_comments_blanks_and_unterminated_last_atom() {
     ));
     input.push_str("1\ntimestep=999\nC 0 0 0");
     compare(input.as_bytes(), &[], true);
-    compare(input.as_bytes(), &["--stride", "3"], true);
+    compare(input.as_bytes(), &["-r", "0,99,3"], true);
     input.push_str("\n2\n\nC 0 0 0\n");
     compare(input.as_bytes(), &[], false);
 }
@@ -61,8 +64,8 @@ fn lammps_varying_counts_and_global_error_lines() {
         input.push_str(&format!("C 20.0 21.0 22.0 {}\r\n", "z".repeat(14_001)).repeat(n));
     }
     compare(input.trim_end().as_bytes(), &[], true);
-    compare(input.as_bytes(), &["--stride", "7"], true);
-    compare(input.as_bytes(), &["--stride", "5000"], true);
+    compare(input.as_bytes(), &["-r", "0,200,7"], true);
+    compare(input.as_bytes(), &["-r", "0,5000,5000"], true);
     let bad = format!("{input}ITEM: TIMESTEP\n4\nITEM: NUMBER OF ATOMS\ninvalid\n");
     compare(bad.as_bytes(), &[], false);
     input.push_str("1\nXYZ comment\nC 1 2 3\n");
@@ -77,19 +80,13 @@ fn parallel_modes_match_serial_on_sampled_rims() {
         .replace("pbc=", &format!("{}pbc=", " ".repeat(600_000)))
         .repeat(2);
     compare(sample.as_bytes(), &[], true);
-    compare(sample.as_bytes(), &["--stride", "3"], true);
-    for mode in [
-        "--four-outer-xyz",
-        "--csv",
-        "--atoms",
-        "--klein",
-        "--check-outer",
-        "--defects",
-        "--motifs",
-        "--summary",
-    ] {
-        compare(sample.as_bytes(), &[mode], true);
-    }
+    compare(sample.as_bytes(), &["-r", "0,99,3"], true);
+    compare(sample.as_bytes(), &["--four-outer-xyz"], true);
+    compare(
+        sample.as_bytes(),
+        &["--four-outer-xyz", "-r", "2,6,4"],
+        true,
+    );
 }
 
 #[test]

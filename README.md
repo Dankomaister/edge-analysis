@@ -18,10 +18,10 @@ Use a current stable Rust toolchain with Cargo. From a terminal, run
 git clone https://github.com/Dankomaister/edge-analysis.git
 cd edge-analysis
 cargo build --release --locked
-target/release/edge-analysis -i tests/fixtures/rims.xyz --frame 0
+target/release/edge-analysis -i tests/fixtures/rims.xyz -r 0 0 1
 ```
 
-The [synthetic test input](tests/fixtures/) contains four structures. Frame 0 is an open $(7,0)$ tube. Its two ends produce two rows at timestep 100.
+The [synthetic test input](tests/fixtures/) contains four structures. The range `-r 0 0 1` selects just the first frame. Frame 0 is an open $(7,0)$ tube. Its two ends produce two rows at timestep 100.
 
 ```text
 # timestep        configuration               string chirality tube_size length N_A N_Z N_H N_kA N_kZ N_kH valid
@@ -31,18 +31,18 @@ The [synthetic test input](tests/fixtures/) contains four structures. Frame 0 is
 
 The first rim has five zigzag sites (`Z`) and one protruding hexagon (`H`). The hexagon contributes three outer atoms, giving a length of eight. One of those three atoms carries a carbon attachment, so `N_kH` is one.
 
-**Filter on `valid=1` before counting edge configurations.** A rejected rim can still have a provisional word and chirality. Use `--csv` to see the reason for rejection.
+**Filter on `valid=1` before counting edge configurations.** A rejected rim can still have a provisional word and chirality.
 
 ## Analyze trajectories
 
 ```sh
 target/release/edge-analysis -i trajectory.xyz -o edges.txt
-target/release/edge-analysis -i part1.dump part2.dump --csv -o rims.csv
-target/release/edge-analysis -i trajectory.xyz -r 0 1000 10 --defects
-target/release/edge-analysis --sequence 00101 --motifs
+target/release/edge-analysis -i part1.dump part2.dump -r 0 1000 10
+target/release/edge-analysis -i trajectory.xyz --four-outer-xyz -o four-outer.xyz
+target/release/edge-analysis --sequence 00101
 ```
 
-Input files form one timeline. The reader removes duplicate restart snapshots before numbering frames and reconstructs continuous timesteps. The detailed CSV keeps the original timestamps. See [frame selection and restarts](docs/usage.md#frames-and-restarts) for the exact rules.
+Input files form one timeline. The reader removes duplicate restart snapshots before numbering frames and reconstructs continuous timesteps. Use `-r START STOP STEP` to select retained frames. The stop is inclusive. See [frame selection and restarts](docs/usage.md#frames-and-restarts) for the exact rules.
 
 The default C–C bond cutoff is **1.85 Å**. Review the [assumptions and limitations](docs/method.md#assumptions-and-limitations) before interpreting results from a new simulation.
 

@@ -25,22 +25,22 @@
  \node[anchor=west,align=left,lab] at (5.45,-8.10)
     {Frame 2307 fails the ring test.\\Frame 2308 reaches the last box.};
 \end{tikzpicture}}
-\figcap{FIG. 4}{An interface defect takes precedence over \code{four_outer}. The orientation score and lattice displacement are explained on \guidepage{turns} and \guidepage{lattice}.}
+\figcap{FIG. 4}{An interface defect takes precedence over four consecutive outer atoms. The orientation score and lattice displacement are explained on \guidepage{turns} and \guidepage{lattice}.}
 
 \sub{What remains available for an invalid rim}
 An interface defect preserves the ring lists. Five exposed sides of one hexagon give four consecutive outer atoms. In that case \code{Rim::FourOuter} stores the atom rows for each such group. Four consecutive inner atoms are allowed.
 
-The default report can retain a diagnostic word (\guidepage{report}). Both invalid statuses leave the edge fields blank in \code{--csv} and contribute no motif assignments or summary entries.
+The default report can retain a diagnostic word (\guidepage{report}). For both types of invalid rim the report shows \code{valid=0}, \code{string=None} and six zero atom counts.
 
 \sub{When the whole frame is unresolved}
-If there are no loops or all are skipped, the detailed CSV gives one \code{no_rim} row. A structural error propagates through \code{analyze} and replaces all rim results for this frame. For example, \code{nonmanifold_hexagons} can mean the exposed bonds branch, making a unique walk impossible.
+If no loop qualifies, the compact table gives one placeholder row with \code{valid=0}. A structural error propagates through \code{analyze} and replaces all rim results for this frame. For example, \code{nonmanifold_hexagons} can mean the exposed bonds branch, making a unique walk impossible.
 
 The program continues with the next frame after a structural error. A malformed XYZ record stops the reader because it cannot reliably locate the next frame.
 \vfill
-\takeaway{What the detector can miss.}{The ring check runs only on identifiable, balanced loops. A defect that destroys the boundary can produce \code{no_rim} or a mesh error. A buried wall defect or a detached ring alone does not invalidate a rim.}
+\takeaway{What the detector can miss.}{The ring check runs only on identifiable, balanced loops. A defect that destroys the boundary can leave no qualifying rim or cause a mesh error. A buried wall defect or a detached ring alone does not invalidate a rim.}
 
-\chapterpage{RING DIAGNOSTICS}{src/output/csv.rs\enspace $\cdot$\enspace src/rim/defects.rs}{Two rings on one rim}{records}
-\lead{In frame 374, a pentagon and a heptagon share bond 208--303. The CSV flags one rim. The \code{--defects} option gives two rows, one for each ring.}
+\chapterpage{RING DIAGNOSTICS}{src/rim/mod.rs\enspace $\cdot$\enspace src/rim/defects.rs}{Two rings on one rim}{records}
+\lead{In frame 374, a pentagon and a heptagon share bond 208--303. One rim is invalid. Its \code{Rim::InterfaceDefect} value contains two rings.}
 
 \panel{\begin{tikzpicture}[x=1.36cm,y=1.36cm,
     pent/.style={draw=Berry,fill=Berry!6,line width=1.6pt,line join=round},
@@ -68,14 +68,9 @@ Several tested bonds can recover the same ring. The code puts the smallest XYZ r
 
 The function \code{interface_rings} sorts the lists by size, then by row order, and removes duplicates. It keeps one shortest cycle per tested bond. If several shortest paths tie, the reported lists can omit some cycles.
 
-\sub{Inspect the records}
-For a single pentagon in the included synthetic trajectory, run
-\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
-\begin{verbatim}
-target/release/edge-analysis -i tests/fixtures/rims.xyz --frame 1 --defects
-\end{verbatim}
-\endgroup
-The illustrated rim has two rings, which appear as separate records.\par
+\sub{Read the ring lists in Rust}
+The \code{rings} field of \code{Rim::InterfaceDefect} gives each cycle as a list of one-based atom rows. Its length is the ring size. Both lists below belong to the same rim in the drawing.
+
 \begingroup\tabstyle
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrl@{}}
  \toprule
@@ -87,14 +82,13 @@ The illustrated rim has two rings, which appear as separate records.\par
 \end{tabular*}
 \endgroup
 
-Select \code{--csv} to see the same rim as a single record.
-\begingroup\fontsize{9.7}{12}\selectfont\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
+\sub{Compare the two ends of a synthetic tube}
+The included trajectory has a pentagon at just one end of frame 1. Run
+\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
 \begin{verbatim}
-374,18700000,interface_defect,102,1,,,,,,,,,,,,,,,,5 7,154 183 159 208 303|150 209 294 208 303 310 316
+target/release/edge-analysis -i tests/fixtures/rims.xyz -r 1 1 1
 \end{verbatim}
 \endgroup
-The 15 columns from \code{sequence} through \code{boundary_atoms} stay empty. The code writes \mbox{\word{5 7}} in \code{defect_sizes} and separates the two lists in \code{defect_atoms} with a vertical bar.
-
-Use the pair \code{frame}, \code{rim} to match records between the files. Rim numbers start at one in each frame. Ring numbers start at one within each rim.
+Both rows have timestep 110 and configuration \word{>0000000}. The first has \code{valid=0} and no motif string. The second has \code{valid=1} and string \word{ZZZZZZZ}. The ring test in \code{tests/trajectory.rs} checks that the first rim contains exactly one pentagon with rows \word{2 3 9 52 51}.
 \vfill
-\takeaway{Count rims or rings.}{Use the detailed CSV to count defective rims, \code{--defects} to locate individual rings and \code{--summary} to count valid configurations. Frame 374 contributes one rim, two rings and zero configurations.}
+\takeaway{Count rims or rings.}{The compact report has one line per candidate rim. Count the entries in \code{rings} for the number of detected cycles. Frame 374 contributes one defective rim with two rings.}

@@ -13,6 +13,6 @@ starts with one Fe atom so off-by-one errors in carbon row indices are visible.
 
 The strips use a 1.42 Å C–C distance before rolling. All four fit inside a
 50 Å periodic cube. These coordinates are synthetic and do not describe
-a time evolution. The expected table and CSV capture the original analyzer's
+a time evolution. The expected table captures the original analyzer's
 results at a 1.85 Å cutoff. Inspect any change in ordering, orientation or
-classification before updating either file.
+classification before updating the reference table.

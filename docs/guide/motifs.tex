@@ -39,7 +39,7 @@ Start a motif at each change of mesh degree around the full cycle. A hexagon wit
 \begingroup\tabstyle
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lclrrr@{}}
 \toprule
-\headrow Motif in \code{--motifs}&\headrow Degree&\headrow Atom type&\headrow Size&\headrow Motifs&\headrow Atoms\\
+\headrow Motif type&\headrow Degree&\headrow Atom type&\headrow Size&\headrow Motifs&\headrow Atoms\\
 \midrule
 \code{zigzag_site}&2&\code{Z}&1&8&8\\
 \code{armchair_pair}&2&\code{A}&2&3&6\\
@@ -53,7 +53,7 @@ Start a motif at each change of mesh degree around the full cycle. A hexagon wit
 \bottomrule
 \end{tabular*}
 \endgroup
-\figcap{FRAME 23}{Blank cells match the empty \code{atom_type} fields in the CSV. This rim has no recessed hexagons. For diagnosis, \code{--sequence} still labels a group of four outer atoms \code{other}.}
+\figcap{FRAME 23}{Inner atoms have an empty \code{atom_type} field in the position table. This rim has no recessed hexagons. For diagnosis, \code{--sequence} still labels a group of four outer atoms \code{other}.}
 
 \sub{Check the outer edge atom count in frame 23}
 Select \code{mesh_degree} 2. The sizes sum to the word length $L$ (\code{equal_totals}).
@@ -91,7 +91,7 @@ The 17 inner edge atoms include the anti-armchair pair at positions \word{33 0}.
 \end{tikzpicture}}
 \figcap{FIG. 15}{Only circles carry letters above their XYZ rows. The three rose squares form the recessed hexagon. The three teal circles form the protruding hexagon.}
 
-\sub{Read the two records together}
+\sub{Compare the two motifs}
 \begingroup\tabstyle
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rllclr@{}}
 \toprule
@@ -112,6 +112,6 @@ Exchanging degrees 2 and 3 relates the two forms. Including their flanking atoms
 Only the three positions inside the bars belong to each motif. Row 338 belongs to motif 18 and has an empty \code{atom_type}. Row 314 belongs to motif 19 and carries H.
 
 \sub{Keep the group intact across the cut}
-Rust starts at a degree change, scans the cycle and restores the original order for \code{--atoms}. In frame 639, positions \word{32 33 0} form one recessed hexagon. Rows \word{333 352 350} all have motif number 20 and blank atom labels.
+Rust starts at a degree change, scans the cycle and restores the original position order for \code{--sequence}. In frame 639, positions \word{32 33 0} form one recessed hexagon. Rows \word{333 352 350} all have motif number 20 and blank atom labels.
 \vfill
 \takeaway{One atom, one assignment.}{For distinct boundary rows, \code{row_once} proves one assignment per row. Tests verify that no XYZ row occurs in two motifs within a frame.}

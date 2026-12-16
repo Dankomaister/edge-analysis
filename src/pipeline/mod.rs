@@ -4,11 +4,10 @@ mod statistics;
 
 use crate::{
     broken_pipe,
-    cli::{Options, Output},
+    cli::Options,
     output::{self, Snapshot},
 };
 use edge_analysis::{Analyzer, Frame, Frames, Timeline};
-pub(crate) use statistics::Frequency;
 use statistics::Stats;
 use std::error::Error;
 use std::fs::File;
@@ -57,15 +56,11 @@ impl<'a> Worker<'a> {
                 frame: &self.frame,
                 analysis: self.analyzer.analyze(&self.frame, opts.cutoff),
             };
-            stats.observe(index, snapshot.rims(), opts.output);
-            match opts.output {
-                Output::Table => snapshot.write_table(out)?,
-                Output::FourOuterXyz => snapshot.write_four_outer_xyz(out)?,
-                Output::CheckOuter => stats.mismatches += snapshot.write_checks(out)?,
-                Output::Summary => {} // Emit once after combining all batches.
-                Output::Csv | Output::Atoms | Output::Klein | Output::Motifs | Output::Defects => {
-                    snapshot.write_csv(out, opts.output, opts.bond_length)?;
-                }
+            stats.observe(snapshot.rims());
+            if opts.four_outer_xyz {
+                snapshot.write_four_outer_xyz(out)?;
+            } else {
+                snapshot.write_table(out)?;
             }
             let Some(next) = index.checked_add(opts.range.step) else {
                 break;
@@ -102,7 +97,9 @@ fn analyze_file(
 }
 
 pub(crate) fn run(opts: &Options, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
-    output::write_header(out, opts.output)?;
+    if !opts.four_outer_xyz {
+        writeln!(out, "{}", output::TABLE_HEADER)?;
+    }
     let mut stats = Stats::default();
     let mut timeline = Timeline::default();
     for path in &opts.inputs {
@@ -117,11 +114,6 @@ pub(crate) fn run(opts: &Options, out: &mut impl Write) -> Result<(), Box<dyn Er
             }
         })?;
     }
-    if opts.output == Output::Summary {
-        for (word, entry) in stats.summary() {
-            output::write_frequency(out, word, entry)?;
-        }
-    }
     out.flush()?;
-    stats.finish(timeline.duplicates(), opts.output)
+    stats.finish(timeline.duplicates())
 }

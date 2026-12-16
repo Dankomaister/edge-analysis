@@ -7,12 +7,11 @@ Build with `cargo build --release --locked`. The following commands run from the
 ```sh
 target/release/edge-analysis --help
 target/release/edge-analysis -i tests/fixtures/rims.xyz -r 0 3 2
-target/release/edge-analysis tests/fixtures/rims.xyz --csv -o rims.csv
-target/release/edge-analysis -i tests/fixtures/rims.xyz --summary
+target/release/edge-analysis tests/fixtures/rims.xyz -r 1 1 1 -o edges.txt
 target/release/edge-analysis -i tests/fixtures/rims.xyz --four-outer-xyz -o four-outer.xyz
 ```
 
-The range selects both ends of frames 0 and 2. The summary counts the six accepted rims across all four frames. The XYZ export contains frame 2 once, including its intact opposite end.
+The first range selects both ends of frames 0 and 2. The second writes both ends of frame 1 to `edges.txt`. The XYZ export contains frame 2 once, including its intact opposite end.
 
 ## Inputs and options
 
@@ -21,21 +20,20 @@ Pass a single path or use `-i FILE...` (`--input`) for a list in chronological o
 | Option | Effect |
 |---|---|
 | `-o FILE`, `--output FILE` | Write the report to this path. By default the report goes to standard output. |
-| `--frame N` | Select one retained frame, starting at index 0. |
-| `--stride N` | Select frames 0, N, 2N, … for a positive N. |
 | `-r START STOP STEP`, `--range` | Select START, START + STEP, … through **inclusive** STOP. `-r 0,3,2` also works. |
 | `-t N`, `--threads N` | Set a positive worker count. Defaults to all available CPUs. Use `-t 1` to read serially. |
 | `-c R`, `--cutoff R` | Infer a C–C bond at a minimum-image distance strictly below R in Å. Default 1.85. |
-| `--bond-length B` | Set the ideal C–C length in Å for the geometry in `--csv`. Default 1.42. Bond detection is independent of B. |
+| `--four-outer-xyz` | Export each selected snapshot with four consecutive outer atoms on a rim once, in XYZ format. |
+| `--sequence WORD` | Classify the boundary positions of a lattice word without reading a trajectory. |
 | `-h`, `--help`, `-V`, `--version` | Show a short option list, detailed help or the program version. |
 
-Use at most one frame selector. All three act on the same global frame indices across files. The range requires `0 ≤ START ≤ STOP` and `STEP > 0`. A stop beyond the last frame is fine. An empty selection produces an error.
+Omitting `--range` processes all retained frames. Use `-r 25 25 1` for frame 25 alone or `-r 0 1000 10` for every tenth frame through frame 1000. The range requires `0 ≤ START ≤ STOP` and `STEP > 0`. A stop beyond the last frame is fine. An empty selection produces an error.
 
-Choose one [report](output-formats.md) per run. Use the default compact table for a time series, `--csv` for geometry and rejection reasons, `--summary` for word frequencies, `--defects` for rings, `--atoms`, `--motifs` or `--klein` for annotations, `--check-outer` to compare atom counts, or `--four-outer-xyz` to extract affected snapshots.
+The default [compact table](output-formats.md#compact-table) records the rims at each selected timestep. The [XYZ export](output-formats.md#four-outer-xyz-export) includes both the raw and reconstructed times when available.
 
 ## Frames and restarts
 
-**Duplicate detection runs before selection.** A restart copy consumes no frame index. The clock still observes retained frames skipped by a range or stride.
+**Duplicate detection runs before selection.** A restart copy consumes no frame index. The clock still observes retained frames skipped by the range.
 
 1. When both adjacent snapshots have timestamps, compare their geometry only if the new raw timestep is equal to or smaller than the preceding one. This applies within a file and at file boundaries. Identical snapshots at increasing times are retained.
 2. When either timestamp is absent, compare only at a file join. Identical untimed frames within one file remain separate observations.
@@ -55,7 +53,7 @@ For a fixed geometry, the [timeline test](../tests/timeline.rs) gives the follow
 | 3 | — | — | Repeated snapshot |
 | 7 | 4 | 124 | Interval of 4 |
 
-For this input, `--stride 2` selects frames 0, 2 and 4. The compact table shows times 100, 117 and 124. Detailed CSV rows show the raw times 100, 117 and 7. A missing raw time is an empty field. These are simulation steps. Conversion to physical time depends on the integration timestep used in the simulation.
+For this input, `-r 0 4 2` selects frames 0, 2 and 4. The compact table shows times 100, 117 and 124. The corresponding raw times in `Frame::timestep` are 100, 117 and 7. These are simulation steps. Conversion to physical time depends on the integration timestep used in the simulation.
 
 ## XYZ and extended XYZ
 
@@ -107,19 +105,18 @@ Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply le
 
 ```sh
 target/release/edge-analysis --sequence 00101
-target/release/edge-analysis --sequence 00101 --motifs
 ```
 
 Use digits 0 through 5 without the compact table's `>` prefix. The classifier preserves the supplied starting point. The word must have a nonzero lattice translation, one to five exposed sides per step and zero net turn. See [the method](method.md#encoding-the-rim) for these tests.
 
-`--sequence` accepts `--atoms` (the default), `--motifs` and `-o`. It needs no trajectory. The word alone cannot establish physical validity, detect interface defects or identify attached carbons.
+The [position table](output-formats.md#sequence-output) goes to standard output or a path given by `-o`. Trajectory options cannot be combined with `--sequence`. The word alone cannot establish physical validity, detect interface defects or identify attached carbons.
 
 ## Diagnostics and file handling
 
-Counts and diagnostics go to standard error. A rejected rim or an unresolved frame is a reported outcome. Inspect `--csv` for its [status](output-formats.md#status-values). Parsing and I/O errors, invalid arguments, empty selections and failed outer-count checks return a nonzero exit status.
+Counts and diagnostics go to standard error. A rejected rim or an unresolved frame has `valid=0` in the compact table. For individual rejection reasons, see the [Rust analysis results](output-formats.md#rust-analysis-results). Parsing and I/O errors, invalid arguments and empty selections return a nonzero exit status.
 
 For ordinary files, `-o` stages the report in the destination directory and replaces the destination only on success. An input file cannot also be the output. Standard output and streams can contain partial results if a later record fails.
 
-Large regular files can be processed in parallel. Reports retain input order. For validation of every atom row, run without a selector. A bounded selection can stop before the rest of the input, and workers can skip decoding unselected LAMMPS rows.
+Large regular files can be processed in parallel. Reports retain input order. For validation of every atom row, run without `--range`. A bounded selection can stop before the rest of the input, and workers can skip decoding unselected LAMMPS rows.
 
 Rust callers can chain files by passing `frames.timeline()` from the previous reader to `Frames::new(reader).with_timeline(...)`. Read `Frame::timestep` for raw time and `frames.timeline().last()` for continuous time. See the [library documentation](../src/lib.rs) for a complete analysis loop.

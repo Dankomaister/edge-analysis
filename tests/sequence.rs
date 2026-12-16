@@ -192,31 +192,11 @@ fn sequence_command_keeps_supplied_cut_and_has_no_row_ids() {
             "3,1,0,1,2,A,2,2\n",
         )
     );
-    for (args, groups) in [
-        (
-            ["--sequence", "10", "--motifs"],
-            "1,anti_armchair_pair,3,2,0 1\n2,armchair_pair,2,2,2 3\n",
-        ),
-        (
-            ["--motifs", "--sequence", "01"],
-            "1,armchair_pair,2,2,1 2\n2,anti_armchair_pair,3,2,3 0\n",
-        ),
-    ] {
-        let out = run(&args);
-        assert!(out.status.success());
-        assert_eq!(
-            String::from_utf8(out.stdout).unwrap(),
-            format!("motif,motif_type,mesh_degree,atom_count,positions\n{groups}")
-        );
-    }
     for args in [
         &["--sequence", ""][..],
         &["--sequence", "006"],
         &["--sequence", "0123450"],
-        &["--sequence", "0123450", "--motifs"],
-        &["--sequence", "10", "--summary"],
         &["--sequence", "10", "dump.xyz"],
-        &["--frame", "0", "--sequence", "10"],
     ] {
         let out = run(args);
         assert!(!out.status.success() && out.stdout.is_empty());
