@@ -155,12 +155,7 @@ fn xyz_and_native_dumps_produce_identical_reports() {
             writeln!(dump, "{} {z} {} 0 {x} {y}", count - j, atom.species).unwrap();
         }
     }
-    for args in [
-        &[][..],
-        &["-r", "1,1,1"],
-        &["--range", "0", "3", "2"],
-        &["--four-outer-xyz"],
-    ] {
+    for args in [&[][..], &["-r", "1,1,1"], &["--range", "0", "3", "2"]] {
         let reference = cli(xyz, args);
         assert!(reference.lines().count() > 1, "{args:?}");
         assert_eq!(cli(&dump, args), reference, "{args:?}");

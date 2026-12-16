@@ -77,7 +77,7 @@ An outer atom is a [Klein site](../src/rim/sites.rs) if it has a Z/A/H label and
 - The method assumes a finite, locally honeycomb tube with an identifiable outside. The cutoff and interpretation of chordless six-rings as faces are modeling choices. Inspect representative frames and check sensitivity to the cutoff on new simulations.
 - Strong distortion, collapse, missing rings and overcoordination can change the inferred boundary or prevent a result. The program does not complete missing rings, fit a global tube axis or enforce constant chirality across frames.
 - The interface test is local to recognized candidate loops. A buried wall defect or a detached ring can escape this test. Damage that destroys the loop can leave no qualifying rim or cause a mesh error.
-- Only exposed hexagons contribute to the inferred word. A lattice sum alone does not establish a realizable boundary. Direct word input cannot check coordinates or attachments.
+- Only exposed hexagons contribute to the inferred word. A lattice sum alone does not establish a realizable boundary. The Rust function `classify_atoms` works from the word alone, without coordinates or attachment information.
 - The library method `Edge::geometry` calculates ideal tube dimensions from $(n,m)$ and a supplied bond length. The MD structure can be strained.
 
 ## Verification
@@ -93,7 +93,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 lake build
 ```
 
-The [tube tests](../tests/tubes.rs) cover chiralities, reflections, rotations, wrapping, attachments and defects. [Trajectory tests](../tests/trajectory.rs) compare the complete compact report and verify XYZ exports. [Annotation tests](../tests/annotations.rs) cross-check the counts against individual atoms. [Timeline](../tests/timeline.rs), [CLI](../tests/cli.rs), [LAMMPS](../tests/lammps.rs) and [parallel](../tests/parallel.rs) tests check parser behavior, restart copies, continuous time, global selection and output order.
+The [tube tests](../tests/tubes.rs) cover chiralities, reflections, rotations, wrapping, attachments and defects. [Trajectory tests](../tests/trajectory.rs) compare the complete compact report and check which rim is rejected for a pentagon or four consecutive outer atoms. [Annotation tests](../tests/annotations.rs) cross-check the counts against individual atoms. [Timeline](../tests/timeline.rs), [CLI](../tests/cli.rs), [LAMMPS](../tests/lammps.rs) and [parallel](../tests/parallel.rs) tests check parser behavior, restart copies, continuous time, global selection and output order.
 
 The Lean files state results about the mathematical model under explicit hypotheses.
 

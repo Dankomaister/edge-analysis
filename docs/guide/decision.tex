@@ -30,7 +30,7 @@
 \sub{What remains available for an invalid rim}
 An interface defect preserves the ring lists. Five exposed sides of one hexagon give four consecutive outer atoms. In that case \code{Rim::FourOuter} stores the atom rows for each such group. Four consecutive inner atoms are allowed.
 
-The default report can retain a diagnostic word (\guidepage{report}). For both types of invalid rim the report shows \code{valid=0}, \code{string=None} and six zero atom counts.
+The report can retain a diagnostic word (\guidepage{report}). For both types of invalid rim the report shows \code{valid=0}, \code{string=None} and six zero atom counts.
 
 \sub{When the whole frame is unresolved}
 If no loop qualifies, the compact table gives one placeholder row with \code{valid=0}. A structural error propagates through \code{analyze} and replaces all rim results for this frame. For example, \code{nonmanifold_hexagons} can mean the exposed bonds branch, making a unique walk impossible.

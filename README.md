@@ -38,8 +38,6 @@ The first rim has five zigzag sites (`Z`) and one protruding hexagon (`H`). The 
 ```sh
 target/release/edge-analysis -i trajectory.xyz -o edges.txt
 target/release/edge-analysis -i part1.dump part2.dump -r 0 1000 10
-target/release/edge-analysis -i trajectory.xyz --four-outer-xyz -o four-outer.xyz
-target/release/edge-analysis --sequence 00101
 ```
 
 Input files form one timeline. The reader removes duplicate restart snapshots before numbering frames and reconstructs continuous timesteps. Use `-r START STOP STEP` to select retained frames. The stop is inclusive. See [frame selection and restarts](docs/usage.md#frames-and-restarts) for the exact rules.

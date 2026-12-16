@@ -9,7 +9,6 @@ use edge_analysis::{
     classify_atoms, classify_motifs,
     lattice::Edge,
 };
-use std::process::Command;
 
 fn labels(word: &str) -> Vec<u8> {
     word.bytes().map(|b| b - b'0').collect()
@@ -169,36 +168,5 @@ fn reject_words_without_an_exposed_zero_turn_tube_walk() {
         assert!(Edge::from_labels(&labels(word)).is_some());
         assert!(classify_atoms(&labels(word)).is_none());
         assert!(classify_motifs(&labels(word)).is_none());
-    }
-}
-
-#[test]
-fn sequence_command_keeps_supplied_cut_and_has_no_row_ids() {
-    let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
-            .args(args)
-            .output()
-            .unwrap()
-    };
-    let out = run(&["--sequence", "10"]);
-    assert!(out.status.success());
-    assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
-        concat!(
-            "position,step,direction,next_direction,mesh_degree,atom_type,partner_positions,motif\n",
-            "0,0,1,0,3,,1,1\n",
-            "1,1,0,1,3,,0,1\n",
-            "2,1,0,1,2,A,3,2\n",
-            "3,1,0,1,2,A,2,2\n",
-        )
-    );
-    for args in [
-        &["--sequence", ""][..],
-        &["--sequence", "006"],
-        &["--sequence", "0123450"],
-        &["--sequence", "10", "dump.xyz"],
-    ] {
-        let out = run(args);
-        assert!(!out.status.success() && out.stdout.is_empty());
     }
 }

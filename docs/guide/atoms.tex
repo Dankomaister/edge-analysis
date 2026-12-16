@@ -52,14 +52,14 @@ At the start of a run the two faces share a third bond into the wall. Within the
  1&Zigzag site&\code{Z}&Anti-zigzag site\\
  2&Armchair pair&\code{A}&Anti-armchair pair\\
  3&Protruding hexagon&\code{H}&Recessed hexagon\\
- 4 or more&Invalid in trajectories&\code{other} in \code{--sequence}&Longer threefold group\\
+ 4 or more&Invalid in trajectories&\code{AtomType::Other}&Longer threefold group\\
  \bottomrule
 \end{tabular*}
 \endgroup
 
 Start a group each time the degree changes, including across the cyclic cut. A circle turns $60^\circ$ clockwise and a square $60^\circ$ counterclockwise on the ideal sheet (\code{perimeter_turns}). Each degree occurs $L$ times (\code{degree_counts}).
 \vfill
-\takeaway{Reading the position table.}{The \code{atom_type} field is blank for inner edge atoms. Their positions, motifs and partners remain available. A valid rim has $L$ outer and $L$ inner edge atoms (\code{label_counts}).}
+\takeaway{Inner edge atoms.}{In Rust, \code{AtomSite::kind} is \code{None} for inner atoms. Their positions, motifs and partners remain available. A valid rim has $L$ outer and $L$ inner edge atoms (\code{label_counts}).}
 
 \chapterpage{ATOMS AND BONDS}{src/atoms.rs\enspace $\cdot$\enspace src/motifs.rs\qquad proofs/AtomTypes.lean\enspace $\cdot$\enspace proofs/Motifs.lean}{One hexagon, three outer edge atoms}{pairs}
 \lead{In frame 23, rows 208, 294 and 150 all carry the label H. Together they form one \code{protruding_hexagon} motif, number 21 on this rim.}
@@ -106,14 +106,16 @@ Count each bond once, including the closing bond. A run contains $k_j-1$ consecu
 \]
 Their difference is $\sum_j(k_j-2)=0$ because $\sum_j k_j=2L$ (\code{equal_pairs}). Frame 23 has five bonds of each kind. Three armchair pairs contribute three 2--2 bonds and one protrusion contributes two more. Five anti-armchair pairs give all five 3--3 bonds.
 
-\sub{Recover the partners from a word}
+\sub{Recover the partners in Rust}
 \begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
 \begin{verbatim}
-target/release/edge-analysis --sequence 00011000110010211
+let word = [0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 2, 1, 1];
+let sites = edge_analysis::classify_atoms(&word).unwrap();
+assert_eq!(sites[28].partners, [Some(27), Some(29)]);
 \end{verbatim}
 \endgroup
-The command keeps the supplied cut. Positions and steps start at zero. In the output, position 28 has \word{27 29} in \code{partner_positions}. All three positions belong to motif 21.
+The classifier keeps the supplied cut. Positions and motif indices start at zero in Rust. Positions 27, 28 and 29 have motif index 20, shown as motif 21 in this guide.
 
-The trajectory supplies the row numbers. In Rust, \code{Analysis::rim_atoms} maps positions 27, 28 and 29 to rows 208, 294 and 150. XYZ rows start at one and include Fe.
+With the trajectory, \code{Analysis::rim_atoms} maps these positions to rows 208, 294 and 150. XYZ rows start at one and include Fe.
 \vfill
-\takeaway{Limits of word input.}{Supply a nonempty string of digits 0 through 5. Each recovered run must have 1 to 5 sides, the total turn must vanish and the lattice translation must be nonzero. These checks do not establish that the path can be embedded without self-intersections.}
+\takeaway{Limits of the classifier.}{Supply a nonempty slice of labels from 0 to 5. Each recovered run must have 1 to 5 sides, the total turn must vanish and the lattice translation must be nonzero. These checks do not establish that the path can be embedded without self-intersections.}

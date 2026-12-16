@@ -1,6 +1,5 @@
 //! Space-separated records use continuous timesteps and retain provisional words.
-use super::Snapshot;
-use edge_analysis::EdgeReport;
+use edge_analysis::{Analysis, EdgeReport};
 use std::io::{self, Write};
 
 pub(crate) const TABLE_HEADER: &str = "# timestep        configuration               string chirality tube_size length N_A N_Z N_H N_kA N_kZ N_kH valid";
@@ -31,29 +30,28 @@ fn write_report(out: &mut impl Write, timestep: i128, report: &EdgeReport<'_>) -
     )
 }
 
-impl Snapshot<'_> {
-    pub fn write_table(&self, out: &mut impl Write) -> io::Result<()> {
-        match &self.analysis {
-            Ok(data) if !data.rims.is_empty() => {
-                for i in 0..data.rims.len() {
-                    let report = data.edge_report(i).ok_or_else(|| {
-                        io::Error::other(format!(
-                            "inconsistent perimeter in frame {}, rim {}",
-                            self.index,
-                            i + 1
-                        ))
-                    })?;
-                    write_report(out, self.timestep, &report)?;
-                }
-            }
-            result => {
-                let missing = EdgeReport {
-                    tube_size: result.as_ref().map_or(0, |data| data.tube_size()),
-                    ..EdgeReport::default()
-                };
-                write_report(out, self.timestep, &missing)?;
-            }
-        }
-        Ok(())
+pub(crate) fn write_frame(
+    out: &mut impl Write,
+    index: usize,
+    timestep: i128,
+    analysis: Option<&Analysis>,
+) -> io::Result<()> {
+    // Keep a row for unresolved frames, including a known tube size if available.
+    let Some(data) = analysis.filter(|data| !data.rims.is_empty()) else {
+        let missing = EdgeReport {
+            tube_size: analysis.map_or(0, Analysis::tube_size),
+            ..EdgeReport::default()
+        };
+        return write_report(out, timestep, &missing);
+    };
+    for i in 0..data.rims.len() {
+        let report = data.edge_report(i).ok_or_else(|| {
+            io::Error::other(format!(
+                "inconsistent perimeter in frame {index}, rim {}",
+                i + 1
+            ))
+        })?;
+        write_report(out, timestep, &report)?;
     }
+    Ok(())
 }

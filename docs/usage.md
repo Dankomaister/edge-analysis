@@ -8,10 +8,9 @@ Build with `cargo build --release --locked`. The following commands run from the
 target/release/edge-analysis --help
 target/release/edge-analysis -i tests/fixtures/rims.xyz -r 0 3 2
 target/release/edge-analysis tests/fixtures/rims.xyz -r 1 1 1 -o edges.txt
-target/release/edge-analysis -i tests/fixtures/rims.xyz --four-outer-xyz -o four-outer.xyz
 ```
 
-The first range selects both ends of frames 0 and 2. The second writes both ends of frame 1 to `edges.txt`. The XYZ export contains frame 2 once, including its intact opposite end.
+The first range selects both ends of frames 0 and 2. The second writes both ends of frame 1 to `edges.txt`.
 
 ## Inputs and options
 
@@ -23,13 +22,11 @@ Pass a single path or use `-i FILE...` (`--input`) for a list in chronological o
 | `-r START STOP STEP`, `--range` | Select START, START + STEP, … through **inclusive** STOP. `-r 0,3,2` also works. |
 | `-t N`, `--threads N` | Set a positive worker count. Defaults to all available CPUs. Use `-t 1` to read serially. |
 | `-c R`, `--cutoff R` | Infer a C–C bond at a minimum-image distance strictly below R in Å. Default 1.85. |
-| `--four-outer-xyz` | Export each selected snapshot with four consecutive outer atoms on a rim once, in XYZ format. |
-| `--sequence WORD` | Classify the boundary positions of a lattice word without reading a trajectory. |
 | `-h`, `--help`, `-V`, `--version` | Show a short option list, detailed help or the program version. |
 
 Omitting `--range` processes all retained frames. Use `-r 25 25 1` for frame 25 alone or `-r 0 1000 10` for every tenth frame through frame 1000. The range requires `0 ≤ START ≤ STOP` and `STEP > 0`. A stop beyond the last frame is fine. An empty selection produces an error.
 
-The default [compact table](output-formats.md#compact-table) records the rims at each selected timestep. The [XYZ export](output-formats.md#four-outer-xyz-export) includes both the raw and reconstructed times when available.
+The [compact table](output-formats.md#compact-table) records the rims at each selected timestep.
 
 ## Frames and restarts
 
@@ -39,7 +36,7 @@ The default [compact table](output-formats.md#compact-table) records the rims at
 2. When either timestamp is absent, compare only at a file join. Identical untimed frames within one file remain separate observations.
 3. Drop the new snapshot only for an exact match of the periodic cell and the full collection of species and parsed Cartesian coordinates, including multiplicities. Row order and auxiliary data may change. Motion of even one non-carbon atom counts as a change. The comparison uses no tolerance or periodic rewrapping.
 
-The default report uses **continuous timesteps**. A first dated snapshot starts at its raw timestep. An untimed first snapshot starts at zero. The reader adds an offset to subsequent raw times. If that would fail to advance the clock, it advances by the previous positive interval (initially one) and adjusts the offset. An untimed snapshot also advances by that interval. A dropped copy with a timestamp anchors its raw time to the last retained instant, so the sampling interval after a restart can change.
+The report uses **continuous timesteps**. A first dated snapshot starts at its raw timestep. An untimed first snapshot starts at zero. The reader adds an offset to subsequent raw times. If that would fail to advance the clock, it advances by the previous positive interval (initially one) and adjusts the offset. An untimed snapshot also advances by that interval. A dropped copy with a timestamp anchors its raw time to the last retained instant, so the sampling interval after a restart can change.
 
 For a fixed geometry, the [timeline test](../tests/timeline.rs) gives the following sequence.
 
@@ -99,17 +96,7 @@ The `element` column is required. Numeric atom types alone do not identify carbo
 | `xs ys zs` | Scaled coordinates |
 | `xsu ysu zsu` | Scaled unwrapped coordinates |
 
-Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply lengths in Å. Atom rows must match the declared column count. The analyzer ignores IDs, velocities and other unused columns. A reported atom row is its one-based position in the snapshot, which can change if the dump reorders atoms.
-
-## Classify a lattice word
-
-```sh
-target/release/edge-analysis --sequence 00101
-```
-
-Use digits 0 through 5 without the compact table's `>` prefix. The classifier preserves the supplied starting point. The word must have a nonzero lattice translation, one to five exposed sides per step and zero net turn. See [the method](method.md#encoding-the-rim) for these tests.
-
-The [position table](output-formats.md#sequence-output) goes to standard output or a path given by `-o`. Trajectory options cannot be combined with `--sequence`. The word alone cannot establish physical validity, detect interface defects or identify attached carbons.
+Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply lengths in Å. Atom rows must match the declared column count. The analyzer ignores IDs, velocities and other unused columns. In the Rust library, an atom row is its one-based position in the snapshot, which can change if the dump reorders atoms.
 
 ## Diagnostics and file handling
 

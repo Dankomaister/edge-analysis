@@ -1,4 +1,4 @@
-\chapterpage{TRAJECTORY OUTPUT}{src/rim/report.rs\enspace $\cdot$\enspace src/output/table.rs\enspace $\cdot$\enspace proofs/EdgeReport.lean}{Read the space-separated report}{report}
+\chapterpage{TRAJECTORY OUTPUT}{src/rim/report.rs\enspace $\cdot$\enspace src/output.rs\enspace $\cdot$\enspace proofs/EdgeReport.lean}{Read the space-separated report}{report}
 \lead{Each letter in \code{string} represents one physical outer motif. The six count columns measure individual atoms. Frame 586 of \code{dump.xyz} shows why that distinction matters.}
 
 \sub{One record, shown in two parts}
@@ -39,7 +39,7 @@ An exposed run with $k$ sides starts with one inner atom. The other $k-1$ atoms 
 \[
   \text{length}=2\,\#\mathrm A+\#\mathrm Z+3\,\#\mathrm H=10+4+3=17.
 \]
-A rim with four successive outer atoms retains a diagnostic word. Use \mbox{\code{--four-outer-xyz -o path.xyz}} to export full snapshots. The comment gives the global index after filtering (\code{frame}), the original index within the source file (\code{local_frame}) and the four atom rows (\code{outer_rows}). The export includes every species in the original row order.
+In frame 2 of \code{tests/fixtures/rims.xyz}, four consecutive outer atoms invalidate one rim. At timestep 120 its row shows a provisional word and \code{string=None}. The opposite rim is valid and has five armchair pairs, so its string is \code{AAAAA} and \code{N_A} is 10.
 
 \sub{Which carbons belong to the tube?}
 The code selects the largest carbon block containing a hexagon that stays connected after any one vertex is removed. This includes fused cap and interface rings. A triangle that hangs from one site through a single bond contributes no additional tube atoms. The original site remains part of the tube.

@@ -239,7 +239,6 @@ type Job = (Batch, mpsc::Sender<Batch>);
 
 pub(super) fn run(
     mut file: File,
-    path: &std::path::Path,
     size: u64,
     timeline: Timeline,
     opts: &Options,
@@ -266,7 +265,7 @@ pub(super) fn run(
         let send = send;
         for _ in 0..workers {
             thread::Builder::new().spawn_scoped(scope, || {
-                let mut worker = Worker::new(path, file_start);
+                let mut worker = Worker::default();
                 loop {
                     let job = jobs.lock().unwrap().recv();
                     let Ok((mut batch, reply)) = job else { break };
@@ -336,7 +335,7 @@ pub(super) fn run(
         file.seek(io::SeekFrom::Start(offset))?;
         let frames = Frames::with_line_offset(BufReader::new(file), line, splitter.format)
             .with_timeline(splitter.timeline);
-        return Worker::new(path, file_start).consume(frames, opts, out, stats);
+        return Worker::default().consume(frames, opts, out, stats);
     }
     Ok(splitter.timeline)
 }

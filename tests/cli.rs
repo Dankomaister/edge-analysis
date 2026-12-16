@@ -161,15 +161,13 @@ fn stop_before_a_malformed_frame() {
 }
 
 #[test]
-fn output_redirects_the_entire_table_including_sequence_mode() {
+fn output_redirects_the_entire_table() {
     let case = Case::new();
-    for (args, option) in [
-        (&["-i", "dump.xyz", "next"][..], "-o"),
-        (&["--sequence", "00101"], "--output"),
-    ] {
-        let expected = case.run(args, true);
-        assert!(expected.lines().count() > 1);
-        let stdout = case.run(&[args, &[option, "table"]].concat(), true);
+    let args = ["-i", "dump.xyz", "next"];
+    let expected = case.run(&args, true);
+    assert!(expected.lines().count() > 1);
+    for option in ["-o", "--output"] {
+        let stdout = case.run(&[&args[..], &[option, "table"]].concat(), true);
         assert!(stdout.is_empty());
         assert_eq!(fs::read_to_string(case.0.join("table")).unwrap(), expected);
     }
@@ -232,15 +230,7 @@ fn removed_options_are_unknown_and_absent_from_help() {
     let long = case.run(&["--help"], true);
     for help in [&short, &long] {
         assert!(!help.contains("Detailed CSV reports"));
-        for flag in [
-            "--input",
-            "--output",
-            "--range",
-            "--threads",
-            "--cutoff",
-            "--sequence",
-            "--four-outer-xyz",
-        ] {
+        for flag in ["--input", "--output", "--range", "--threads", "--cutoff"] {
             assert!(help.contains(flag), "missing {flag}");
         }
     }
@@ -255,6 +245,8 @@ fn removed_options_are_unknown_and_absent_from_help() {
         &["--klein"],
         &["--motifs"],
         &["--check-outer"],
+        &["--sequence", "00101"],
+        &["--four-outer-xyz"],
     ] {
         let flag = args[0];
         assert!(!short.contains(flag) && !long.contains(flag));
@@ -283,11 +275,6 @@ fn reject_missing_conflicting_and_invalid_arguments() {
         &["-r", "0", "3", "0"],
         &["--range", "0,3,-1"],
         &["-r", "2,1,1"],
-        &["--sequence", "00101", "-i", "dump.xyz"],
-        &["--sequence", "00101", "-r", "0,1,1"],
-        &["--sequence", "00101", "--threads", "1"],
-        &["--sequence", "00101", "--cutoff", "1.85"],
-        &["--sequence", "00101", "--four-outer-xyz"],
         &["-r", "3,3,1"],
         &["--unknown"],
         &["-t", "0"],
@@ -391,30 +378,17 @@ fn restart_across_formats_keeps_first_copy_and_new_sampling_interval() {
 }
 
 #[test]
-fn four_outer_export_tracks_retained_and_source_indices_across_restarts() {
+fn consecutive_restart_copies_do_not_consume_range_indices() {
     let case = Case::new();
-    let fixture = include_str!("fixtures/rims.xyz");
-    fs::write(case.0.join("fixture"), fixture).unwrap();
-    let snapshot = case.run(&["fixture", "--four-outer-xyz"], true);
-    let at = |step| snapshot.replace(" timestep=120", &format!(" timestep={step}"));
-    // Two copies at zero duplicate the last frame of the first file.
+    let at = |step| format!("1\ntimestep={step}\nC 1 1 1\n");
     fs::write(case.0.join("first"), at(120)).unwrap();
+    // Two copies at zero duplicate the last frame of the first file.
     fs::write(case.0.join("second"), at(0) + &at(0) + &at(5)).unwrap();
-    let selected = case.run(
-        &[
-            "-i",
-            "first",
-            "second",
-            "--range",
-            "1,1,1",
-            "--four-outer-xyz",
-        ],
-        true,
-    );
-    let comment = selected.lines().nth(1).unwrap();
-    assert!(
-        comment
-            .contains("source=\"second\" frame=1 local_frame=2 continuous_timestep=125 timestep=5")
-    );
-    assert_eq!(selected.lines().count(), snapshot.lines().count());
+    let selected = case.run(&["-i", "first", "second", "--range", "1,1,1"], true);
+    let times: Vec<_> = selected
+        .lines()
+        .skip(1)
+        .map(|s| s.split_whitespace().next().unwrap())
+        .collect();
+    assert_eq!(times, ["125"]);
 }

@@ -73,7 +73,7 @@ fn lammps_varying_counts_and_global_error_lines() {
 }
 
 #[test]
-fn parallel_modes_match_serial_on_sampled_rims() {
+fn parallel_matches_serial_on_sampled_rims() {
     // Padding pushes each frame into a separate batch without making
     // the debug test analyze hundreds of identical nanotubes.
     let sample = include_str!("fixtures/rims.xyz")
@@ -81,12 +81,7 @@ fn parallel_modes_match_serial_on_sampled_rims() {
         .repeat(2);
     compare(sample.as_bytes(), &[], true);
     compare(sample.as_bytes(), &["-r", "0,99,3"], true);
-    compare(sample.as_bytes(), &["--four-outer-xyz"], true);
-    compare(
-        sample.as_bytes(),
-        &["--four-outer-xyz", "-r", "2,6,4"],
-        true,
-    );
+    compare(sample.as_bytes(), &["-r", "2,6,4"], true);
 }
 
 #[test]

@@ -1,5 +1,5 @@
 \chapterpage{TRAJECTORY INPUT}{src/trajectory/lammps.rs\enspace $\cdot$\enspace src/trajectory/timeline.rs\enspace $\cdot$\enspace tests/timeline.rs}{LAMMPS and continuous time}{lammps}
-\lead{The default report follows a continuous clock across files. In Rust, \code{Frame::timestep} keeps the original value when available.}
+\lead{The report follows a continuous clock across files. In Rust, \code{Frame::timestep} keeps the original value when available.}
 
 \sub{Read the snapshot header}
 \code{ITEM: TIMESTEP} on the first nonempty line selects the LAMMPS reader. The count, cell and columns can change between snapshots.

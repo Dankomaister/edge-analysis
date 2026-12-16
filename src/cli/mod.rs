@@ -1,23 +1,12 @@
 //! Keep the destination intact until the entire report succeeds.
 mod options;
 
-use crate::{output, pipeline};
+use crate::pipeline;
 pub(crate) use options::Options;
 use std::error::Error;
 use std::fs::{self, File};
-use std::io::{self, BufWriter, Write};
+use std::io;
 use std::path::Path;
-
-fn report(opts: &Options, writer: &mut dyn Write) -> Result<(), Box<dyn Error>> {
-    let mut out = BufWriter::new(writer);
-    if let Some(word) = &opts.sequence {
-        output::write_sequence(&mut out, word)?;
-        out.flush()?;
-        Ok(())
-    } else {
-        pipeline::run(opts, &mut out)
-    }
-}
 
 // Compare file identities on Unix so symlinks and hard links are covered.
 fn same_file(input: &Path, output: &Path) -> io::Result<bool> {
@@ -37,7 +26,7 @@ fn same_file(input: &Path, output: &Path) -> io::Result<bool> {
 pub(crate) fn run() -> Result<(), Box<dyn Error>> {
     let opts = Options::parse();
     let Some(path) = &opts.destination else {
-        return report(&opts, &mut io::stdout().lock());
+        return pipeline::run(&opts, &mut io::stdout().lock());
     };
     if path.try_exists()? {
         for input in &opts.inputs {
@@ -47,14 +36,14 @@ pub(crate) fn run() -> Result<(), Box<dyn Error>> {
         }
         // Streams and devices such as /dev/null cannot be replaced by rename.
         if !path.metadata()?.is_file() {
-            return report(&opts, &mut File::options().write(true).open(path)?);
+            return pipeline::run(&opts, &mut File::options().write(true).open(path)?);
         }
     }
     // A parse error in a later trajectory must not leave a partial table
     // under the requested name. Stage the report on the same filesystem.
     let tmp = path.with_file_name(format!(".edge-analysis-{}.tmp", std::process::id()));
     let mut file = File::create_new(&tmp).map_err(|e| format!("{}: {e}", path.display()))?;
-    let result = report(&opts, &mut file);
+    let result = pipeline::run(&opts, &mut file);
     drop(file);
     let result = result.and_then(|()| {
         fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()).into())

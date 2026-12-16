@@ -13,7 +13,7 @@
 | 19–20 | Test coverage, Lean proofs and command-line options |
 | 21–22 | LAMMPS input, duplicates, continuous time and the compact report |
 
-The numbered MD frames illustrate a research trajectory. Its coordinates are not distributed. The commands in the guide use the [synthetic test structures](../../tests/fixtures/) or direct lattice words and run from the repository root.
+The numbered MD frames illustrate a research trajectory. Its coordinates are not distributed. Run the command-line examples from the repository root with the [synthetic test structures](../../tests/fixtures/).
 
 ## Rebuild the PDF
 

@@ -53,7 +53,7 @@ Start a motif at each change of mesh degree around the full cycle. A hexagon wit
 \bottomrule
 \end{tabular*}
 \endgroup
-\figcap{FRAME 23}{Inner atoms have an empty \code{atom_type} field in the position table. This rim has no recessed hexagons. For diagnosis, \code{--sequence} still labels a group of four outer atoms \code{other}.}
+\figcap{FRAME 23}{The 17 inner atoms form seven isolated sites and five pairs. Their atom labels are blank. This rim has no recessed hexagons.}
 
 \sub{Check the outer edge atom count in frame 23}
 Select \code{mesh_degree} 2. The sizes sum to the word length $L$ (\code{equal_totals}).
@@ -109,9 +109,9 @@ Exchanging degrees 2 and 3 relates the two forms. Including their flanking atoms
   \qquad\qquad
   \underbrace{3\,\vert\,\textcolor{Teal}{2\;2\;2}\,\vert\,3}_{\text{protruding hexagon (H)}} .
 \]
-Only the three positions inside the bars belong to each motif. Row 338 belongs to motif 18 and has an empty \code{atom_type}. Row 314 belongs to motif 19 and carries H.
+Only the three positions inside the bars belong to each motif. Row 338 belongs to motif 18 and has no atom label. Row 314 belongs to motif 19 and carries H.
 
 \sub{Keep the group intact across the cut}
-Rust starts at a degree change, scans the cycle and restores the original position order for \code{--sequence}. In frame 639, positions \word{32 33 0} form one recessed hexagon. Rows \word{333 352 350} all have motif number 20 and blank atom labels.
+\code{Edge::atom_sites} starts at a degree change, scans the cycle and restores the original position order. In frame 639, positions \word{32 33 0} form one recessed hexagon. Rows \word{333 352 350} all have motif number 20 and blank atom labels.
 \vfill
 \takeaway{One atom, one assignment.}{For distinct boundary rows, \code{row_once} proves one assignment per row. Tests verify that no XYZ row occurs in two motifs within a frame.}

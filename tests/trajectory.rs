@@ -55,24 +55,16 @@ fn unresolved_frame_has_one_placeholder() {
 }
 
 #[test]
-fn four_outer_export_keeps_all_species_row_order_and_metadata() {
-    let exported = report(&["--four-outer-xyz"]);
-    let comment = exported.lines().nth(1).unwrap();
-    assert!(comment.contains("frame=2 local_frame=2 continuous_timestep=120 timestep=120"));
-    assert!(comment.ends_with("outer_rows=\"72 73 74 75\""));
-    let expected = Frames::new(include_bytes!("fixtures/rims.xyz").as_slice())
+fn four_outer_atoms_invalidate_only_their_own_rim() {
+    let frame = Frames::new(include_bytes!("fixtures/rims.xyz").as_slice())
         .next_after(2)
         .unwrap()
         .unwrap();
-    let mut frames = Frames::new(exported.as_bytes());
-    let actual = frames.next().unwrap().unwrap();
-    assert!(frames.next().is_none());
-    assert_eq!(actual.timestep, expected.timestep);
-    assert_eq!(actual.cell, expected.cell);
-    assert_eq!(actual.atoms, expected.atoms);
-    assert!(matches!(
-        analyze(&actual, 1.85).unwrap().rims.as_slice(),
-        [Rim::FourOuter { .. }, Rim::Valid { .. }]
-    ));
-    assert!(report(&["--four-outer-xyz", "-r", "0,0,1"]).is_empty());
+    let data = analyze(&frame, 1.85).unwrap();
+    let [Rim::FourOuter { groups }, Rim::Valid { .. }] = data.rims.as_slice() else {
+        panic!("expected four outer atoms and an intact opposite end");
+    };
+    assert_eq!(groups, &[[72, 73, 74, 75]]);
+    assert!(!data.edge_report(0).unwrap().valid());
+    assert!(data.edge_report(1).unwrap().valid());
 }
