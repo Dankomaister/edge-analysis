@@ -74,9 +74,9 @@ target/release/edge-analysis -i growth.dump --align --unwrap --precision 8 -o ru
 
 The first command writes `run1-unwrapped.xyz` and `run1-unwrapped-bonds.dump` alongside the two reports. The second writes the same outputs with the `run2-` prefix and adds `run2-aligned.xyz` from the same alignment. Both commands analyze the original structure and round the coordinates only when writing each file.
 
-Each selected frame contains **exactly `tube_size` carbons**, once each in input order. This includes the backbone, cap and every attached branch. Fe and disconnected carbon clusters are excluded. There is one snapshot per frame even when the report has two rims. A frame with `tube_size=0` has an empty atom list.
+Each selected frame begins with **exactly `tube_size` carbons**, once each in input order. This includes the backbone, cap and every attached branch. Fe and disconnected carbon clusters are excluded. The XYZ count also includes the [`X` markers](#reconstructed-edge-markers) following the carbons. There is one snapshot per frame even when the report has two rims. A frame with `tube_size=0` has an empty atom list.
 
-View the sheet along the y-axis. The x direction follows the circumference, z preserves the aligned height and y measures displacement toward the axis from the reference cylinder. The [reference radius](method.md#unrolling-the-aligned-tube) stays fixed after the first successful fit. The header records the `radius`, `Lattice` and `Origin` in ångströms. Only x is periodic, so the two edges of the sheet meet without duplicating any atoms. Along y and z the cell extends 10 Å beyond the largest absolute coordinate on each side of the origin.
+View the sheet along the y-axis. The x direction follows the circumference, z preserves the aligned height and y measures displacement toward the axis from the reference cylinder. The [reference radius](method.md#unrolling-the-aligned-tube) stays fixed after the first successful fit. The header records the `radius`, `Lattice` and `Origin` in ångströms. Only x is periodic, so the two edges of the sheet meet without duplicating any atoms. Along y and z, the cell bounds include all carbons and `X` markers plus 20 Å of vacuum on each side.
 
 The extended XYZ rows contain species, x, y, z, the original `id` if present, and three additional properties.
 
@@ -89,6 +89,14 @@ The extended XYZ rows contain species, x, y, z, the original `id` if present, an
 Use the neighbor columns to recover the original bonds. A distance cutoff on the sheet can change connectivity, especially on the cap and attached chains. Each bond appears at both endpoints. These row numbers are local to the frame. Use explicit IDs for tracking across frames.
 
 The [alignment status](#aligned-trajectory) applies to both exports. An `axis_only` frame still has a sheet, but the spin match was uncertain. For `alignment=unaligned`, the unwrapped file keeps the selected carbons together across periodic boundaries in 3D and marks the snapshot nonperiodic. Skip those frames when measuring sheet coordinates.
+
+### Reconstructed edge markers
+
+View the sheet along y and give particle type `X` a contrasting color and a smaller radius in OVITO. Each `X` marks the [reconstructed position](method.md#reconstructing-the-edge-word) of one perimeter carbon in the plane y = −2 Å. The markers follow the exposed bonds in boundary order. The last marker is one ideal C–C bond from a periodic image of the first.
+
+The header lists the reconstructed words in report order. A word of length $L$ yields $L$ inner and $L$ outer atoms. For example, `tube_size=252 edge_words=">0010100111001101"` means 252 carbon rows followed by 32 markers, for 284 XYZ rows in total. With two rims, `edge_words=">00000051 >0000000"` gives a group of 16 markers followed by a group of 14. Only valid rims that wind once around the selected tube are drawn. A frame with no such rim or no alignment has `edge_words=""`.
+
+Markers have zero in `source_row`, every `neighbors` slot and `motif`. If the input has atom IDs, markers get unique IDs within each frame. These IDs do not track physical atoms over time. The bond dump and Python modifier preserve only the C–C bonds. Filter on `source_row > 0` to keep just the carbons.
 
 ### Viewing bonds in OVITO
 

@@ -8,8 +8,11 @@ def modify(frame, data):
     if particles.count == 0:
         return
 
-    # Recover XYZ row order even when OVITO sorted particles by ID.
-    rows = np.argsort(particles["source_row"])
+    # X markers have no source row. Recover the order of the carbon rows
+    # only, even when OVITO sorted particles by ID.
+    source = np.asarray(particles["source_row"])
+    carbons = np.flatnonzero(source > 0)
+    rows = carbons[np.argsort(source[carbons])]
     neighbors = np.asarray(particles["neighbors"])[rows] - 1
     # Keep one copy of each bond and skip the zero padding (now -1).
     i, slot = np.nonzero(neighbors > np.arange(len(rows))[:, None])

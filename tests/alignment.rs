@@ -1,5 +1,5 @@
 //! Check the optional trajectory against a known tube in several orientations.
-use edge_analysis::Frames;
+use edge_analysis::{Frame, Frames, Rim, analyze};
 use std::{
     f64::consts::TAU,
     fmt::Write,
@@ -158,7 +158,8 @@ fn alignment_preserves_reports_and_follows_ids_across_blocks_and_restarts() {
 #[test]
 fn both_exports_label_only_outer_atoms_of_valid_rims() {
     let dir = directory();
-    fs::write(dir.join("dump.xyz"), include_bytes!("fixtures/rims.xyz")).unwrap();
+    let input = include_bytes!("fixtures/rims.xyz");
+    fs::write(dir.join("dump.xyz"), input).unwrap();
     run(&dir, &["--align", "--unwrap"]);
     // One-based source rows by Z, A and H. Frames 1 and 2 have one
     // rejected end. In frame 0, the H tip at 52 keeps its label even
@@ -179,7 +180,14 @@ fn both_exports_label_only_outer_atoms_of_valid_rims() {
             &[],
         ],
     ];
-    // Only the leading Fe is omitted from the sheet in these fixtures.
+    // The sheet omits the leading Fe and appends two sites per valid step.
+    let words = [
+        ">00000051 >0000000",
+        ">0000000",
+        ">0101010101",
+        ">00101010101 >00101010101",
+    ];
+    let mut originals = Frames::new(input.as_slice());
     for (name, skipped, extras) in [
         ("aligned.xyz", 0, ""),
         ("unwrapped.xyz", 1, ":source_row:I:1:neighbors:I:4"),
@@ -187,10 +195,18 @@ fn both_exports_label_only_outer_atoms_of_valid_rims() {
         let xyz = fs::read_to_string(dir.join(name)).unwrap();
         let mut lines = xyz.lines();
         let schema = format!("Properties=species:S:1:pos:R:3{extras}:motif:I:1");
-        for (size, groups) in [54, 52, 75, 73].into_iter().zip(sites) {
-            assert_eq!(lines.next().unwrap(), (size - skipped).to_string());
+        for (frame, (size, groups)) in [54, 52, 75, 73].into_iter().zip(sites).enumerate() {
+            let markers = 2 * skipped * groups.iter().map(|g| g.len()).sum::<usize>();
+            assert_eq!(
+                lines.next().unwrap(),
+                (size - skipped + markers).to_string()
+            );
             let header = lines.next().unwrap();
             assert!(header.split_whitespace().any(|s| s == schema));
+            if skipped == 1 {
+                assert!(header.contains(&format!("tube_size={}", size - 1)));
+                assert!(header.contains(&format!("edge_words=\"{}\"", words[frame])));
+            }
             for source in skipped + 1..=size {
                 let fields: Vec<_> = lines.next().unwrap().split_whitespace().collect();
                 assert_eq!(fields.len(), if skipped == 1 { 10 } else { 5 });
@@ -201,10 +217,70 @@ fn both_exports_label_only_outer_atoms_of_valid_rims() {
                 let expected = group.map_or(0, |i| i + 1).to_string();
                 assert_eq!(*fields.last().unwrap(), expected, "{name} row {source}");
             }
+            if skipped == 1 {
+                let original = originals.next().unwrap().unwrap();
+                let width = box_field(header, "Lattice=\"")[0];
+                let points = perimeter_sites(&mut lines, &original, width, 5);
+                if frame == 0 {
+                    // The tip of the protruding hexagon is the highest site.
+                    let tip = points
+                        .iter()
+                        .max_by(|a, b| a.1[1].total_cmp(&b.1[1]))
+                        .unwrap();
+                    assert_eq!(tip.0, 52);
+                }
+            }
         }
         assert!(lines.next().is_none());
     }
     fs::remove_dir_all(dir).unwrap();
+}
+
+// Match the ideal sites to the original boundary order. Every edge,
+// including the closing edge through the seam, is one C–C bond long.
+fn perimeter_sites(
+    lines: &mut std::str::Lines<'_>,
+    input: &Frame,
+    width: f64,
+    digits: usize,
+) -> Vec<(usize, [f64; 2])> {
+    let mut sites = Vec::new();
+    for rim in analyze(input, 1.85).unwrap().rims {
+        let Rim::Valid { edge, atoms, .. } = rim else {
+            continue;
+        };
+        assert_eq!(atoms.len(), 2 * edge.labels().len());
+        let (n, m) = edge.chirality();
+        let bond = width / ((3 * (n * n + n * m + m * m)) as f64).sqrt();
+        let points: Vec<_> = atoms
+            .iter()
+            .map(|_| marker(lines.next().unwrap(), digits, input.atom_ids.is_some()))
+            .collect();
+        let wrap = |dx: f64| (dx + width / 2.).rem_euclid(width) - width / 2.;
+        let labels = edge.atom_sites().unwrap();
+        for (i, &[x, z]) in points.iter().enumerate() {
+            let [a, b] = points[(i + points.len() - 1) % points.len()];
+            let [u, v] = points[(i + 1) % points.len()];
+            let dx = wrap(u - x);
+            assert!((dx.hypot(v - z) - bond).abs() < 2e-5);
+            // Each run turns left at its inner site, then right at each outer one.
+            let turn = wrap(x - a) * (v - z) - (z - b) * dx;
+            assert_eq!(turn > 0., labels[i].mesh_degree == 3);
+        }
+        sites.extend(atoms.into_iter().zip(points));
+    }
+    sites
+}
+
+fn marker(line: &str, digits: usize, with_id: bool) -> [f64; 2] {
+    let fields: Vec<_> = line.split_whitespace().collect();
+    assert_eq!(fields[0], "X");
+    for coordinate in &fields[1..4] {
+        assert_eq!(coordinate.split_once('.').unwrap().1.len(), digits);
+    }
+    assert_eq!(fields[2].parse::<f64>().unwrap(), -2.);
+    assert_eq!(fields[4 + usize::from(with_id)..], ["0"; 6]);
+    [fields[1].parse().unwrap(), fields[3].parse().unwrap()]
 }
 
 #[test]
@@ -331,6 +407,10 @@ fn numbers(s: &str) -> Vec<f64> {
     s.split_whitespace().map(|v| v.parse().unwrap()).collect()
 }
 
+fn box_field(header: &str, key: &str) -> Vec<f64> {
+    numbers(header.split_once(key).unwrap().1.split('"').next().unwrap())
+}
+
 fn check_bonds(
     lines: &mut std::str::Lines<'_>,
     timestep: usize,
@@ -413,7 +493,7 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
         }
         expected.push(rows);
     }
-    fs::write(dir.join("dump.xyz"), input).unwrap();
+    fs::write(dir.join("dump.xyz"), &input).unwrap();
     let read = |file: &str| fs::read_to_string(dir.join(file)).unwrap();
     run(&dir, &["-o", "base"]);
     assert!(!dir.join("base-unwrapped.xyz").exists());
@@ -441,26 +521,27 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
     let mut lines = xyz.lines();
     let mut bonds = dump.lines();
     let mut frames = Frames::new(xyz.as_bytes());
+    let mut originals = Frames::new(input.as_bytes());
     for (pose, rows) in expected.iter().enumerate() {
         let frame = frames.next().unwrap().unwrap();
         assert_eq!(frame.timestep, Some(pose as i64));
-        assert_eq!(frame.atoms.len(), rows.len());
+        // The XYZ reader also rejects duplicate IDs, including site IDs.
+        assert_eq!(frame.atoms.len(), rows.len() + 32);
         assert_eq!(frame.cell[1..], [None, None]);
         assert!((frame.cell[0].unwrap() - TAU * radius).abs() < 1e-6);
         let header = lines.nth(1).unwrap();
         assert!(header.contains(
             "Properties=species:S:1:pos:R:3:id:I:1:source_row:I:1:neighbors:I:4:motif:I:1"
         ));
-        let field = |key| numbers(header.split_once(key).unwrap().1.split('"').next().unwrap());
-        let lattice = field("Lattice=\"");
-        let origin = field("Origin=\"");
+        let lattice = box_field(header, "Lattice=\"");
+        let origin = box_field(header, "Origin=\"");
         let padded = |axis: usize| {
             frame
                 .atoms
                 .iter()
                 .map(|a| a.pos[axis].abs())
                 .fold(0., f64::max)
-                + 10.
+                + 20.
         };
         let half_box = [TAU * radius / 2., padded(1), padded(2)];
         for (i, extent) in half_box.into_iter().enumerate() {
@@ -509,6 +590,14 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
             assert_eq!(actual, neighbors);
         }
         assert!(seam);
+        // Every ideal zigzag site coincides with its projected wall atom
+        // in x and z, even when row permutations reverse the rim order.
+        let original = originals.next().unwrap().unwrap();
+        for (source, [x, z]) in perimeter_sites(&mut lines, &original, TAU * radius, 8) {
+            let (_, _, [a, b, height]) = rows.iter().find(|r| r.0 == source).unwrap();
+            assert!((x - radius * b.atan2(*a)).abs() < 1e-7);
+            assert!((z - height).abs() < 1e-7);
+        }
         check_bonds(&mut bonds, pose, Some(half_box), pairs);
     }
     assert!(lines.next().is_none());
@@ -539,6 +628,7 @@ fn unwrap_keeps_empty_frames_and_unfitted_tube_coordinates() {
     assert!(xyz.starts_with("0\n"));
     let header = xyz.lines().nth(3).unwrap();
     assert!(header.contains("alignment=unaligned"));
+    assert!(header.contains("tube_size=6 edge_words=\"\""));
     assert!(
         header.contains("Properties=species:S:1:pos:R:3:source_row:I:1:neighbors:I:4:motif:I:1")
     );

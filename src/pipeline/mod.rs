@@ -1,5 +1,6 @@
 //! Stream selected frames through one analyzer per worker, in input order.
 mod aligned;
+mod markers;
 mod parallel;
 mod statistics;
 
@@ -71,13 +72,15 @@ impl Worker {
             let snapshot = if opts.aligned_output.is_some() || opts.unwrapped_output.is_some() {
                 let motifs = aligned::motif_codes(analysis.as_ref(), self.frame.atoms.len());
                 let mut tube = Vec::new();
+                let mut rims = Vec::new();
                 if opts.unwrapped_output.is_some()
-                    && let Some(g) = &geometry
+                    && let (Some(g), Some(data)) = (&geometry, analysis)
                 {
                     tube = g.tube_atoms();
-                    if tube.len() != analysis.as_ref().map_or(0, |a| a.tube_size()) {
+                    if tube.len() != data.tube_size() {
                         return Err(format!("inconsistent tube size in frame {index}").into());
                     }
+                    rims = data.rims;
                 }
                 let wall = geometry.and_then(|g| g.prepare_alignment());
                 Some(Box::new(Snapshot {
@@ -85,6 +88,7 @@ impl Worker {
                     motifs,
                     wall,
                     tube,
+                    rims,
                 }))
             } else {
                 None

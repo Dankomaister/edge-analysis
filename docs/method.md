@@ -138,6 +138,22 @@ $$
 
 The angular interval is $[-\pi,\pi)$ with the seam on the negative x side of the aligned cylinder. The sheet repeats along x with period $2\pi R$. At the axis the angle is undefined, so the export assigns zero to atoms within $10^{-12}R$ of it. Angles near the axis are sensitive to small displacements. The projection preserves radial and axial motion but can distort bond lengths away from the reference cylinder.
 
+### Reconstructing the edge word
+
+The [marker calculation](../src/pipeline/markers.rs) uses the [lattice vectors](edge-vectors.md) of each valid rim. For sheet width $W=2\pi R$ and chiral indices $(n,m)$, the effective bond length is
+
+$$
+\ell_{\mathrm{CC}}=\frac{W}{\sqrt{3(n^2+nm+m^2)}}.
+$$
+
+Each center-to-center step has length $\sqrt{3}\,\ell_{\mathrm{CC}}$. Rotate the chiral vector onto the x-axis, choosing the sign from the signed seam crossings of the measured rim. Turning both axes together preserves handedness. The steps sum to $(+W,0)$ or $(-W,0)$ in the x–z plane.
+
+For each step, reconstruct the starting vertices of its $k_j$ exposed bonds in [boundary order](#from-steps-to-atoms). The first vertex is an inner carbon and the next $k_j-1$ are outer carbons. Each vertex is the centroid of three neighboring hexagon centers in the ideal lattice. The next run supplies the shared endpoint. This gives $2L$ distinct perimeter sites for a word of length $L$, including the closing bond exactly once.
+
+Match the sites to the measured rim atom rows and fit a single translation using the circular mean of the x offsets and the arithmetic mean of the z offsets. The export writes one `X` per translated site at $y=-2$ Å. Consecutive sites, including the last and first across the periodic boundary, are separated by $\ell_{\mathrm{CC}}$ before rounding.
+
+Along y and z, each cell face lies 20 Å beyond the largest absolute coordinate on that axis, including both carbons and `X` markers.
+
 ## Assumptions and limitations
 
 - The method assumes a finite, locally honeycomb tube with an identifiable outside. The cutoff and interpretation of chordless six-rings as faces are modeling choices. Inspect representative frames and check sensitivity to the cutoff on new simulations.

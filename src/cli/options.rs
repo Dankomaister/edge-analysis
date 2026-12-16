@@ -91,9 +91,12 @@ for frames without a reliable spin match or axis, respectively.
 
 --unwrap aligns the CNT internally and unrolls its tube_size carbons onto
 a sheet. The x direction is periodic around the circumference, y measures
-inward radial displacement and z is the height along the tube. The y and z
-faces have 10 Å of vacuum on each side. In OVITO, open the XYZ and add the
-bond dump with Load trajectory to display the original C-C connectivity.
+inward radial displacement and z is the height along the tube. X markers
+at y = -2 Å follow the carbons and show the reconstructed inner and outer
+rim atoms in boundary order. The cell includes the markers and adds 20 Å
+of vacuum on each side along y and z. The header lists the words in
+edge_words. In OVITO, open the XYZ and add the bond dump with Load
+trajectory to display the original C-C connectivity.
 
 Both XYZ exports end each atom row with an integer motif code. Values are
 0 for unassigned atoms, 1 for zigzag, 2 for armchair and 3 for a protruding

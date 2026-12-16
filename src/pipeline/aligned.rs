@@ -1,13 +1,17 @@
 //! Share the ordered spin fit between both extended XYZ exports.
-use edge_analysis::{Aligner, Alignment, Analysis, AtomType, Frame, RingTime, TubeAtom};
+use super::markers::{self, Path};
+use edge_analysis::{Aligner, Alignment, Analysis, AtomType, Frame, Rim, RingTime, TubeAtom};
 use std::f64::consts::{PI, TAU};
 use std::io::{self, BufWriter, Write};
+
+const MARKER_Y: f64 = -2.;
 
 pub(super) struct Snapshot {
     pub frame: Frame,
     pub motifs: Vec<u8>,
     pub wall: Option<Alignment>,
     pub tube: Vec<TubeAtom>,
+    pub rims: Vec<Rim>,
 }
 
 // Both exports use the original atom order for lookup, even when the
@@ -80,6 +84,7 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             motifs,
             wall,
             mut tube,
+            rims,
         } = snapshot;
         // Only this ordered stage sees the first usable wall of the entire
         // selection. Keep the same radius even across restarts and gaps.
@@ -115,12 +120,21 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             }
         }
         if let Some(SheetWriters { xyz: out, bonds }) = &mut self.unwrapped {
-            writeln!(out, "{}", tube.len())?;
+            let (cell, paths) = unroll(&mut tube, coordinates.as_deref().zip(self.radius), &rims);
+            let count = paths.iter().map(|p| p.sites.len()).sum::<usize>();
+            writeln!(out, "{}", tube.len() + count)?;
             write!(
                 out,
-                "Properties=species:S:1:pos:R:3{id}:source_row:I:1:neighbors:I:4:motif:I:1 timestep={timestep} frame={index} alignment={status} "
+                "Properties=species:S:1:pos:R:3{id}:source_row:I:1:neighbors:I:4:motif:I:1 timestep={timestep} frame={index} alignment={status} tube_size={} edge_words=\"",
+                tube.len()
             )?;
-            let cell = unroll(&mut tube, coordinates.as_deref().zip(self.radius));
+            // Write an empty string too. OVITO can retain a previous
+            // frame's attribute if it is omitted from the header.
+            for (i, path) in paths.iter().enumerate() {
+                let sep = if i == 0 { "" } else { " " };
+                write!(out, "{sep}>{}", path.edge)?;
+            }
+            write!(out, "\" ")?;
             cell.write_xyz(out)?;
             write_bonds(bonds, timestep, &cell, &frame, &tube)?;
             for atom in tube {
@@ -129,6 +143,7 @@ impl<'a, 'b> Trajectory<'a, 'b> {
                 let [a, b, c, d] = atom.neighbors;
                 writeln!(out, " {} {a} {b} {c} {d} {}", atom.source_row, motifs[i])?;
             }
+            write_markers(out, &paths, frame.atom_ids.as_deref(), precision)?;
         }
         Ok(())
     }
@@ -155,6 +170,33 @@ impl<'a, 'b> Trajectory<'a, 'b> {
         }
         Ok(())
     }
+}
+
+fn write_markers(
+    out: &mut impl Write,
+    paths: &[Path<'_>],
+    ids: Option<&[u64]>,
+    precision: usize,
+) -> io::Result<()> {
+    // Reserve unique IDs above the input range. At the signed integer
+    // limit used by OVITO, continue with unused positive IDs.
+    let max_id = ids.and_then(|ids| ids.iter().max().copied()).unwrap_or(0);
+    let mut next = max_id;
+    for &[x, z] in paths.iter().flat_map(|path| &path.sites) {
+        write!(
+            out,
+            "X {x:.precision$} {MARKER_Y:.precision$} {z:.precision$}"
+        )?;
+        if let Some(ids) = ids {
+            next = if next >= i64::MAX as u64 { 1 } else { next + 1 };
+            while next <= max_id && ids.contains(&next) {
+                next += 1;
+            }
+            write!(out, " {next}")?;
+        }
+        writeln!(out, " 0 0 0 0 0 0")?;
+    }
+    Ok(())
 }
 
 fn write_atom(
@@ -210,21 +252,37 @@ impl Cell {
     }
 }
 
-fn unroll(tube: &mut [TubeAtom], fit: Option<(&[[f64; 3]], f64)>) -> Cell {
-    const VACUUM: f64 = 10.;
+fn unroll<'a>(
+    tube: &mut [TubeAtom],
+    fit: Option<(&[[f64; 3]], f64)>,
+    rims: &'a [Rim],
+) -> (Cell, Vec<Path<'a>>) {
+    const VACUUM: f64 = 20.;
     if let Some((xyz, radius)) = fit {
         let (mut depth, mut height) = (0_f64, 0_f64);
-        for atom in tube {
+        for atom in tube.iter_mut() {
             atom.pos = project(xyz[atom.source_row - 1], radius);
             depth = depth.max(atom.pos[1].abs());
             height = height.max(atom.pos[2].abs());
         }
-        let lengths = [TAU * radius, 2. * (depth + VACUUM), 2. * (height + VACUUM)];
-        return Cell {
+        let width = TAU * radius;
+        let paths: Vec<_> = rims
+            .iter()
+            .filter_map(|rim| markers::reconstruct(rim, tube, width))
+            .collect();
+        if !paths.is_empty() {
+            depth = depth.max(MARKER_Y.abs());
+        }
+        for [_, z] in paths.iter().flat_map(|path| &path.sites) {
+            height = height.max(z.abs());
+        }
+        let lengths = [width, 2. * (depth + VACUUM), 2. * (height + VACUUM)];
+        let cell = Cell {
             origin: lengths.map(|l| -l / 2.),
             lengths,
             radius: Some(radius),
         };
+        return (cell, paths);
     }
 
     // Without a fit keep the whole 3D component and pad all three axes.
@@ -236,11 +294,12 @@ fn unroll(tube: &mut [TubeAtom], fit: Option<(&[[f64; 3]], f64)>) -> Cell {
             hi[i] = hi[i].max(atom.pos[i]);
         }
     }
-    Cell {
+    let cell = Cell {
         origin: lo.map(|x| x - VACUUM),
         lengths: std::array::from_fn(|i| hi[i] - lo[i] + 2. * VACUUM),
         radius: None,
-    }
+    };
+    (cell, Vec::new())
 }
 
 // OVITO's XYZ reader treats neighbors as a particle property. Its Load
