@@ -1,8 +1,23 @@
 //! Space-separated records use continuous timesteps and retain provisional words.
-use edge_analysis::{Analysis, EdgeReport};
+use edge_analysis::{Analysis, EdgeReport, RingLifetime};
 use std::io::{self, Write};
 
 pub(crate) const TABLE_HEADER: &str = "# timestep        configuration               string chirality tube_size length N_A N_Z N_H N_kA N_kZ N_kH valid";
+
+pub(crate) fn write_rings(out: &mut impl Write, runs: &[RingLifetime]) -> io::Result<()> {
+    writeln!(out, "# id size start_timestep end_timestep")?;
+    for run in runs {
+        writeln!(
+            out,
+            "{} {} {} {}",
+            run.id,
+            run.size(),
+            run.start.timestep,
+            run.end().timestep
+        )?;
+    }
+    Ok(())
+}
 
 fn write_report(out: &mut impl Write, timestep: i128, report: &EdgeReport<'_>) -> io::Result<()> {
     let (word, chirality) = match report.configuration {

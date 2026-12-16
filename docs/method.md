@@ -24,7 +24,36 @@ Build a graph from the current boundary and all C–C bonds owned by no hexagon.
 - A missing path means the bond closes no ring. A dangling chain can still qualify as an attachment.
 - A path of $d$ bonds closes a ring of size $d+1$. Any such shortest ring with size other than six gives `Rim::InterfaceDefect` on this rim. The other end is tested separately.
 
-The [search](../src/rim/defects.rs) excludes routes through the interior mesh and imposes no ring-size limit. It reports one shortest cycle per tested bond and removes duplicates. Equally short alternatives can exist. A defective interface takes precedence over a four-outer assignment. The remaining mesh may still supply a provisional word in the compact table.
+The [search](../src/rim/defects.rs) excludes routes through the interior mesh and imposes no ring-size limit. It reports one shortest cycle per tested bond and removes duplicates. Equally short alternatives can exist. With explicit IDs the search visits neighbors in ascending ID order so row permutations give the same tie break. A defective interface takes precedence over a four-outer assignment. The remaining mesh may still supply a provisional word in the compact table.
+
+## Ring tracking and sampling
+
+The [tracker](../src/rings.rs) takes the union of two collections across all reported rims in a selected frame.
+
+- Each hexagon owning at least one exposed side of a reported rim contributes its six atoms, including on rejected rims. A hexagon buried in the wall no longer counts as an interface ring.
+- Each nonhexagonal ring found by the interface search contributes all its atoms.
+
+Sort the IDs of a cycle to obtain its key. A cycle has distinct atoms and the input IDs are unique, so two keys agree exactly when the atom sets agree. The key ignores the traversal direction, starting atom and rim number. Repeated detections count once per selected frame. If the file supplies no IDs, [row order must be stable](usage.md#tracking-interface-rings).
+
+Each key starts **open**. After processing the trajectory, the tracker requires $k$ consecutive selected observations to change either state. Set $k$ with `--min-ring-samples` (default 2).
+
+| Current state | Evidence required | Result |
+|---|---|---|
+| Open | $k$ consecutive detections | Start a closed period at the first of those detections. |
+| Closed | $k$ consecutive misses | End the closed period at the first of those misses. |
+
+To assign the state at a selected frame, look at the $k$ observations starting there. An all-present window sets the state to closed, an all-absent window sets it to open, and a mixed or incomplete window preserves the previous state. Confirmation therefore comes $k-1$ observations after the reported transition. The tracker stores consecutive detections as runs and counts the intervening misses. It can apply the rule once per run because every complete window within the same run gives the same state.
+
+The [report](output-formats.md#interface-ring-lifetimes) applies censoring to the **entire ring ID** after filtering. A ring must be open at both ends of the selected trajectory to contribute any rows.
+
+- **Left-censored.** A streak of at least $k$ detections starting at the first selected frame makes the initial state closed. The ring may have formed before observation began, so the tracker excludes all its periods, including later reclosures.
+- **Right-censored.** If a confirmed closure still lacks $k$ consecutive misses at the end, the tracker excludes all periods, including earlier completed ones. An opening confirmed on the last selected frame counts.
+
+For $k=2$, suppose ring 42 is detected in frames 1–2, 5–6, 9–10 and 13–14 of a selection spanning frames 1 through 14. It is closed at both boundaries. Even the complete periods $[5,7)$ and $[9,11)$ are excluded. In contrast, an isolated detection while open at either boundary cannot confirm a closure and does not disqualify an ID.
+
+An unresolved selected frame counts as a miss. Here **open** means absent from the detected interface. Burial in the wall and loss of a resolved rim can have the same effect as a broken bond.
+
+For evenly spaced selected frames with interval $\Delta t$, the first and last observations in a confirming window span $(k-1)\Delta t$. The rule counts observations even when intervals vary. Choose $k$ with the sampling interval and the shortest event of interest in mind. The filter can suppress real short events, and events between observations can be missed. Nyquist–Shannon reconstruction requires a bandwidth bound which the binary observations do not supply.
 
 ## Encoding the rim
 
@@ -102,6 +131,7 @@ The Lean files state results about the mathematical model under explicit hypothe
 | [Periodic](../proofs/Periodic.lean) | Minimum images, scaled coordinates, distance bounds and arithmetic used by the bond search. |
 | [Rim](../proofs/Rim.lean) | Six-cycle reuse, owner changes, turn rule, closure and equal unrolled displacements. |
 | [Interface](../proofs/Interface.lean) | Return paths, shortest cycles and exclusion assuming correct search results. |
+| [Rings](../proofs/Rings.lean) | Exposed owners and defects, atom-set identity, persistent numeric IDs, maximal runs, symmetric confirmation, transition dates, exclusion of censored IDs, duration, lifespan and report ordering. |
 | [Orientation](../proofs/Orientation.lean) | Translation, rotation, cyclic shift and traversal reversal of the score. |
 | [Lattice](../proofs/Lattice.lean) | Vector counts, translations, basis choice, cyclic equivalence and geometry. |
 | [Atoms](../proofs/Atoms.lean) | Run inversion, perimeter degrees and the change of starting point. |

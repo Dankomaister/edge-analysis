@@ -13,9 +13,6 @@ fn broken_pipe(error: &(dyn Error + 'static)) -> bool {
 
 fn main() -> std::process::ExitCode {
     if let Err(e) = cli::run() {
-        if broken_pipe(e.as_ref()) {
-            return std::process::ExitCode::SUCCESS;
-        }
         eprintln!("edge-analysis: {e}");
         return std::process::ExitCode::FAILURE;
     }

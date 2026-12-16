@@ -1,6 +1,6 @@
 # Reading the nanotube rim
 
-[Open the illustrated guide](SWCNT-edge-analysis.pdf). The 22-page guide follows the analyzer from a carbon bond graph to an oriented edge word and an atom-by-atom interpretation. Click an entry on the cover to jump to a section, or click the SWCNT heading to return.
+[Open the illustrated guide](SWCNT-edge-analysis.pdf). The 23-page guide follows the analyzer from a carbon bond graph to an oriented edge word, an atom-by-atom interpretation and a history of interface rings. Click an entry on the cover to jump to a section, or click the SWCNT heading to return.
 
 | Pages | Topic |
 |---|---|
@@ -12,8 +12,9 @@
 | 17–18 | Independent outer atom counts and Klein attachments |
 | 19–20 | Test coverage, Lean proofs and command-line options |
 | 21–22 | LAMMPS input, duplicates, continuous time and the compact report |
+| 23 | Ring identity, consecutive samples and lifetime output |
 
-The numbered MD frames illustrate a research trajectory. Its coordinates are not distributed. Run the command-line examples from the repository root with the [synthetic test structures](../../tests/fixtures/).
+The numbered MD frames illustrate a research trajectory. Its coordinates are not distributed. Run the command-line examples from the repository root with the [synthetic test structures](../../tests/fixtures/). For the illustrative timeline on page 23, substitute your own trajectory for `growth.dump`.
 
 ## Rebuild the PDF
 

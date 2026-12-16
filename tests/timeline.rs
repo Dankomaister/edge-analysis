@@ -74,3 +74,29 @@ fn missing_timestamps_only_allow_removal_at_a_file_join() {
     assert_eq!(second.timeline().last(), Some(2));
     assert_eq!(second.timeline().duplicates(), 1);
 }
+
+#[test]
+fn restart_copies_preserve_the_atom_id_at_each_position() {
+    let mut input = String::new();
+    for (time, rows) in [
+        (10, "C 0 0 0 7\nC 1 0 0 8"),
+        (0, "C 1 0 0 8\nC 0 0 0 7"), // same IDs, reordered
+        (0, "C 1 0 0 7\nC 0 0 0 8"), // IDs swapped between positions
+        (0, "C 1 0 0 7\nC 0 0 0 9"), // replacement at the same position
+    ] {
+        input.push_str(&format!(
+            "2\ntimestep={time} Properties=species:S:1:pos:R:3:id:I:1\n{rows}\n"
+        ));
+    }
+    input.push_str("2\ntimestep=0\nC 1 0 0\nC 0 0 0\n");
+    let mut frames = Frames::new(input.as_bytes());
+    let retained: Vec<_> = frames
+        .by_ref()
+        .map(|frame| frame.unwrap().atom_ids)
+        .collect();
+    assert_eq!(
+        retained,
+        [Some(vec![7, 8]), Some(vec![7, 8]), Some(vec![7, 9]), None]
+    );
+    assert_eq!(frames.timeline().duplicates(), 1);
+}

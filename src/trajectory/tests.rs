@@ -85,12 +85,73 @@ fn mixed_frames_preserve_atom_order_and_reset_metadata() {
 #[test]
 fn rejects_bad_columns_and_unsupported_cells() {
     for comment in [
-        "Properties=id:I:1:species:S:1:pos:R:3",
+        "Properties=id:I:1:species:S:1:pos:R:2",
+        "Properties=species:S:1:pos:R:3:id:I:2",
+        "Properties=species:S:1:pos:R:3:id:R:1",
+        "Properties=id:I:1:species:S:1:pos:R:3:id:I:1",
+        "Properties=species:S:1:pos:R:3:id:I",
         "pbc=\"T T T\"",
         "Lattice=\"1 2 0 0 1 0 0 0 1\"",
         "Lattice=\"0 0 0 0 1 0 0 0 1\"",
     ] {
         assert!(header(comment).is_err(), "{comment}");
+    }
+}
+
+#[test]
+fn extended_xyz_ids_follow_declared_columns_and_reset_on_plain_xyz() {
+    let input = b"2\nProperties=id:I:1:species:S:1:pos:R:3\n42 Fe 0 0 0\n0 C 1 2 3\n\
+                  2\nProperties=species:S:1:pos:R:3:force:R:3:id:I:1\n\
+                  C 01.0 02.0 03.0 4 5 6 0\nFe 00.0 00.0 00.0 0 0 0 42\n\
+                  2\n\nC 1 2 3 0\nFe 0 0 0 42\n";
+    let mut frames = Frames::new(&input[..]);
+    let mut frame = Frame::default();
+    assert!(frames.read_into(&mut frame).unwrap());
+    assert_eq!(frame.atom_ids, Some(vec![42, 0]));
+    assert_eq!(frame.atoms[1].species, "C");
+    assert_eq!(frame.atoms[1].pos, [1., 2., 3.]);
+    assert_eq!(frame.atom_id(2), 0);
+    assert!(frames.read_into(&mut frame).unwrap());
+    assert_eq!(frame.atom_ids, Some(vec![0, 42]));
+    assert_eq!(frame.atom_id(1), 0);
+    assert!(frames.read_into(&mut frame).unwrap());
+    assert_eq!(frame.atom_ids, None);
+    assert_eq!((frame.atom_id(1), frame.atom_id(2)), (1, 2));
+}
+
+#[test]
+fn lammps_ids_are_read_even_with_compact_coordinates() {
+    let explicit = NATIVE
+        .replace("energy coord", "energy id")
+        .replace("-8 3", "-8 18446744073709551615");
+    let input = explicit + &NATIVE.replace("TIMESTEP\n42", "TIMESTEP\n43");
+    let mut frames = Frames::new(input.as_bytes());
+    let mut frame = Frame::default();
+    assert!(frames.read_into(&mut frame).unwrap());
+    assert_eq!(frame.atom_ids, Some(vec![0, u64::MAX]));
+    assert!(frames.read_into(&mut frame).unwrap());
+    assert_eq!(frame.atom_ids, None);
+}
+
+#[test]
+fn declared_ids_must_be_present_valid_and_unique_per_frame() {
+    let xyz = "2\nProperties=species:S:1:pos:R:3:id:I:1\nFe 1 2 3 4\nC 1 2 3";
+    for (input, message) in [
+        (xyz.to_string(), "missing atom ID"),
+        (format!("{xyz} 4"), "duplicate atom ID 4"),
+        (format!("{xyz} -5"), "invalid atom ID"),
+        (
+            NATIVE.replace("energy coord", "id id"),
+            "duplicate id column",
+        ),
+        (NATIVE.replace("energy", "id"), "invalid atom ID"),
+        (
+            NATIVE.replace("coord", "id").replace("-8 3", "-8 0"),
+            "duplicate atom ID 0",
+        ),
+    ] {
+        let err = Frames::new(input.as_bytes()).next().unwrap().unwrap_err();
+        assert!(err.to_string().contains(message), "{err}");
     }
 }
 

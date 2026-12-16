@@ -31,11 +31,25 @@ fn shortest_ring(graph: &Graph, u: usize, v: usize) -> Option<Vec<usize>> {
 
 /// Use just this rim and C--C bonds owned by no hexagon. This prevents
 /// composite loops through the tube wall from masquerading as defects.
-pub(super) fn interface_rings(sides: &[Side], outside: &Graph) -> Vec<Vec<usize>> {
+pub(super) fn interface_rings(
+    sides: &[Side],
+    outside: &Graph,
+    atom_ids: Option<&[u64]>,
+) -> Vec<Vec<usize>> {
+    if sides.iter().all(|side| outside[side.from].is_empty()) {
+        return Vec::new();
+    }
     let mut graph = outside.clone();
     for &Side { from, to, .. } in sides {
         graph[from].push(to);
         graph[to].push(from);
+    }
+    // Break ties between equally short paths the same way after a dump
+    // reorders its rows. Keep the cached topology in original row order.
+    if let Some(ids) = atom_ids {
+        for neighbors in &mut graph {
+            neighbors.sort_by_id(ids);
+        }
     }
     let mut rings = Vec::new();
     for side in sides {

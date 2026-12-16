@@ -52,6 +52,7 @@ pub(super) fn trace(
     faces: &[Hexagon],
     xyz: &[Point],
     outside: &Graph,
+    atom_ids: Option<&[u64]>,
 ) -> Result<Option<Trace>, &'static str> {
     let n = sides.len();
     let changes = |s: &[Side]| {
@@ -65,7 +66,7 @@ pub(super) fn trace(
         return Ok(None);
     }
 
-    let rings = interface_rings(&sides, outside);
+    let rings = interface_rings(&sides, outside, atom_ids);
     // A nonhexagonal interface always disqualifies this rim. Its exposed
     // mesh can still provide a provisional word for the trajectory table.
     let defective = !rings.is_empty();

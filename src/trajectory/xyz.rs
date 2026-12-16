@@ -2,25 +2,79 @@
 use super::{Atom, Frame, Frames, decimal, invalid, number};
 use std::io::{self, BufRead};
 
-impl Atom {
-    fn xyz(&mut self, line: &str) -> io::Result<()> {
-        if decimal::common(self, line, None).is_some() {
+struct Columns {
+    species: usize,
+    pos: usize,
+    id: Option<usize>,
+}
+
+impl Columns {
+    const PLAIN: Self = Self {
+        species: 0,
+        pos: 1,
+        id: None,
+    };
+
+    fn parse(value: &str) -> io::Result<Self> {
+        let mut fields = value.split(':');
+        let (mut species, mut pos, mut id) = (None, None, None);
+        let mut column = 0usize;
+        while let Some(name) = fields.next() {
+            let kind = fields.next();
+            let width = fields
+                .next()
+                .and_then(|n| n.parse::<usize>().ok())
+                .filter(|&n| n > 0)
+                .ok_or_else(|| invalid("invalid Properties width"))?;
+            match (name, kind, width) {
+                ("species", Some("S"), 1) if species.is_none() => species = Some(column),
+                ("pos", Some("R"), 3) if pos.is_none() => pos = Some(column),
+                ("id", Some("I"), 1) if id.is_none() => id = Some(column),
+                ("species" | "pos" | "id", _, _) => {
+                    return Err(invalid(&format!("invalid or duplicate {name} property")));
+                }
+                _ => {}
+            }
+            column = column
+                .checked_add(width)
+                .ok_or_else(|| invalid("Properties column count overflow"))?;
+        }
+        Ok(Self {
+            species: species.ok_or_else(|| invalid("expected species:S:1 property"))?,
+            pos: pos.ok_or_else(|| invalid("expected pos:R:3 property"))?,
+            id,
+        })
+    }
+
+    fn atom(&self, atom: &mut Atom, line: &str) -> io::Result<()> {
+        if self.species == 0 && self.pos == 1 && decimal::common(atom, line, None).is_some() {
             return Ok(());
         }
-        let mut fields = line.split_whitespace();
-        let species = fields.next().ok_or_else(|| invalid("missing species"))?;
+        let fields = line.split_whitespace();
+        let species = fields
+            .clone()
+            .nth(self.species)
+            .ok_or_else(|| invalid("missing species"))?;
+        let mut fields = fields.skip(self.pos);
         let mut pos = [0.; 3];
         for coord in &mut pos {
             *coord = number(fields.next().ok_or_else(|| invalid("missing coordinate"))?)?;
         }
-        self.set_species(species);
-        self.pos = pos;
+        atom.set_species(species);
+        atom.pos = pos;
         Ok(())
     }
 }
 
-pub(super) fn header(mut text: &str) -> io::Result<Frame> {
+pub(super) struct Header {
+    pub(super) timestep: Option<i64>,
+    cell: [Option<f64>; 3],
+    columns: Columns,
+}
+
+pub(super) fn header(mut text: &str) -> io::Result<Header> {
     let mut timestep = None;
+    let mut columns = None;
     let mut lengths = None;
     let mut periodic = None;
     // Skip ordinary comment words and unneeded key/value pairs.
@@ -45,11 +99,8 @@ pub(super) fn header(mut text: &str) -> io::Result<Frame> {
             "timestep" => {
                 timestep = Some(value.parse().map_err(|_| invalid("invalid timestep"))?);
             }
-            "Properties"
-                if value != "species:S:1:pos:R:3" && !value.starts_with("species:S:1:pos:R:3:") =>
-            {
-                return Err(invalid("expected Properties=species:S:1:pos:R:3 first"));
-            }
+            "Properties" if columns.is_some() => return Err(invalid("duplicate Properties")),
+            "Properties" => columns = Some(Columns::parse(value)?),
             "Lattice" => {
                 let values = value
                     .split_whitespace()
@@ -93,9 +144,9 @@ pub(super) fn header(mut text: &str) -> io::Result<Frame> {
             cell[i] = Some(size);
         }
     }
-    Ok(Frame {
+    Ok(Header {
         timestep,
-        atoms: Vec::new(),
+        columns: columns.unwrap_or(Columns::PLAIN),
         cell,
     })
 }
@@ -113,6 +164,12 @@ impl<R: BufRead> Frames<R> {
         let metadata = header(self.buf.trim())?;
         frame.timestep = metadata.timestep;
         frame.cell = metadata.cell;
-        self.read_atoms(frame, count, "unexpected end of XYZ atom list", Atom::xyz)
+        self.read_atoms(
+            frame,
+            count,
+            "unexpected end of XYZ atom list",
+            metadata.columns.id,
+            |atom, line| metadata.columns.atom(atom, line),
+        )
     }
 }

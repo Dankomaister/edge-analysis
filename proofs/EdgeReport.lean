@@ -408,12 +408,12 @@ input records before assigning logical indices or applying a range. -/
 namespace Restart
 
 /-- Atom coordinates and periodic lengths use a common unit of exact
-ticks. Compare all species and positions with multiplicity, allowing
-permutations of the rows. -/
+ticks. Compare declared IDs, species and positions with multiplicity,
+allowing permutations of the rows. -/
 structure Snapshot where
   stamp : Option Int
   fileStart : Bool
-  atoms : List (String × Int × Int × Int)
+  atoms : List (Option Nat × String × Int × Int × Int)
   cell : Option Int × Option Int × Option Int
 
 def boundary (a b : Snapshot) : Bool :=
@@ -602,7 +602,7 @@ theorem frame_count (frames : List Snapshot) :
 -- At the repeated geometry the raw clock resets to zero. The next
 -- interval is seven, although the preceding interval was five.
 example :
-    let f : Int → Snapshot := fun t => ⟨some t, false, [("C",1,2,3)], (none,none,none)⟩
+    let f : Int → Snapshot := fun t => ⟨some t, false, [(none,"C",1,2,3)], (none,none,none)⟩
     (timeline [f 10, f 15, f 0, f 7]).map (fun r => (r.1.2,r.2)) =
       [(0,10),(1,15),(2,22)] := by decide
 

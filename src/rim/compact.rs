@@ -77,6 +77,7 @@ mod tests {
         let mut frame = Frame {
             timestep: None,
             atoms: Vec::new(),
+            atom_ids: None,
             cell: [Some(200.0); 3],
         };
         let mut carbons = Vec::new();

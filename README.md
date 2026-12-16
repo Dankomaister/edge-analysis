@@ -37,10 +37,15 @@ The first rim has five zigzag sites (`Z`) and one protruding hexagon (`H`). The 
 
 ```sh
 target/release/edge-analysis -i trajectory.xyz -o edges.txt
+target/release/edge-analysis -i growth.dump -o edges.txt --rings rings.txt
 target/release/edge-analysis -i part1.dump part2.dump -r 0 1000 10
 ```
 
 Input files form one timeline. The reader removes duplicate restart snapshots before numbering frames and reconstructs continuous timesteps. Use `-r START STOP STEP` to select retained frames. The stop is inclusive. See [frame selection and restarts](docs/usage.md#frames-and-restarts) for the exact rules.
+
+`--rings FILE` writes [one row per closed period](docs/output-formats.md#interface-ring-lifetimes) for exposed hexagons and nonhexagonal interface defects. Rows are grouped by size and ordered by the start of each period. The tracker matches the set of atom IDs across frames. **Keep the same row order when the input has no IDs.**
+
+By default two consecutive detections confirm closure and two consecutive misses confirm opening. Use `--min-ring-samples 1` for immediate confirmation. If the filtered state is closed at the first or last selected frame, the report excludes **every period of that ring ID**. A retained ring's lifespan runs from its first closure to its last opening, including time open in between.
 
 The default C–C bond cutoff is **1.85 Å**. Review the [assumptions and limitations](docs/method.md#assumptions-and-limitations) before interpreting results from a new simulation.
 

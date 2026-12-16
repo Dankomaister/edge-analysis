@@ -76,6 +76,7 @@ fn tube_size_excludes_pendant_rings_even_if_they_are_hexagons() {
 fn tube_size_tracks_nonmesh_bonds_in_the_cached_topology() {
     let mut frame = Frame {
         timestep: None,
+        atom_ids: None,
         cell: [None; 3],
         atoms: (0..6)
             .map(|i| {
@@ -244,6 +245,7 @@ fn local_search_matches_fresh_dfs_for_insertions_deletions_and_chords() {
 fn strict_cutoff_and_periodic_network() {
     let mut frame = Frame {
         timestep: None,
+        atom_ids: None,
         cell: [Some(6.), None, None],
         atoms: (0..4)
             .map(|i| Atom {
@@ -263,4 +265,27 @@ fn strict_cutoff_and_periodic_network() {
     assert_eq!(bonds(&frame, 3.).unwrap_err(), "invalid_cutoff_or_cell");
     frame.cell = [None; 3];
     assert_eq!(&*bonds(&frame, 1.6).unwrap().0[0], &[1]);
+}
+
+#[test]
+fn shortest_path_ties_follow_persistent_atom_ids() {
+    // Two equal paths from 8 to 11. Both incident bonds must pick the
+    // same pentagon even when rows 9 and 10 swap.
+    let sides: Vec<_> = (0..8)
+        .map(|from| boundary::Side {
+            from,
+            to: (from + 1) % 8,
+            owner: 0,
+        })
+        .collect();
+    let mut outside = vec![Neighbors::default(); 12];
+    for (u, v) in [(0, 8), (8, 9), (8, 10), (9, 11), (10, 11), (11, 1)] {
+        connect(&mut outside, u, v).unwrap();
+    }
+    let mut ids: Vec<_> = (0..12).collect();
+    for row in [9, 10] {
+        let cycles = defects::interface_rings(&sides, &outside, Some(&ids));
+        assert_eq!(cycles, [vec![1, 2, 12, row + 1, 9]]);
+        ids.swap(9, 10);
+    }
 }

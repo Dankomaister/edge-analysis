@@ -2,8 +2,8 @@
 //! At most two batches per worker are in flight, even if an early batch stalls.
 use super::{Stats, Worker};
 use crate::cli::Options;
-use edge_analysis::Frames;
 use edge_analysis::trajectory::{Format, Timeline};
+use edge_analysis::{Frames, InterfaceRings, RingTime, RingTracker};
 use std::collections::VecDeque;
 use std::error::Error;
 use std::fs::File;
@@ -27,6 +27,7 @@ struct Batch {
     timeline: Timeline,
     duplicates: Vec<usize>,
     output: Vec<u8>,
+    rings: Vec<(RingTime, InterfaceRings)>,
     stats: Stats,
     error: Option<String>,
 }
@@ -37,7 +38,15 @@ impl Batch {
             .with_timeline(std::mem::take(&mut self.timeline))
             .with_duplicate_schedule(std::mem::take(&mut self.duplicates));
         self.output.clear();
-        worker.consume(frames, opts, &mut self.output, &mut self.stats)?;
+        worker.consume(
+            frames,
+            opts,
+            &mut self.output,
+            &mut self.stats,
+            |time, rings| {
+                self.rings.push((time, rings));
+            },
+        )?;
         Ok(())
     }
 }
@@ -244,6 +253,7 @@ pub(super) fn run(
     opts: &Options,
     out: &mut impl Write,
     stats: &mut Stats,
+    tracker: &mut RingTracker,
 ) -> Result<Timeline, Box<dyn Error>> {
     let file_start = timeline.source_count();
     let workers = opts.threads.min(size.div_ceil(BLOCK as u64) as usize);
@@ -320,6 +330,11 @@ pub(super) fn run(
                 return Err(error.into());
             }
             stats.merge(std::mem::take(&mut batch.stats));
+            // Merge only in trajectory order. A lifetime can cross any
+            // number of worker, block or input-file boundaries.
+            for (time, rings) in batch.rings.drain(..) {
+                tracker.observe(time, rings);
+            }
         }
         Ok(())
     })?;
@@ -335,7 +350,9 @@ pub(super) fn run(
         file.seek(io::SeekFrom::Start(offset))?;
         let frames = Frames::with_line_offset(BufReader::new(file), line, splitter.format)
             .with_timeline(splitter.timeline);
-        return Worker::default().consume(frames, opts, out, stats);
+        return Worker::default().consume(frames, opts, out, stats, |t, rings| {
+            tracker.observe(t, rings)
+        });
     }
     Ok(splitter.timeline)
 }

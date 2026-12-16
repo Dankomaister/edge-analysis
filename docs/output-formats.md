@@ -22,8 +22,35 @@ The CLI writes a table with a `#` header and one line per candidate rim. Split d
 
 For a valid rim, `length = N_A + N_Z + N_H`. The string `ZZZZZH` represents six motifs and eight outer atoms. A rejected rim can retain a provisional mesh word, chirality and length. Its six atom counts are all zero.
 
+## Interface ring lifetimes
+
+`--rings FILE` writes one row per closed period of each [uncensored ring](method.md#ring-tracking-and-sampling). Groups follow increasing size. Within each group, rows follow the start of each period, with ties ordered by ring ID. An empty result contains the header alone.
+
+```text
+# id size start_timestep end_timestep
+1 5 1 7
+1 5 9 11
+```
+
+Here the selected timesteps are 0 through 12 and the threshold is two. Pentagon 1 is present at 1–3, 5–6 and 9–10. The isolated miss at 4 leaves it closed. The misses at 7 and 8 confirm opening at 7. The misses at 11 and 12 confirm the final opening at 11.
+
+Starting the selection at 1 would make this ID left-censored. Stopping at 11 would leave only one final miss and make it right-censored. Either change removes both rows.
+
+| Column | Meaning |
+|---|---|
+| `id` | One-based ring number for a distinct set of atom IDs. Numbers are assigned on first detection, breaking ties by lexicographic order of sorted atom IDs. Filtering can leave gaps in the numbering. |
+| `size` | Number of atoms in the ring. |
+| `start_timestep` | First continuous timestep of the consecutive detections confirming closure. |
+| `end_timestep` | First continuous timestep of the consecutive misses confirming opening. This endpoint is exclusive. |
+
+Group rows by ID in start order. In this example the two closed durations are `7 - 1 = 6` and `11 - 9 = 2` simulation steps. The intervening open duration is `9 - 7 = 2` steps. The ring's **lifespan** includes that gap and equals `last end_timestep - first start_timestep`, here `11 - 1 = 10` steps.
+
+For formation intervals, take the earliest start per ID, sort those times across IDs and subtract consecutive values. For destruction intervals, repeat with the latest end per ID. Simultaneous events give zero intervals. These intervals describe only retained IDs. A disappearance from the interface can also reflect burial in the wall or loss of a resolved rim.
+
 ## Rust analysis results
 
 For a rejection reason or individual atom rows, use [`analyze` or `Analyzer::analyze`](../src/rim/mod.rs) from Rust. Each entry in `Analysis::rims` represents one candidate. A `Rim::Valid` contains the edge, exposed runs and ordered atom rows. A `Rim::InterfaceDefect` contains the detected rings. A `Rim::FourOuter` contains the groups of four outer atoms. All atom rows are one-based within the original snapshot.
 
 An empty list means no rim qualified. A structural error such as `nonmanifold_hexagons` prevents analysis of the whole frame. The compact table gives both cases a placeholder. The [library documentation](../src/lib.rs) shows how to iterate through frames.
+
+`Analyzer::analyze_with_rings` also returns the unique atom sets for the frame. Pass these in trajectory order to [`RingTracker::observe`](../src/rings.rs), using `InterfaceRings::default()` for an unresolved observation. `RingTracker::finish` returns one `RingLifetime` record per closed period of each retained ID. Each includes the sorted `atom_ids` and the frame number and continuous timestep for `start`, `last_seen`, `disappeared` and `selection_end`. The tracker always sets `disappeared` to `Some` for these records. The `samples` count includes actual detections within a closed period and excludes misses. Use `size()` for the atom count and `end()` for the reported endpoint.

@@ -5,22 +5,29 @@ use std::io;
 use std::sync::Arc;
 
 impl Frame {
-    /// Compare the full geometry, disregarding atom order and auxiliary
-    /// columns such as potential energy. Input coordinates are finite.
+    /// Compare the full geometry and declared atom IDs, disregarding row
+    /// order and auxiliary columns. Input coordinates are finite.
     fn same_geometry(&self, other: &Frame) -> bool {
         if self.cell != other.cell || self.atoms.len() != other.atoms.len() {
             return false;
         }
-        if self.atoms == other.atoms {
+        if self.atoms == other.atoms && self.atom_ids == other.atom_ids {
             return true;
         }
         // LAMMPS may reorder rows at a restart. Preserve multiplicities and
         // sort references only, leaving the original atom indices intact.
-        fn sorted(frame: &Frame) -> Vec<(&str, [f64; 3])> {
+        fn sorted(frame: &Frame) -> Vec<(Option<u64>, &str, [f64; 3])> {
             let mut rows: Vec<_> = frame
                 .atoms
                 .iter()
-                .map(|a| (a.species.as_str(), a.pos))
+                .enumerate()
+                .map(|(i, a)| {
+                    (
+                        frame.atom_ids.as_ref().map(|ids| ids[i]),
+                        a.species.as_str(),
+                        a.pos,
+                    )
+                })
                 .collect();
             rows.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
             rows
@@ -157,6 +164,7 @@ impl Timeline {
                     Previous::Parsed(last) => {
                         last.cell = frame.cell;
                         last.atoms.clone_from(&frame.atoms);
+                        last.atom_ids.clone_from(&frame.atom_ids);
                     }
                     slot => *slot = Previous::Parsed(frame.clone()),
                 }

@@ -19,6 +19,8 @@ Pass a single path or use `-i FILE...` (`--input`) for a list in chronological o
 | Option | Effect |
 |---|---|
 | `-o FILE`, `--output FILE` | Write the report to this path. By default the report goes to standard output. |
+| `--rings FILE` | Write a separate [table of closed periods for uncensored rings](output-formats.md#interface-ring-lifetimes) after processing all selected frames. |
+| `--min-ring-samples N` | Require N consecutive detections to confirm closure and N consecutive misses to confirm opening. Requires `--rings`. Default 2, minimum 1. |
 | `-r START STOP STEP`, `--range` | Select START, START + STEP, … through **inclusive** STOP. `-r 0,3,2` also works. |
 | `-t N`, `--threads N` | Set a positive worker count. Defaults to all available CPUs. Use `-t 1` to read serially. |
 | `-c R`, `--cutoff R` | Infer a C–C bond at a minimum-image distance strictly below R in Å. Default 1.85. |
@@ -28,13 +30,26 @@ Omitting `--range` processes all retained frames. Use `-r 25 25 1` for frame 25 
 
 The [compact table](output-formats.md#compact-table) records the rims at each selected timestep.
 
+## Tracking interface rings
+
+```sh
+target/release/edge-analysis -i part1.dump part2.dump -o edges.txt --rings rings.txt
+target/release/edge-analysis -i growth.xyz --rings rings.txt --min-ring-samples 3 -r 0 1000 10
+```
+
+In the second command, detections at frames 20, 30 and 40 confirm closure at frame 20. Misses at 50 and 60 followed by a detection at 70 leave the ring closed. A third consecutive miss at 70 would instead confirm opening at frame 50. Only selected frames count. An unresolved frame counts as a miss. See [the sampling rule](method.md#ring-tracking-and-sampling).
+
+The tracker excludes an entire ring ID if its filtered state is closed at either end of the selection. Starting the range at frame 20 would exclude this ring even if it later opens and closes again. Stopping at frame 60 would also exclude it because two misses cannot confirm opening at this threshold. The selection spans all input files, so the tracker applies this check only at the two ends of the combined selection.
+
+Use the LAMMPS `id` column or an extended XYZ `id:I:1` property to track atoms across row permutations. IDs must be unique unsigned 64-bit integers within a frame. Without declared IDs the tracker uses one-based row numbers, including non-carbon rows. Keep this order stable and use consistent numbering across files. If you mix labeled and unlabeled frames, the explicit IDs must agree with the corresponding row numbers in the unlabeled frames for identities to carry across.
+
 ## Frames and restarts
 
 **Duplicate detection runs before selection.** A restart copy consumes no frame index. The clock still observes retained frames skipped by the range.
 
 1. When both adjacent snapshots have timestamps, compare their geometry only if the new raw timestep is equal to or smaller than the preceding one. This applies within a file and at file boundaries. Identical snapshots at increasing times are retained.
 2. When either timestamp is absent, compare only at a file join. Identical untimed frames within one file remain separate observations.
-3. Drop the new snapshot only for an exact match of the periodic cell and the full collection of species and parsed Cartesian coordinates, including multiplicities. Row order and auxiliary data may change. Motion of even one non-carbon atom counts as a change. The comparison uses no tolerance or periodic rewrapping.
+3. Drop the new snapshot only for an exact match of the periodic cell and the full collection of declared IDs, species and parsed Cartesian coordinates, including multiplicities. Row order and auxiliary data may change. Adding or removing ID declarations, moving an ID to a different position or moving even one non-carbon atom counts as a change. The comparison uses no tolerance or periodic rewrapping.
 
 The report uses **continuous timesteps**. A first dated snapshot starts at its raw timestep. An untimed first snapshot starts at zero. The reader adds an offset to subsequent raw times. If that would fail to advance the clock, it advances by the previous positive interval (initially one) and adjusts the offset. An untimed snapshot also advances by that interval. A dropped copy with a timestamp anchors its raw time to the last retained instant, so the sampling interval after a restart can change.
 
@@ -54,7 +69,7 @@ For this input, `-r 0 4 2` selects frames 0, 2 and 4. The compact table shows ti
 
 ## XYZ and extended XYZ
 
-Each snapshot starts with an atom count and a required comment line, which can be blank. Supply that many atom rows in the form `species x y z`. Additional columns are ignored. Use finite Cartesian coordinates in Å. Only the exact species `C` enters the bond graph. Row numbers include **all** species.
+Each snapshot starts with an atom count and a required comment line, which can be blank. Plain XYZ uses `species x y z` followed by any ignored columns. Use finite Cartesian coordinates in Å. Only the exact species `C` enters the bond graph. Row numbers include **all** species.
 
 A supported extended XYZ comment is
 
@@ -63,7 +78,7 @@ Properties=species:S:1:pos:R:3 timestep=100 Lattice="50 0 0 0 50 0 0 0 80" pbc="
 ```
 
 - `timestep` is an optional signed 64-bit integer.
-- `Properties`, if present, must begin with `species:S:1:pos:R:3`. Extra properties may follow a colon.
+- `Properties`, if present, must include `species:S:1` and `pos:R:3`. Properties can appear in any order. For example, `Properties=id:I:1:species:S:1:pos:R:3` declares rows like `42 C 1.0 2.0 3.0`.
 - `Lattice` must give nine values for a diagonal cell. Its presence enables all three periodic axes by default. Without it, the default is an open box.
 - `pbc` takes one flag for all axes or three in x, y, z order. Use `T`, `1` or `true` and `F`, `0` or `false`. Every periodic axis needs a positive length from `Lattice`.
 
@@ -96,13 +111,13 @@ The `element` column is required. Numeric atom types alone do not identify carbo
 | `xs ys zs` | Scaled coordinates |
 | `xsu ysu zsu` | Scaled unwrapped coordinates |
 
-Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply lengths in Å. Atom rows must match the declared column count. The analyzer ignores IDs, velocities and other unused columns. In the Rust library, an atom row is its one-based position in the snapshot, which can change if the dump reorders atoms.
+Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply lengths in Å. Atom rows must match the declared column count. The reader preserves the optional `id` column and ignores velocities and other unused columns. In Rust, `Frame::atom_id(row)` maps a one-based input row to its ID or the row fallback.
 
 ## Diagnostics and file handling
 
 Counts and diagnostics go to standard error. A rejected rim or an unresolved frame has `valid=0` in the compact table. For individual rejection reasons, see the [Rust analysis results](output-formats.md#rust-analysis-results). Parsing and I/O errors, invalid arguments and empty selections return a nonzero exit status.
 
-For ordinary files, `-o` stages the report in the destination directory and replaces the destination only on success. An input file cannot also be the output. Standard output and streams can contain partial results if a later record fails.
+For ordinary files, `-o` and `--rings` stage reports in their destination directories and replace each destination after successful analysis. Use distinct paths for the two outputs and keep both separate from the inputs. Standard output and streams can contain partial results if a later record fails.
 
 Large regular files can be processed in parallel. Reports retain input order. For validation of every atom row, run without `--range`. A bounded selection can stop before the rest of the input, and workers can skip decoding unselected LAMMPS rows.
 

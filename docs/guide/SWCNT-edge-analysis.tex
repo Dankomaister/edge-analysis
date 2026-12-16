@@ -12,7 +12,7 @@
 \vspace{4mm}
 {\fontsize{35}{39}\selectfont\color{Ink}\bfseries Reading the nanotube rim\par}
 \vspace{1mm}
-{\sffamily\fontsize{15}{19}\selectfont\color{Slate}How Rust identifies edge vectors, motifs, Klein sites and interface defects in single-walled carbon nanotubes (SWCNTs)\par}
+{\sffamily\fontsize{15}{19}\selectfont\color{Slate}How Rust identifies edge vectors, motifs, Klein sites and interface rings in single-walled carbon nanotubes (SWCNTs)\par}
 \vspace{3mm}
 \panel{\projection{.98\linewidth}{molecule}}
 \panel{\dotkey{Iron}{Iron}\hspace{8mm}\dotkey{Slate}{Carbon}\hspace{8mm}\dotkey{Rust}{Detected rim}}
@@ -20,7 +20,7 @@
 \figcap{FRAME 0}{Projection of the first structure in \code{dump.xyz}. The orange trace follows 32 carbon--carbon bonds where the tube meets the iron particle. Some atoms lie behind the particle.}
 \vfill
 {\color{Teal}\smallhead{HOW TO USE THIS GUIDE}}\par
-{\fontsize{13}{17}\selectfont\color{Ink}The drawings follow an $(8,8)$ nanotube in a research trajectory. To run the analyzer on the four synthetic structures included with the code, start on \guidepage{run}.\par}
+{\fontsize{13}{17}\selectfont\color{Ink}The drawings follow an $(8,8)$ nanotube in a research trajectory. To try the four synthetic structures included with the \href{https://github.com/Dankomaister/edge-analysis}{source code on GitHub}, start on \guidepage{run}.\par}
 \vfill
 \ruleline
 {\renewcommand{\arraystretch}{1.05}
@@ -35,7 +35,7 @@
 \chapterlink{lattice}{Lattice and chirality}&\chapterlink{run}{Command-line options}\\
 \chapterlink{example}{Reading a circuit}&\chapterlink{lammps}{LAMMPS and continuous time}\\
 \chapterlink{geometry}{Path length and size}&\chapterlink{report}{Space-separated output}\\
-\chapterlink{atoms}{From vectors to atom types}&\href{https://github.com/Dankomaister/edge-analysis}{\sffamily Source code on GitHub}
+\chapterlink{atoms}{From vectors to atom types}&\chapterlink{rings}{Tracking interface rings}
 \end{tabularx}}
 \input{method}
 \input{circuits}
@@ -47,4 +47,5 @@
 \input{validation}
 \input{lammps}
 \input{edge-report}
+\input{rings}
 \end{document}

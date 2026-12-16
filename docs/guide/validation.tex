@@ -2,7 +2,7 @@
 \lead{Rust tests check the outputs. Lean verifies the mathematical model.}
 
 \sub{What should a fresh build report?}
-The four frames in \code{tests/fixtures/rims.xyz} are independent synthetic structures. Each has two open ends. One Fe row precedes the carbons so that numbering errors are visible. All checks use the default cutoff of $1.85\A$.
+The four synthetic tubes in \code{tests/fixtures/rims.xyz} each have two open ends. A leading Fe row exposes numbering errors. The table uses the default cutoff of $1.85\A$.
 
 \begingroup\tabstyle
 \begin{tabularx}{\linewidth}{@{}rlYl@{}}
@@ -19,7 +19,7 @@ The four frames in \code{tests/fixtures/rims.xyz} are independent synthetic stru
 \figcap{REGRESSION TEST}{Tests compare the report with \code{tests/fixtures/rims.txt} and check that equivalent LAMMPS and XYZ inputs give the same table.}
 
 \sub{What the Rust tests exercise}
-Tests recover $(10,0)$, $(9,3)$ and $(6,5)$ on synthetic tubes and $(5,6)$ after reflection. A 4-, 5-, 7-, 8- or 9-ring invalidates only the modified end. Tests also vary attachment lengths, compare serial and parallel runs, and check duplicate removal across file and block boundaries.
+Tests recover $(10,0)$, $(9,3)$ and $(6,5)$ on synthetic tubes and $(5,6)$ after reflection. A 4-, 5-, 7-, 8- or 9-ring invalidates only the modified end. Tests check attachments, ring lifetimes, reordered IDs, serial and parallel output, and duplicate removal across files and blocks.
 
 \sub{Where the mathematics is proved}
 \begingroup\tabstyle\renewcommand{\arraystretch}{1.05}
@@ -29,8 +29,9 @@ Tests recover $(10,0)$, $(9,3)$ and $(6,5)$ on synthetic tubes and $(5,6)$ after
 \midrule
 \code{Periodic}&Minimum images, uniqueness for $2r_c<D_\alpha$, compact bounds, decimal operands and eight-lane masks.\\[2pt]
 \code{Interface}&Given correct searches, \code{excluded_iff} links the interface defect flag to a shortest ring of size other than six through a tested bond.\\[2pt]
-\code{Orientation}&Rigid rotation, translation and cyclic shifts preserve the score. Reversing the traversal changes its sign.\\[2pt]
-\code{Rim}&The turn rule, equal displacements on balanced rims, independence of the cut and local reuse of chordless six-rings.\\[2pt]
+\code{Rings}&Ring identity, confirmed state changes, censoring, duration and report order.\\[2pt]
+\code{Orientation}&Rotations, translations and cyclic shifts preserve the score. Reversal negates it.\\[2pt]
+\code{Rim}&Turns, balanced displacements, independence of the cut and six-ring reuse.\\[2pt]
 \code{Lattice}&Translations, counts, length bound, basis, cyclic shifts and geometry.\\[2pt]
 \code{Atoms}&The word gives the runs and degrees, with $L$ atoms of each degree.\\[2pt]
 \code{AtomTypes}&Signed turns, atom labels and equal counts of 2--2 and 3--3 bonds.\\[2pt]
@@ -73,6 +74,8 @@ Run from the repository root. This writes both rims of frames 0 and 2 in the for
 \toprule
 \code{-i}, \code{--input FILE...}&List files in order or repeat \code{-i}. A single positional path also works. The default is \code{dump.xyz}.\\[4pt]
 \code{-o}, \code{--output FILE}&Write the report to a file. The default is standard output.\\[4pt]
+\code{--rings FILE}&Write closed periods for rings open at both ends of the selection (\guidepage{rings}).\\[4pt]
+\code{--min-ring-samples N}&Require $N$ consecutive detections or misses to confirm a change (default 2).\\[4pt]
 \code{-r}, \code{--range START STOP STEP}&Number retained frames from 0 across files (\guidepage{lammps}). The stop is inclusive. Require $0\le\mathrm{start}\le\mathrm{stop}$ and a positive step.\\[4pt]
 \code{-t}, \code{--threads N}&Set analysis workers. The default uses all available CPUs.\\[4pt]
 \code{-c}, \code{--cutoff DISTANCE}&Count bonds strictly shorter than this distance (default $1.85\A$).\\

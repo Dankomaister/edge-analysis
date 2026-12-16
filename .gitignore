@@ -9,6 +9,8 @@
 /*.csv
 /edges.txt
 /*-edges.txt
+/rings.txt
+/*-rings.txt
 /.edge-analysis-*.tmp
 
 # Build products

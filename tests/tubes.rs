@@ -30,6 +30,7 @@ fn tube(n: i64, m: i64) -> Frame {
     }
     Frame {
         atoms,
+        atom_ids: None,
         timestep: None,
         cell: [None; 3],
     }

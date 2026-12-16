@@ -179,10 +179,131 @@ fn output_aliases_never_truncate_an_input() {
     let input = case.0.join("next");
     let original = fs::read(&input).unwrap();
     fs::hard_link(&input, case.0.join("alias")).unwrap();
-    for path in ["next", "./next", "alias"] {
-        case.run(&["-i", "dump.xyz", "next", "-o", path], false);
-        assert_eq!(fs::read(&input).unwrap(), original);
+    for option in ["-o", "--rings"] {
+        for path in ["next", "./next", "alias"] {
+            case.run(&["-i", "dump.xyz", "next", option, path], false);
+            assert_eq!(fs::read(&input).unwrap(), original);
+        }
     }
+}
+
+#[test]
+fn ring_report_requires_a_separate_destination() {
+    let case = Case::new();
+    fs::create_dir(case.0.join("sub")).unwrap();
+    for path in ["out", "./out", "sub/../out"] {
+        case.run(&["-o", "out", "--rings", path], false);
+        assert!(!case.0.join("out").exists());
+    }
+
+    fs::write(case.0.join("out"), "existing").unwrap();
+    fs::hard_link(case.0.join("out"), case.0.join("alias")).unwrap();
+    case.run(&["-o", "out", "--rings", "alias"], false);
+    for path in ["out", "alias"] {
+        assert_eq!(fs::read_to_string(case.0.join(path)).unwrap(), "existing");
+    }
+}
+
+#[test]
+fn ring_report_preserves_the_edge_table_on_stdout_or_in_a_file() {
+    let case = Case::new();
+    let expected = case.run(&[], true);
+    assert_eq!(case.run(&["--rings", "rings"], true), expected);
+    let args = [
+        "--rings",
+        "rings",
+        "-o",
+        "report",
+        "--min-ring-samples",
+        "1",
+    ];
+    let stdout = case.run(&args, true);
+    assert!(stdout.is_empty());
+    assert_eq!(fs::read_to_string(case.0.join("report")).unwrap(), expected);
+    // This trajectory has no qualifying rims. The ring file has only a header.
+    let rings = fs::read_to_string(case.0.join("rings")).unwrap();
+    assert!(rings.starts_with('#'));
+    assert_eq!(rings.lines().count(), 1);
+}
+
+#[test]
+fn ring_report_counts_only_selected_frames_when_confirming_transitions() {
+    let case = Case::new();
+    let pentagon = edge_analysis::Frames::new(include_bytes!("fixtures/rims.xyz").as_slice())
+        .next_after(1)
+        .unwrap()
+        .unwrap();
+    let rows = pentagon
+        .atoms
+        .iter()
+        .map(|atom| {
+            let [x, y, z] = atom.pos;
+            format!("{} {x} {y} {z}", atom.species)
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let frame = |step| format!("{}\ntimestep={step}\n{rows}\n", pentagon.atoms.len());
+    // A box too small for the cutoff makes each gap unresolved.
+    let gap = |step| format!("0\ntimestep={step} Lattice=\"1 0 0 0 1 0 0 0 1\"\n");
+    let input = [
+        gap(0),
+        gap(1),
+        frame(3),
+        frame(9),
+        gap(22),
+        frame(100),
+        gap(110),
+        gap(120),
+        frame(130),
+        frame(140),
+        gap(160),
+        gap(170),
+        gap(180),
+        gap(190),
+    ]
+    .concat();
+    fs::write(case.0.join("dump.xyz"), input).unwrap();
+    let table = |args: &[&str]| {
+        case.run(&[&["--rings", "rings"][..], args].concat(), true);
+        fs::read_to_string(case.0.join("rings")).unwrap()
+    };
+    let filtered = table(&[]);
+    let first = filtered.lines().nth(1).unwrap();
+    let id = first.split_whitespace().next().unwrap();
+    let check = |report: &str, intervals: &[(i32, i32)]| {
+        assert_eq!(report.lines().count(), 1 + 15 * intervals.len());
+        let mut lines = report.lines().skip(1);
+        for (start, end) in intervals {
+            assert_eq!(lines.next().unwrap(), format!("{id} 5 {start} {end}"));
+        }
+    };
+    check(&filtered, &[(3, 110), (130, 160)]);
+    // Beginning during confirmed closure or ending after only one miss
+    // excludes all periods. A singleton at either edge has no such effect.
+    check(&table(&["-r", "2,13,1"]), &[]);
+    check(&table(&["-r", "0,10,1"]), &[]);
+    check(&table(&["-r", "3,13,1"]), &[(130, 160)]);
+    check(&table(&["-r", "0,8,1"]), &[(3, 110)]);
+    check(
+        &table(&["--min-ring-samples", "1"]),
+        &[(3, 22), (100, 110), (130, 160)],
+    );
+    check(
+        &table(&["--min-ring-samples", "1", "-r", "0,7,1"]),
+        &[(3, 22), (100, 110)],
+    );
+    check(
+        &table(&["--min-ring-samples", "1", "-r", "4,13,1"]),
+        &[(100, 110), (130, 160)],
+    );
+    for range in ["0,9,1", "2,13,1", "2,9,1"] {
+        check(&table(&["--min-ring-samples", "1", "-r", range]), &[]);
+    }
+    // Only the first odd frame establishes absence before timestep 9.
+    // On even frames no two successive selections contain the pentagon.
+    check(&table(&["-r", "1,13,2"]), &[(9, 170)]);
+    check(&table(&["-r", "3,13,2"]), &[]);
+    check(&table(&["-r", "0,12,2"]), &[]);
 }
 
 #[test]
@@ -190,10 +311,39 @@ fn errors_in_later_files_preserve_existing_output() {
     let case = Case::new();
     fs::write(case.0.join("bad"), "2\n\nC 0 0 0\n").unwrap();
     fs::write(case.0.join("report"), "previous report").unwrap();
-    case.run(&["-i", "dump.xyz", "bad", "-o", "report"], false);
+    fs::write(case.0.join("rings"), "previous rings").unwrap();
+    let before = fs::read_dir(&case.0).unwrap().count();
+    let args = ["-i", "dump.xyz", "bad", "-o", "report", "--rings", "rings"];
+    for options in [&args[..5], &args[..]] {
+        case.run(options, false);
+        for path in ["report", "rings"] {
+            assert_eq!(
+                fs::read_to_string(case.0.join(path)).unwrap(),
+                format!("previous {path}")
+            );
+        }
+        assert_eq!(fs::read_dir(&case.0).unwrap().count(), before);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn closed_stdout_does_not_report_success_for_an_unwritten_ring_file() {
+    let case = Case::new();
+    fs::write(case.0.join("dump.xyz"), "0\n\n".repeat(20_000)).unwrap();
+    fs::write(case.0.join("rings"), "previous").unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
+        .current_dir(&case.0)
+        .args(["--rings", "rings"])
+        .stdout(process::Stdio::piped())
+        .stderr(process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    assert!(!child.wait().unwrap().success());
     assert_eq!(
-        fs::read_to_string(case.0.join("report")).unwrap(),
-        "previous report"
+        fs::read_to_string(case.0.join("rings")).unwrap(),
+        "previous"
     );
 }
 
@@ -230,7 +380,15 @@ fn removed_options_are_unknown_and_absent_from_help() {
     let long = case.run(&["--help"], true);
     for help in [&short, &long] {
         assert!(!help.contains("Detailed CSV reports"));
-        for flag in ["--input", "--output", "--range", "--threads", "--cutoff"] {
+        for flag in [
+            "--input",
+            "--output",
+            "--rings",
+            "--min-ring-samples",
+            "--range",
+            "--threads",
+            "--cutoff",
+        ] {
             assert!(help.contains(flag), "missing {flag}");
         }
     }
@@ -270,6 +428,12 @@ fn reject_missing_conflicting_and_invalid_arguments() {
         &["-i"][..],
         &["-o"],
         &["-o", "one", "--output", "two"],
+        &["--rings"],
+        &["--rings", "one", "--rings", "two"],
+        &["--min-ring-samples", "3"],
+        &["--rings", "one", "--min-ring-samples", "0"],
+        &["--rings", "one", "--min-ring-samples", "-1"],
+        &["--rings", "one", "--min-ring-samples", "1.5"],
         &["-r", "1", "3"],
         &["--range", "0,3,1,2"],
         &["-r", "0", "3", "0"],

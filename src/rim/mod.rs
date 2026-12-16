@@ -12,7 +12,7 @@ mod tube;
 #[cfg(test)]
 mod tests;
 
-use crate::{Frame, lattice::Edge};
+use crate::{Frame, InterfaceRings, lattice::Edge};
 use bonds::{Graph, bonds};
 use mesh::Topology;
 pub use report::{AtomCounts, EdgeReport};
@@ -79,9 +79,10 @@ impl Analysis {
 /// # Errors
 ///
 /// Returns a structural status when the cutoff or periodic cell is invalid,
-/// a carbon has more than four neighbors, a component winds around the cell,
-/// the mesh is nonmanifold or orientation is ambiguous. An empty list of rims
-/// is a successful analysis with no qualifying perimeter.
+/// a declared ID list has the wrong length, a carbon has more than four
+/// neighbors, a component winds around the cell, the mesh is nonmanifold
+/// or orientation is ambiguous. An empty list of rims is a successful
+/// analysis with no qualifying perimeter.
 pub fn analyze(frame: &Frame, cutoff: f64) -> Result<Analysis, &'static str> {
     Analyzer::default().analyze(frame, cutoff)
 }
@@ -97,6 +98,37 @@ impl Analyzer {
     /// Recompute all bonds, periodic positions and orientation scores.
     /// The cutoff and error conditions are the same as for [crate::analyze].
     pub fn analyze(&mut self, frame: &Frame, cutoff: f64) -> Result<Analysis, &'static str> {
+        self.analyze_frame(frame, cutoff, None)
+    }
+
+    /// Also collect the hexagons owning exposed sides of the reported rims
+    /// and the nonhexagonal cycles from [Rim::InterfaceDefect]. This includes
+    /// rejected rims. The keys use the current frame's IDs even when the
+    /// analyzer reuses a cached mesh. See [crate::RingTracker] for an example.
+    /// Errors are the same as for [Self::analyze].
+    pub fn analyze_with_rings(
+        &mut self,
+        frame: &Frame,
+        cutoff: f64,
+    ) -> Result<(Analysis, InterfaceRings), &'static str> {
+        let mut rings = InterfaceRings::default();
+        let analysis = self.analyze_frame(frame, cutoff, Some(&mut rings))?;
+        Ok((analysis, rings))
+    }
+
+    fn analyze_frame(
+        &mut self,
+        frame: &Frame,
+        cutoff: f64,
+        mut rings: Option<&mut InterfaceRings>,
+    ) -> Result<Analysis, &'static str> {
+        if frame
+            .atom_ids
+            .as_ref()
+            .is_some_and(|ids| ids.len() != frame.atoms.len())
+        {
+            return Err("invalid_atom_ids");
+        }
         let (adj, xyz) = bonds(frame, cutoff)?;
         if self.previous.as_ref().is_none_or(|t| t.bonds != adj) {
             self.previous = Some(Topology::build(adj, self.previous.as_ref())?);
@@ -105,12 +137,33 @@ impl Analyzer {
         let mut rims = Vec::new();
         let mut provisional = Vec::new();
         for sides in &topology.mesh.loops {
-            if let Some(traced) = trace(sides.clone(), &topology.faces, &xyz, &topology.outside)? {
-                if let Some(word) = traced.provisional {
-                    provisional.push((rims.len(), word));
+            let Some(traced) = trace(
+                sides.clone(),
+                &topology.faces,
+                &xyz,
+                &topology.outside,
+                frame.atom_ids.as_deref(),
+            )?
+            else {
+                continue;
+            };
+            if let Some(rings) = rings.as_deref_mut() {
+                // A face can own several exposed sides and can occur on
+                // more than one rim. See Rings.observed_keys_iff.
+                for run in sides.chunk_by(|a, b| a.owner == b.owner) {
+                    let face = topology.faces[run[0].owner];
+                    rings.insert(frame, &face.map(|i| i + 1));
                 }
-                rims.push(traced.rim);
+                if let Rim::InterfaceDefect { rings: defects } = &traced.rim {
+                    for rows in defects {
+                        rings.insert(frame, rows);
+                    }
+                }
             }
+            if let Some(word) = traced.provisional {
+                provisional.push((rims.len(), word));
+            }
+            rims.push(traced.rim);
         }
         Ok(Analysis {
             provisional,

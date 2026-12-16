@@ -4,6 +4,8 @@
 //! restarts and reconstructs continuous time before applying any frame skips.
 //! Use one [Analyzer] per stream to reuse the previous carbon graph where possible.
 //! Only [Rim::Valid] records carry accepted oriented lattice words.
+//! To follow exposed hexagons and interface defects between frames, use
+//! [Analyzer::analyze_with_rings] and [RingTracker].
 //!
 //! ```
 //! use edge_analysis::{Analyzer, Frame, Frames};
@@ -35,6 +37,7 @@ mod atoms;
 pub mod lattice;
 mod motifs;
 mod rim;
+mod rings;
 pub mod trajectory;
 
 pub use atoms::{AtomSite, AtomType, classify_atoms};
@@ -42,6 +45,7 @@ pub use motifs::{Motif, MotifType, classify_motifs};
 pub use rim::{
     Analysis, Analyzer, AtomCounts, EdgeReport, KleinType, OuterEdgeCheck, Rim, RimAtom, analyze,
 };
+pub use rings::{InterfaceRings, RingLifetime, RingTime, RingTracker};
 /// Compatibility path for callers that imported the original XYZ reader.
 pub use trajectory as xyz;
 pub use trajectory::{Atom, Frame, Frames, Timeline};

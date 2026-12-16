@@ -11,14 +11,14 @@
 \midrule
 \code{ITEM: NUMBER OF ATOMS}&Read the stated number of atom rows, including non-carbon species.\\
 \code{ITEM: BOX BOUNDS pp pp ff}&Use periodic $x$ and $y$ and an open $z$ axis. Read three orthogonal lower and upper bounds.\\
-\code{ITEM: ATOMS element x y z}\newline\code{c_pe_atom c_coord}&Find \code{element} and positions by name. Ignore the energy and recorded coordination.\\
+\code{ITEM: ATOMS id element x y z}\newline\code{c_pe_atom c_coord}&Read the optional \code{id}, element and positions by name. Ignore energy and coordination.\\
 \bottomrule
 \end{tabularx}
 \endgroup
 The reader accepts Cartesian and scaled \href{https://docs.lammps.org/dump.html}{LAMMPS coordinates}, including unwrapped variants. A scaled value $s$ in bounds $l,h$ gives $l+s(h-l)$ before the minimum image test. Atom rows are one-based within a frame, independent of any ID column.
 
 \sub{Recognize a repeated snapshot}
-When the timestep decreases or repeats, compare adjacent snapshots. Also compare across file joins if either timestamp is missing. Skip the second snapshot if the periodic cell and the multiset of $(\text{species},x,y,z)$ match exactly in Cartesian coordinates. Ignore row order and energy. Keep both snapshots when time advances.
+Compare adjacent snapshots when the timestep decreases or repeats, or at file joins if either timestamp is missing. Skip the second snapshot only if the periodic cell and the multiset of $(\text{optional ID},\text{species},x,y,z)$ match exactly. Changing, adding or removing IDs counts as a change. Ignore row order and energy. Keep both snapshots when time advances.
 
 \panel{\begin{tikzpicture}[x=1cm,y=1cm]
 \draw[Line,line width=1.6pt] (0,0)--(13.2,0);

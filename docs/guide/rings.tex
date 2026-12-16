@@ -1,0 +1,58 @@
+\chapterpage{TRAJECTORY OUTPUT}{src/rings.rs\enspace $\cdot$\enspace tests/rings.rs\enspace $\cdot$\enspace proofs/Rings.lean}{Track rings at the interface}{rings}
+\lead{Follow each exposed hexagon and each nonhexagonal ring detected on a candidate rim, even when the rim has \code{valid=0}.}
+
+\begingroup\small\color{Ink}\setlength{\topsep}{1pt}
+\begin{verbatim}
+target/release/edge-analysis growth.dump -r 10 22 1 -o edges.txt \
+    --rings rings.txt --min-ring-samples 2
+\end{verbatim}
+\endgroup
+
+\sub{Recognize the same ring}
+Each distinct set of atom IDs gets one ring \code{id}, numbered from one before filtering. Its \code{size} is the atom count. A ring counts once per frame and keeps its ID when it closes again.
+
+Use the LAMMPS \code{id} column or declare \code{id:I:1} in extended XYZ \code{Properties}. IDs can appear in any column and must be unique unsigned 64-bit integers within each frame. Without IDs, the tracker uses one-based rows across all species. Keep their order fixed.
+
+\sub{Follow two rings from frame 10 through frame 22}
+\panel{\begin{tikzpicture}[x=.99cm,y=1cm]
+\foreach \y/\name in {1.48/Frame,.94/Timestep,0/ID 7 (5 atoms),-.92/ID 3 (6 atoms)}{
+  \node[strong,anchor=east] at (-.9,\y){\name};
+}
+\foreach \x in {0,...,12}{
+  \pgfmathtruncatemacro{\frameid}{10+\x}
+  \pgfmathtruncatemacro{\stamp}{10*\frameid}
+  \node[lab] at (\x,1.48){\frameid};
+  \node[strong] at (\x,.94){\stamp};
+  \draw[Line,densely dotted] (\x,.57)--(\x,-1.23);
+}
+\foreach \x/\last/\y in {2/5/-.92,8/9/-.92}{
+  \draw[Teal!13,line width=15pt,line cap=round] (\x,\y)--(\last,\y);
+  \draw[Teal,line width=1.4pt] (\x,\y)--(\last,\y);
+}
+\foreach \x in {2,3,5,8,9}{\fill[Teal] (\x,-.92) circle (4pt);}
+\draw[Rust,dashed,line width=1.2pt] (0,0)--(1,0) (4,0)--(5,0) (8,0)--(12,0);
+\foreach \x in {0,1,4,5,8,9,10,11}{\fill[Rust] (\x,0) circle (4pt);}
+\foreach \x/\y in {2/0,3/0,6/0,7/0,12/0,1/-.92,4/-.92,6/-.92,7/-.92,10/-.92,11/-.92}{
+  \draw[Slate,fill=white,line width=.9pt] (\x,\y) circle (3.6pt);
+}
+\foreach \x in {0,12}{\fill[Rust] (\x,-.92) circle (4pt);}
+\end{tikzpicture}}
+\figcap{FIG. 19}{Filled dots mark detections and open circles mark misses. With a threshold of two, ID 3 stays open at both ends despite isolated detections at 100 and 220. The teal line bridges a single miss at 140. Orange dots are omitted.}
+
+\sub{Read the corresponding rows in \code{rings.txt}}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+\code{id}&\code{size}&\code{start_timestep}&\code{end_timestep}\\
+\midrule
+3&6&120&160\\
+3&6&180&200\\
+\bottomrule
+\end{tabular*}
+\endgroup
+
+By default, two consecutive detections confirm closure and two consecutive misses confirm opening. If the filtered ring is closed in the first or last selected frame, the tracker excludes \textbf{every period for that ID}. ID 7 starts closed and its single final miss cannot confirm opening. Even its complete period from 140 to 160 drops out.
+
+Each row gives one closed period with an exclusive end on the continuous clock (\guidepage{lammps}). Rows sort by size, start time and ID. Ring 3 stays closed for 40 steps and then 20. Its lifespan runs from the first closure to the last opening, $200-120=80$ steps, including 20 steps open. Times between events describe only the retained rings.
+\vfill
+\takeaway{Choose the sampling threshold.}{Set \code{--min-ring-samples} to a positive $N$ to require $N$ consecutive selected frames for either change. The first of those $N$ frames dates the change. An unresolved frame counts as a miss. With $N=1$, even a single detection at either boundary excludes the entire ID.}

@@ -66,7 +66,7 @@ The program continues with the next frame after a structural error. A malformed 
 \sub{How the search avoids double counting}
 Several tested bonds can recover the same ring. The code puts the smallest XYZ row first and follows the smaller of its two ring neighbors. For the pentagon, row 154 has neighbors 183 and 303, so the list begins \word{154 183}. This ordering carries no lattice orientation.
 
-The function \code{interface_rings} sorts the lists by size, then by row order, and removes duplicates. It keeps one shortest cycle per tested bond. If several shortest paths tie, the reported lists can omit some cycles.
+The search keeps one shortest cycle per tested bond. With atom IDs, it visits neighbors in ascending ID order to break ties. Other tied cycles can be missed. The code sorts cycles by size and row order, then removes duplicates.
 
 \sub{Read the ring lists in Rust}
 The \code{rings} field of \code{Rim::InterfaceDefect} gives each cycle as a list of one-based atom rows. Its length is the ring size. Both lists below belong to the same rim in the drawing.
@@ -91,4 +91,4 @@ target/release/edge-analysis -i tests/fixtures/rims.xyz -r 1 1 1
 \endgroup
 Both rows have timestep 110 and configuration \word{>0000000}. The first has \code{valid=0} and no motif string. The second has \code{valid=1} and string \word{ZZZZZZZ}. The ring test in \code{tests/trajectory.rs} checks that the first rim contains exactly one pentagon with rows \word{2 3 9 52 51}.
 \vfill
-\takeaway{Count rims or rings.}{The compact report has one line per candidate rim. Count the entries in \code{rings} for the number of detected cycles. Frame 374 contributes one defective rim with two rings.}
+\takeaway{Count rims or rings.}{Frame 374 contributes one defective rim with two nonhexagonal rings. To follow these rings and the exposed hexagons across frames, see \guidepage{rings}.}

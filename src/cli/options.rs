@@ -6,6 +6,8 @@ use std::path::PathBuf;
 pub(crate) struct Options {
     pub inputs: Vec<PathBuf>,
     pub destination: Option<PathBuf>,
+    pub rings: Option<PathBuf>,
+    pub min_ring_samples: NonZeroUsize,
     pub range: FrameRange,
     pub threads: usize,
     pub cutoff: f64,
@@ -42,6 +44,7 @@ fn positive_length(text: &str) -> Result<f64, &'static str> {
 const EXAMPLES: &str = "\
 Examples:
   edge-analysis -i growth.dump -o edges.txt
+  edge-analysis -i growth.dump -o edges.txt --rings rings.txt
   edge-analysis -i part1.xyz part2.dump -r 0 10 2 -t 4 -c 1.85
   edge-analysis -i growth.dump -r 25 25 1
 
@@ -51,7 +54,7 @@ Both -r 0 10 2 and -r 0,10,2 select frames 0, 2, 4, 6, 8 and 10.";
 
 const DETAILS: &str = "\
 On repeated or decreasing timesteps, the reader skips a snapshot only if its
-species, coordinates and periodic cell match the preceding frame. If either
+atom IDs, species, coordinates and cell match the preceding frame. If either
 timestamp is missing, it checks for a match only at a file join.
 The space-separated table uses continuous timesteps across restarts.
 LAMMPS dumps require orthogonal bounds, element and a complete coordinate set
@@ -62,7 +65,15 @@ denote zigzag, armchair and protruding hexagon motifs. A run of four outer
 atoms invalidates that rim.
 N_kA, N_kZ and N_kH count decorated atoms once each. Inner atoms are unlabeled.
 Defective rims have valid=0, string=None and zero counts. Any word on such a row
-describes the remaining hexagonal mesh.";
+describes the remaining hexagonal mesh.
+
+--rings tracks exposed hexagons and nonhexagonal interface rings by their sets
+of atom IDs. Without IDs, keep atom rows in the same order across frames.
+By default two consecutive detections confirm closure and two consecutive
+misses confirm opening. Each change dates to the first of those frames.
+Use --min-ring-samples 1 for immediate confirmation. If the filtered state
+is closed at the first or last selected frame, the report excludes every
+period of that ring ID. Each retained row describes one closed period.";
 
 fn command() -> Command {
     Command::new("edge-analysis")
@@ -81,6 +92,16 @@ fn command() -> Command {
         .arg(
             arg!(-o --output <FILE> "Write the table to FILE (default stdout)")
                 .value_parser(value_parser!(PathBuf)),
+        )
+        .arg(
+            arg!(--rings <FILE> "Write closed periods of uncensored interface rings to a separate file")
+                .value_parser(value_parser!(PathBuf)),
+        )
+        .arg(
+            arg!(--"min-ring-samples" <N> "Require N consecutive selected frames to confirm ring closure or opening")
+                .value_parser(value_parser!(NonZeroUsize))
+                .default_value("2")
+                .requires("rings"),
         )
         .arg(
             Arg::new("range")
@@ -157,6 +178,8 @@ impl Options {
         Self {
             inputs,
             destination: args.remove_one("output"),
+            rings: args.remove_one("rings"),
+            min_ring_samples: *args.get_one("min-ring-samples").unwrap(),
             range,
             threads: args
                 .remove_one::<NonZeroUsize>("threads")

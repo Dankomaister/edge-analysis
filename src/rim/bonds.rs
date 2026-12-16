@@ -22,6 +22,10 @@ impl Neighbors {
         self.vertices[self.len] = vertex;
         self.len += 1;
     }
+
+    pub(super) fn sort_by_id(&mut self, ids: &[u64]) {
+        self.vertices[..self.len].sort_unstable_by_key(|&v| ids[v]);
+    }
 }
 
 impl std::ops::Deref for Neighbors {

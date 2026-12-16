@@ -4,6 +4,7 @@ mod lammps;
 mod timeline;
 mod xyz;
 
+use std::collections::HashSet;
 use std::io::{self, BufRead};
 pub use timeline::Timeline;
 
@@ -48,8 +49,27 @@ pub struct Frame {
     pub timestep: Option<i64>,
     /// All species in file order. One-based row numbers refer to this array.
     pub atoms: Vec<Atom>,
+    /// Unique IDs in the same order as [Self::atoms], if declared in the file.
+    /// [Frames] validates these. When constructing a frame directly, supply
+    /// one distinct ID per atom or use `None` for one-based row identity.
+    pub atom_ids: Option<Vec<u64>>,
     /// Periodic box length per axis. None means a nonperiodic axis.
     pub cell: [Option<f64>; 3],
+}
+
+impl Frame {
+    /// Resolve a one-based atom row to its persistent ID. When IDs are
+    /// absent, use the row itself and assume stable order across frames.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the row is outside the frame.
+    pub fn atom_id(&self, row: usize) -> u64 {
+        assert!((1..=self.atoms.len()).contains(&row));
+        self.atom_ids
+            .as_ref()
+            .map_or(row as u64, |ids| ids[row - 1])
+    }
 }
 
 fn invalid(message: &str) -> io::Error {
@@ -66,7 +86,7 @@ fn number(text: &str) -> io::Result<f64> {
 /// Input syntax, selected separately for each file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
-    /// Plain or extended XYZ with species followed by Cartesian coordinates.
+    /// Plain or extended XYZ with species and Cartesian coordinates.
     Xyz,
     /// Native LAMMPS text dump with orthogonal box bounds.
     Lammps,
@@ -180,6 +200,7 @@ impl<R: BufRead> Frames<R> {
         frame: &mut Frame,
         count: usize,
         missing: &str,
+        id_column: Option<usize>,
         parse: impl Fn(&mut Atom, &str) -> io::Result<()>,
     ) -> io::Result<()> {
         frame.atoms.truncate(count);
@@ -187,11 +208,32 @@ impl<R: BufRead> Frames<R> {
         if count > frame.atoms.len() {
             frame.atoms.reserve((count - frame.atoms.len()).min(8192));
         }
+        let mut ids = if let Some(column) = id_column {
+            let ids = frame.atom_ids.get_or_insert_with(Vec::new);
+            ids.clear();
+            Some((column, ids, HashSet::with_capacity(count.min(8192))))
+        } else {
+            frame.atom_ids = None;
+            None
+        };
         let mut store = |i: usize, line: &str| {
             if i == frame.atoms.len() {
                 frame.atoms.push(Atom::default());
             }
-            parse(&mut frame.atoms[i], line)
+            parse(&mut frame.atoms[i], line)?;
+            if let Some((column, ids, seen)) = &mut ids {
+                let id = line
+                    .split_whitespace()
+                    .nth(*column)
+                    .ok_or_else(|| invalid("missing atom ID"))?
+                    .parse::<u64>()
+                    .map_err(|_| invalid("invalid atom ID"))?;
+                if !seen.insert(id) {
+                    return Err(invalid(&format!("duplicate atom ID {id}")));
+                }
+                ids.push(id);
+            }
+            Ok(())
         };
         // Validate UTF-8 once per block and parse complete lines directly
         // from the reader. Limit lookahead when the input is a large slice.

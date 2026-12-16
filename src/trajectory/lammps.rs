@@ -4,6 +4,7 @@ use std::io::{self, BufRead};
 
 struct Columns {
     count: usize,
+    id: Option<usize>,
     element: usize,
     xyz: [usize; 3],
     scaled: bool,
@@ -35,6 +36,7 @@ impl Columns {
             if let (Some(i), Some(j), Some(k)) = (column(x)?, column(y)?, column(z)?) {
                 return Ok(Self {
                     count: names.len(),
+                    id: column("id")?,
                     element,
                     xyz: [i, j, k],
                     scaled,
@@ -150,6 +152,7 @@ impl<R: BufRead> Frames<R> {
                 frame,
                 count,
                 "unexpected end of LAMMPS frame",
+                columns.id,
                 |atom, line| {
                     if columns.element == 0
                         && columns.xyz == [1, 2, 3]
