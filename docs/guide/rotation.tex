@@ -1,33 +1,43 @@
-\chapterpage{3D GEOMETRY}{src/rim/trace.rs\enspace / \enspace triple\qquad proofs/Orientation.lean\qquad tests/tubes.rs}{Can the tube point in any direction?}{rotation}
-\lead{Yes. The code uses local geometry. A finite tube can point in any direction if the rotation preserves its bonds and periodic contacts.}
+\chapterpage{ORIENTATION}{src/rim/trace.rs}{Which way around the rim?}{rotation}
+\lead{A loop has two possible directions. Looking from outside the tube, follow the rim so that the graphene wall lies on your right.}
 
-\panel{\projection{.83\linewidth}{views}}
-\figcap{FIG. 7}{The red pentagon in frame 2307 has the same five bonds in both views. The drawings show the carbon atoms in the hexagon mesh and the pentagon.}
-
-\sub{What stays the same under rotation?}
-With the same bonds and atom order, the code finds the same loops and return paths. Frame 2307 retains a defect flag. Frame 2308 receives a valid word using the score $T$ on \guidepage{turns}.
-
-Move each point, including $H$ and $O$, by $x\mapsto Rx+t$. Translation cancels in each difference. For a proper rotation $\det(R)=+1$, so each contribution to $T$ is unchanged.
+\sub{Give each boundary bond a sign}
+Let $A\to B$ be a directed bond, $H$ the center of the hexagon that owns it and $O$ the centroid of the loop atoms. The cross product below gives a local normal. The dot product compares it with the outward direction $A-O$.
 \[
- \det\!\big(R(B-A),R(H-A),R(A-O)\big)
-      = \det(R)\,t_{AB} = t_{AB}.
+ t_{AB}=\big[(B-A)\times(H-A)\big]\cdot(A-O),
+ \qquad T=\sum_{A\to B}t_{AB}.
 \]
-The theorem \code{rigid_total} proves this for the sum in exact arithmetic. A mirror reflection changes the sign and can exchange the chiral indices.
 
-\sub{A numerical check on both outcomes}
-A separate validation applied 1,000 rotations per frame about three axes. It checked each orientation twice, first at the center of the $100\A$ box and then wrapped across its periodic faces.
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+ \foreach \x/\sign/\signmark/\tone/\action in {0/1/odot/Berry/Reverse,8/0/otimes/Teal/Keep}{
+  \begin{scope}[shift={(\x,0)}]
+   \path[cell] (0:1.55) \foreach \a in {60,120,...,300}{--(\a:1.55)} --cycle;
+   \ifnum\sign=1
+     \coordinate (A) at (60:1.55); \coordinate (B) at (120:1.55);
+   \else
+     \coordinate (A) at (120:1.55); \coordinate (B) at (60:1.55);
+   \fi
+   \draw[arrow,draw=Rust,shorten <=2pt,shorten >=3pt] (A)--(B);
+   \draw[arrow,shorten <=3pt,shorten >=3pt] (A)--(0,0);
+   \fill[black] (A) circle (2.1pt) (B) circle (2.1pt) (0,0) circle (2.1pt);
+   \node[strong,above] at (120:1.6){$\ifnum\sign=1 B\else A\fi=150$};
+   \node[strong,above] at (60:1.6){$\ifnum\sign=1 A\else B\fi=301$};
+   \node[strong,below] at (0,0){$H$};
+   \node[font=\Large,text=\tone] at ({.38-.76*\sign},.54){$\csname\signmark\endcsname$};
+   \node[anchor=west,strong,text=\tone] at (1.72,.63){\action};
+   \node[anchor=west,lab] at (1.72,0){$t_{AB}\approx\ifnum\sign=1+\else-\fi 9.98\A^3$};
+   \node[anchor=west,strong] at (1.72,-.63){$T\approx\ifnum\sign=1+\else-\fi 327.06\A^3$};
+  \end{scope}
+ }
+\end{tikzpicture}}
+\figcap{FRAME 586}{The same hexagon seen from outside. The normal points out of the page ($\odot$) for $301\to150$ and into the page ($\otimes$) for $150\to301$. The sign of the sum over all 34 bonds determines the direction.}
 
-\begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrl@{}}
- \toprule
- \headrow Frame &\headrow C--C bonds&\headrow Centered matches&\headrow Wrapped matches&\headrow Ring rows or edge word\\
- \midrule
- 2307&361&1,000/1,000&1,000/1,000&\word{150 199 183 159 301}\\
- 2308&359&1,000/1,000&1,000/1,000&\word{0000100111011101}\\
- \bottomrule
-\end{tabular*}
-\endgroup
+The first walk closes with $301\to150$. Since $T>0$, the analyzer reverses the whole loop. The closing bond becomes the first bond, $150\to301$. A nonfinite total or $|T|\le10^{-8}\sum|t_{AB}|$ leaves the direction ambiguous (\guidepage{decision}).
 
-All 4,000 copies preserved the bond decisions and rim records. The largest change in a C--C distance was $2.84\times10^{-14}\A$, below the $10^{-12}\A$ test tolerance.
+\sub{What if the tube rotates?}
+Rotating all four points together rotates both vectors in the dot product by the same amount. The angle between them stays fixed.
+\panel{\projection{.74\linewidth}{views}}
+\figcap{FRAME 2307}{The red pentagon retains its five bonds in both views. For a periodic cell, keep bonded atoms together when rotating the tube and check that contacts across box faces stay the same.}
+
 \vfill
-\takeaway{Periodic cells.}{Unwrap a split molecule before rotating it, then wrap it into the target cell. The reader accepts diagonal cells. Rotating a structure in a fixed cell can change contacts with periodic copies. Bonds very near the cutoff can also change through rounding.}
+\verified{Orientation}{Translation cancels in each difference. A transformation $x\mapsto Rx+t$ multiplies $T$ by $\det R$. This factor is $+1$ for a rotation and $-1$ for a reflection. Reversing the walk also negates $T$.}

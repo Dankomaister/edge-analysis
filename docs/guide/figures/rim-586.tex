@@ -1,0 +1,22 @@
+% Frame 586. Start with the previous face, then draw the 17 incoming steps.
+\begin{scope}[yscale=.8660254]
+\def\centers{1.5/1/0/Teal,3/2/0/Teal,4.5/1/1/Blue,6/2/0/Teal,7.5/3/0/Teal,9/2/1/Blue,
+ 10.5/3/0/Teal,12/2/1/Blue,13.5/3/0/Teal,15/2/1/Blue,16.5/3/0/Teal,18/4/0/Teal,
+ 18/2/2/Rust,19.5/1/1/Blue,21/0/1/Blue,22.5/1/0/Teal,24/0/1/Blue}
+\def\drawface#1#2{\path[cell] (#1,#2) ++(-1,0) -- ++(.5,1) -- ++(1,0) -- ++(.5,-1)
+   -- ++(-.5,-1) -- ++(-1,0) -- cycle;}
+\drawface{0}{0}
+\foreach \x/\y/\i/\ink in \centers {\drawface{\x}{\y}}
+\draw[boundary] plot[mark=*,mark size=1.65pt,mark options={fill=Rust,draw=none}] coordinates {
+ (.5,1) (1,2) (2,2) (2.5,3) (3.5,3) (4,2) (5,2) (5.5,3) (6.5,3) (7,4)
+ (8,4) (8.5,3) (9.5,3) (10,4) (11,4) (11.5,3) (12.5,3) (13,4) (14,4) (14.5,3) (15.5,3)
+ (16,4) (17,4) (17.5,5) (18.5,5) (19,4) (18.5,3) (19,2) (20,2) (20.5,1) (21.5,1) (22,2)
+ (23,2) (23.5,1) (24.5,1)};
+\coordinate (previous) at (0,0);
+\fill[black] (previous) circle (2.2pt);
+\foreach \x/\y/\i/\ink in \centers {
+  \draw[walk,draw=\ink] (previous)--(\x,\y);
+  \node[dir,fill=\ink] at (\x,\y){\i};
+  \coordinate (previous) at (\x,\y);
+}
+\end{scope}

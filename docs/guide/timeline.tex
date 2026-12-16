@@ -1,0 +1,35 @@
+\chapterpage{TRAJECTORY TIME}{src/trajectory/timeline.rs}{Follow the clock across a restart}{timeline}
+\lead{The recorded time drops from 275\,750\,000 to 28\,500 between two snapshots. Both belong in the trajectory. The report keeps them in sequence on a continuous clock.}
+
+\sub{Three ways to locate a snapshot}
+The \textbf{frame index} counts retained snapshots from zero. The \textbf{raw step} comes from the simulation and may reset. The \textbf{report step} increases throughout the run. Both the edge and ring reports use this continuous clock. In this example the three numbers agree on the order of events until the simulation restarts.
+
+\sub{Which frame follows 5515?}
+\panel{\begin{tikzpicture}[x=3.12cm,y=1cm]
+ \fill[Wash,rounded corners=3pt] (1.51,-.42) rectangle (3.47,3.98);
+ \foreach \y/\label in {3.53/Frame,2.52/Raw step,0/Report step}{
+   \node[strong,anchor=east] at (-.5,\y){\label};}
+ \draw[Line,line width=1.25pt] (0,1.3)--(3,1.3);
+ \draw[Teal,line width=1.25pt,-Stealth] (1,1.3)--(1.94,1.3);
+ \foreach \x/\i/\raw/\time/\shade in
+   {0/5514/275700000/275700000/Slate,1/5515/275750000/275750000/Slate,
+    2/5516/28500/275800000/Teal,3/5517/78500/275850000/Teal}{
+  \node[strong] at (\x,3.53){\i};
+  \node[font=\ttfamily\small,text=\shade] at (\x,2.52){\raw};
+  \draw[densely dotted,Slate] (\x,.31)--(\x,2.21);
+  \fill[\shade] (\x,1.3) circle (4pt);
+  \node[font=\ttfamily\bfseries\small,text=\shade] at (\x,0){\time};}
+ \foreach \x in {.5,1.5,2.5}\node[lab] at (\x,.86){$+50\,000$};
+ \node[strong,text=Rust] at (1.5,1.78){Reset};
+\end{tikzpicture}}
+\figcap{FRAMES 5514--5517}{The last positive interval was 50\,000 steps. The first changed snapshot after the reset advances by that interval. Later raw times carry the offset $275\,800\,000-28\,500=275\,771\,500$.}
+
+\sub{Distinguish a restart copy from a new observation}
+When raw time repeats or goes backwards, compare adjacent snapshots. Here the geometry changes, so frame 5516 stays. A copy would consume no frame number. Its raw time would anchor the new clock to the last retained instant.
+
+A match requires the same periodic cell, ID declarations and collection of species, IDs and Cartesian positions, including repeated entries. Atom order and auxiliary fields can differ. With a missing time, the reader checks for copies only at file joins.
+
+\sub{Apply the range after removing copies}
+With \code{-r 5514 5517 2}, the reader selects frames 5514 and 5516. Frame 5515 still informs the clock. Only selected observations enter the ring filter on \guidepage{rings}. The same rules apply across files supplied in order after \code{-i}.
+\vfill
+\verified{Batches}{Splitting work into batches preserves the selected indices and their order. \prooflink{EdgeReport} treats duplicate handling and increasing time. Report units are simulation steps. Conversion to physical time needs the simulation's integration timestep.}

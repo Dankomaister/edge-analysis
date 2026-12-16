@@ -1,0 +1,40 @@
+\chapterpage{EDGE CONFIGURATION}{src/lattice.rs}{Reading the edge configuration}{configuration}
+\lead{Frame 586 has 34 boundary bonds. Group them into runs, then record one incoming lattice vector label per run. This gives 17 labels in all.}
+
+\begin{minipage}[c]{.36\linewidth}\centering
+\begin{tikzpicture}
+ \node[inner sep=0pt,anchor=south west] (tube) at (0,0){\projection{.67\linewidth}{axial}};
+ \begin{scope}[x={(tube.south east)},y={(tube.north west)}]
+  \draw[guide,white,line width=2pt] (.7964,.8315)--(1.03,1.02);
+  \draw[guide] (.7964,.8315)--(1.03,1.02) node[strong,right]{185};
+  \draw[guide,white,line width=2pt] (.4118,.9547)--(.19,1.08);
+  \draw[guide] (.4118,.9547)--(.19,1.08) node[strong,left]{206};
+ \end{scope}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.61\linewidth}
+\sub{Start at atom 185}
+Look down the tube axis. Follow the orange rim from atom 185 through atom 298 to atom 304. Those first two bonds belong to one hexagon.
+
+The next three bonds take you through atoms 199 and 168 to atom 206. All three belong to the next hexagon. The drawing below lays these runs out on the ideal honeycomb.
+\end{minipage}
+
+\sub{Trace the first six incoming vectors}
+\panel{\begin{tikzpicture}[x=1.14cm,y=.98727cm,
+  dir/.append style={minimum size=21pt,font=\sffamily\bfseries\large},
+  walk/.style={line width=1.6pt,-{Stealth[length=6pt]},shorten <=12pt,shorten >=12pt},
+  boundary/.append style={line width=2.2pt}]
+ \input{figures/detail.tex}
+\end{tikzpicture}}
+\figcap{FRAME 586}{White circles show atom IDs. Follow the arrows from the black dot. Two exposed bonds keep the label at 0, three turn it to 1 and one turns it back to 0.}
+
+\medskip
+\rimplot{586}
+\figcap{17 STEPS}{The orange path begins and ends at copies of atom 185. Read each colored circle once, starting with the arrow from the black dot. The sequence of lattice vector labels is the edge configuration.}
+
+\[
+ (0,0,1,0,0,1,0,1,0,1,0,0,2,1,1,0,1).
+\]
+
+\vfill
+\takeaway{The report writes \literal{>00100101010021101}.}{The leading \literal{>} marks a valid configuration. Keep the leading zeros. The analyzer selects the basis and starting atom as shown on \guidepage{lattice}.}

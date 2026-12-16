@@ -1,72 +1,88 @@
-\chapterpage{CARBON ATTACHMENTS}{src/rim/sites.rs\enspace / \enspace Analysis::rim\_atoms\qquad proofs/Klein.lean}{Klein sites on the outer edge}{klein}
-\lead{The vector word gives the Z, A or H label. Rust checks the coordinates for an attached carbon at each outer atom, even within a shared motif.}
+\chapterpage{CARBON ATTACHMENTS}{src/rim/sites.rs}{Klein sites and attached carbons}{klein}
+\lead{An outer atom is a Klein site when it has a carbon bond outside the hexagon mesh. It keeps its original Z, A or H label.}
 
-\sub{Which bond counts?}
-For an outer atom $u$ on a valid rim, let $N_{\rm C}(u)$ list its carbon neighbors within the bond cutoff ($r<1.85\A$ by default). Let $N_6(u)$ contain the neighbors joined to $u$ by a bond in at least one hexagon. The two mesh bonds at $u$ include any bonds to its motif partners.
-\[
-  D(u)=N_{\rm C}(u)\setminus N_6(u),\qquad
-  u\text{ is a Klein site}\ \Longleftrightarrow\
-  \mathrm{label}(u)\in\{\mathrm{Z,A,H}\}\ \text{and}\ D(u)\ne\varnothing .
-\]
-A single carbon, a dimer and a longer chain all give the same answer. Rust records only the directly attached rows in $D(u)$. Even if two such bonds occur, $u$ counts once.
-
-\sub{All three types in frame 586}
-\definecolor{Gold}{HTML}{FFC441}
-\definecolor{Ochre}{HTML}{815112}
-\panel{\begin{tikzpicture}[x=1.14cm,y=1.14cm]
- \foreach \x/\titletext/\k/\leftrow/\rightrow/\extra/\motif in {
-   0/Klein zigzag/2/319/332/324/17,
-   4.75/Klein armchair/3/304/206/204/3,
-   9.5/Klein protruding hexagon/4/166/334/202/15}{
+\definecolor{SiteGold}{HTML}{FFC441}
+\definecolor{SiteOchre}{HTML}{815112}
+\panel{\begin{tikzpicture}[x=1.26cm,y=1.26cm]
+ \foreach \x/\titletext/\k/\leftid/\rightid/\extra/\shade in {
+   0/Klein zigzag/2/319/332/324/Blue,
+   4.38/Klein armchair/3/304/206/204/Rust,
+   8.76/Klein protruding hexagon/4/166/334/202/Teal}{
    \begin{scope}[shift={(\x,0)}]
-     \node[strong] at (0,2.77){\titletext};
-     \node[lab] at (0,-1.45){Motif \motif};
+     \node[strong,text=\shade] at (0,2.77){\titletext};
      \pgfmathsetmacro{\startangle}{90+30*\k}
      \pgfmathsetmacro{\firstangle}{\startangle-60}
-     \path[mesh] (\startangle:1) \foreach \i in {1,...,5}{--({\startangle-60*\i}:1)} -- cycle;
-     \draw[Slate,line width=1.5pt] (\startangle:1)
-        \foreach \i in {1,...,\k}{--({\startangle-60*\i}:1)};
-     \draw[Ochre,line width=1.7pt] (\firstangle:1)--(\firstangle:2);
-     \node[tip,fill=Gold!25,draw=Ochre] at (\firstangle:2){\extra};
-     \node[back,fill=Line!30] at (\startangle:1){\leftrow};
-     \node[back,fill=Line!30] at ({180-\startangle}:1){\rightrow};
+     \path[siteface] (\startangle:1) \foreach \i in {1,...,5}{--({\startangle-60*\i}:1)} --cycle;
+     \draw[Slate,line width=1.5pt] (\startangle:1.75)--(\startangle:1)
+        \foreach \i in {1,...,\k}{--({\startangle-60*\i}:1)}
+        --({180-\startangle}:1.75);
+     \draw[SiteOchre,line width=1.7pt] (\firstangle:1)--(\firstangle:2);
+     \node[rimsite,circle,fill=SiteGold!25,draw=SiteOchre] at (\firstangle:2){\extra};
+     \node[innersite] at (\startangle:1){\leftid};
+     \node[innersite] at ({180-\startangle}:1){\rightid};
      \ifnum\k=2
-       \node[tip] at (90:1){296};
-       \node[strong] at (0,-.17){Z};
+       \node[zsite] at (90:1){296};
+       \node[strong,text=Blue] at (0,-.17){Z};
+     \else\ifnum\k=3
+       \draw[Rust,pairbond] (120:1)--(60:1);
+       \node[asite] at (120:1){199};
+       \node[asite] at (60:1){168};
+       \node[strong,text=Rust] at (0,-.17){A\enspace A};
      \else
-       \ifnum\k=3
-         \draw[Rust,pairbond] (120:1)--(60:1);
-         \node[ac] at (120:1){199};
-         \node[ac] at (60:1){168};
-         \node[strong,text=Rust] at (0,-.17){A\enspace A};
-       \else
-         \draw[Teal,pairbond] (150:1)--(90:1)--(30:1);
-         \node[protrusion] at (150:1){305};
-         \node[protrusion] at (90:1){182};
-         \node[protrusion] at (30:1){191};
-         \node[strong,text=Teal] at (0,-.17){H\enspace H\enspace H};
-       \fi
-     \fi
-     \path[fill=Gold,draw=Ochre,line width=.9pt] (\firstangle:1) ++(.26,.41)
-       -- ++(.15,-.15)-- ++(-.15,-.15)-- ++(-.15,.15)--cycle;
+       \draw[Teal,pairbond] (150:1)--(90:1)--(30:1);
+       \node[hsite] at (150:1){305};
+       \node[hsite] at (90:1){182};
+       \node[hsite] at (30:1){191};
+       \node[strong,text=Teal] at (0,-.17){H\enspace H\enspace H};
+     \fi\fi
    \end{scope}
  }
 \end{tikzpicture}}
-\figcap{FIG. 17}{Gold diamonds mark the three Klein sites. Gold circles show the directly attached carbon rows. Each sketch shows one motif and its two flanking inner atoms. Row 305 has H partner 182 and attached carbon 202. Only 305 qualifies among the three H atoms.}
+\figcap{FRAME 586}{Gold circles mark attached carbons. Atom 199 shares hexagons with 304 and 168. Its bond to 204 belongs to none. Only atom 199 in the armchair pair qualifies as a Klein site.}
 
-\sub{Tell partners and attachments apart}
+\smallskip
 \begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}clrrl@{}}
-\toprule
-\headrow Label&\headrow \code{klein_type}&\headrow Row&\headrow Partner&\headrow Attached row\\
-\midrule
-Z&\code{klein_zigzag}&296&&324\\
-A&\code{klein_armchair}&199&168&204\\
-H&\code{klein_protruding_hexagon}&305&182&202\\
-\bottomrule
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+ \toprule
+ \headrow Outer motif&\headrow Outer atoms&\headrow Klein atom ID&\headrow Attached atom ID&\headrow Report\\
+ \midrule
+ \textcolor{Blue}{Zigzag}&4&296&324&\code{N_kZ} = 1\\
+ \textcolor{Rust}{Armchair}&10&199&204&\code{N_kA} = 1\\
+ \textcolor{Teal}{Protruding hexagon}&3&305&202&\code{N_kH} = 1\\
+ \bottomrule
 \end{tabular*}
 \endgroup
 
-The partner belongs to the same motif. The attached row lies outside the hexagon mesh. The armchair member at row 168 has the same A label as row 199. Only row 199 carries an extra carbon, so this motif contributes two A atoms and one Klein armchair site.
+\sub{How can two sites carry three carbons?}
+Return to the protruding hexagon on \guidepage{inner}. The distance between atoms 314 and 187 increases from $1.45\A$ to $2.78\A$, crossing the $1.85\A$ cutoff.
+\panel{\begin{tikzpicture}[x=1.30cm,y=1.12583cm,
+    attachment/.style={rimsite,circle,fill=SiteGold!25,draw=SiteOchre}]
+ \node[strong] at (0,1.87){Frame 37};
+ \node[strong] at (6.15,1.87){Frame 38};
+ \draw[arrow] (2.54,.48)--(4.28,.48);
+ \node[lab] at (3.41,.93){Bond lost};
+ \node[lab] at (3.41,.02){314--187};
+ \path[siteface] (-.5,-1)--(-1,0)--(-.5,1)--(.5,1)--(1,0)--(.5,-1)--cycle;
+ \draw[Slate,thick] (-1.5,-1)--(-.5,-1)--(-1,0)--(-.5,1)--(.5,1)--(1,0)--(2,0)--(2.4,-.8);
+ \draw[Teal,pairbond] (-1,0)--(-.5,1)--(.5,1);
+ \draw[Slate,thick] (.5,-1)--(1,-2);
+ \fill[Slate] (.5,-1) circle (2pt);
+ \node[lab,anchor=west] at (.60,-1){331};
+ \foreach \x/\y/\id/\kind in {-.5/-1/338/innersite,-1/0/314/hsite,-.5/1/187/hsite,
+   .5/1/188/hsite,1/0/319/innersite,2/0/317/zsite}
+   \node[\kind] at (\x,\y){\id};
+ \begin{scope}[shift={(6.15,0)}]
+   \draw[Slate,thick] (-1.5,-1)--(-.5,-1)--(.5,-1)--(1,0)--(2,0)--(2.4,-.8);
+   \draw[Slate,thick] (.5,-1)--(1,-2);
+   \draw[Rust,pairbond] (1,0)--(2,0);
+   \draw[SiteOchre,thick] (-.5,-1)--(-1.25,0) (1,0)--(.5,1)--(-.5,1);
+   \foreach \x/\y/\id/\kind in {-.5/-1/338/zsite,-1.25/0/314/attachment,
+      -.5/1/187/attachment,.5/1/188/attachment,1/0/319/asite,.5/-1/331/innersite,2/0/317/asite}
+     \node[\kind] at (\x,\y){\id};
+ \end{scope}
+\end{tikzpicture}}
+\figcap{FRAME 38}{The rim now passes through atom 331. Atom 338 carries carbon 314 and atom 319 carries the chain 188--187. These three attached carbons give two Klein sites.}
+
+The tube has 12 attached carbons ($242-230$) and 11 Klein sites (six Z and five A).
 \vfill
-\takeaway{Try a synthetic structure.}{Run with \code{-i tests/fixtures/rims.xyz -r 0 0 1}. The first rim in \code{edge_info.txt} has \code{N_kH} equal to one. Row 52 has H partners 51 and 53 and an attachment at row 54. The test in \code{tests/annotations.rs} checks these rows.}
+\verified{Klein}{With the rim and labels fixed, only the first bond to an attachment matters. A site counts once even if two chains start there.}

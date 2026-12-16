@@ -1,61 +1,56 @@
-\chapterpage{INTERFACE}{src/rim/defects.rs\enspace / \enspace interface\_rings, shortest\_ring\qquad proofs/Interface.lean}{When a pentagon closes at the rim}{interface}
-\lead{Frames 2307 and 2308 each have 100 hexagons. A single bond outside the hexagon mesh changes whether the rim can carry edge vectors.}
+\chapterpage{INTERFACE DEFECTS}{src/rim/defects.rs}{A pentagon opens at the rim}{interface}
+\lead{Frames 2307 and 2308 have the same 100 hexagons and the same 32 exposed bonds at the open end. The difference lies in a pentagon attached to the rim.}
 
-\sub{Two consecutive frames}
-\panel{\begin{tikzpicture}[x=1.42cm,y=1.42cm]
- \draw[Line] (2.65,-1.85)--(2.65,2.38);
+\panel{\begin{tikzpicture}[x=1.56cm,y=1.56cm]
+ \draw[Line] (2.65,-1.03)--(2.65,2.4);
  \foreach \x/\frameid/\distance/\status/\tone in {
    0/2307/1.584/{Interface defect}/Berry,
    5.3/2308/2.536/{Valid rim}/Teal}{
   \begin{scope}[shift={(\x,0)}]
-  \node[strong] at (0,2.2){Frame \frameid\qquad\textcolor{\tone}{\status}};
-  \foreach \cx in {-.866,.866}{
-    \path[cell] (\cx,-.5) ++(30:1) \foreach \a in {90,150,210,270,330}{--({\cx+cos(\a)},{-.5+sin(\a)})} --cycle;
-    \node[lab] at (\cx,-.56){Hexagon};
-  }
+  \node[strong] at (0,2.2){Frame \frameid};
   \ifnum\frameid=2307
-   \fill[Berry!8] (-.866,.5)--(-.6,1.42)--(.6,1.42)--(.866,.5)--(0,0)--cycle;
-   \draw[Berry,line width=1.7pt] (-.6,1.42)--(.6,1.42);
-   \node[strong,text=Berry] at (0,.74){5};
+   \fill[Berry!7] (-.87,.5)--(-.6,1.42)--(.6,1.42)--(.87,.5)--(0,0)--cycle;
+   \draw[Berry,line width=2.2pt] (-.6,1.42)--(.6,1.42);
+   \node[strong,text=Berry] at (0,.74){5 bonds};
   \else
-   \draw[Slate,dashed] (-.6,1.42)--(.6,1.42);
+   \draw[Slate,dashed,line width=.9pt] (-.6,1.42)--(.6,1.42);
    \node[lab] at (0,.74){Gap};
   \fi
-  \node[lab,above] at (0,1.66){$\distance\A$};
-  \draw[Berry,line width=1.7pt] (-.866,.5)--(-.6,1.42) (.866,.5)--(.6,1.42);
-  \draw[boundary,line width=2pt] (-1.732,0)--(-.866,.5)--(0,0)--(.866,.5)--(1.732,0);
-  \foreach \vx/\vy/\id in {-1.732/0/297,-.866/.5/199,0/0/150,.866/.5/301,1.732/0/187}
-    \node[atomid] at (\vx,\vy){\id};
+  \node[lab] at (0,1.72){$\distance\A$};
+  \draw[Berry,line width=1.8pt] (-.87,.5)--(-.6,1.42) (.87,.5)--(.6,1.42);
+  \draw[boundary,line width=2pt] (-1.74,0)--(-.87,.5)--(0,0)--(.87,.5)--(1.74,0);
+  \foreach \vx/\vy/\aid in {-1.74/0/297,-.87/.5/199,0/0/150,.87/.5/301,1.74/0/187}
+    \node[atomid] at (\vx,\vy){\aid};
   \node[atomid,draw=Berry] at (-.6,1.42){183};
   \node[atomid,draw=Berry] at (.6,1.42){159};
+  \node[strong,text=\tone] at (0,-.7){\status};
   \end{scope}
  }
 \end{tikzpicture}}
-\figcap{FIG. 3}{Schematic of the same XYZ rows in both frames. The orange bonds belong to one hexagon each. The red bonds belong to none. The distance between rows 183 and 159 crosses the $1.85\A$ cutoff.}
+\figcap{CONSECUTIVE FRAMES}{The orange bonds trace part of the rim. The red bonds have no hexagon owner. The distance between atoms 183 and 159 increases beyond the bond cutoff, opening the pentagon.}
 
-\sub{Can the two ends of a bond reconnect?}
-Keep this loop and all C--C bonds owned by no hexagon. The search can then follow the rim and the attached carbons without taking a shortcut through the hexagonal wall. For each extra bond $u$--$v$ touching the loop at $u$, \code{shortest_ring} skips the bond and searches breadth first from $v$ to $u$. If both ends touch the loop, use the smaller ID (or row) as $u$ and search once.
+\sub{Can the ends of a bond reconnect?}
+An extra bond can connect the rim to a chain or close a ring. To tell which, set the bond aside and try to reach its other end. Use only the current loop and bonds with no hexagon owner. This excludes shortcuts through the wall.
 
-In frame 2307, skip $199$--$183$. The shortest return path spans four bonds.
+In frame 2307, set aside the bond 199--183. The shortest route from 183 back to 199 takes four steps. Restoring the bond closes a five-membered ring.
 \[
-  \underbrace{183 \to 159 \to 301 \to 150 \to 199}_{d\,=\,4\ \text{bonds}}
-  \qquad\Longrightarrow\qquad
-  \text{ring size} = d + 1 = 5 .
+ \underbrace{183\to159\to301\to150\to199}_{\text{four bonds on the return path}}
+ \;\to\;183
 \]
-The code records the first predecessor of each visited atom in \code{parent}. Following these links back gives a ring of size $d+1$ for a return path of $d$ bonds. Any size other than six invalidates the rim. If the queue empties first, this bond closes no ring. The search has no ring-size limit.
+In frame 2308 the distance 183--159 exceeds $1.85\A$. Removing 199--183 now leaves 183 isolated. There is no return path. The analyzer repeats this test for every extra bond touching the loop.
 
-\sub{Check the five distances}
+\sub{Check the cutoff against all five distances}
 \begingroup\tabstyle
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
  \toprule
- \headrow Frame &\headrow 150--199&\headrow 199--183&\headrow 183--159&\headrow 159--301&\headrow 301--150\\
+ \headrow Frame &\headrow 199--183&\headrow 183--159&\headrow 159--301&\headrow 301--150&\headrow 150--199\\
  \midrule
- 2307 (\AA)&1.441&1.429&\textbf{1.584}&1.817&1.450\\
- 2308 (\AA)&1.446&1.515&\textcolor{Berry}{\textbf{2.536}}&1.464&1.414\\
+ 2307 (\AA)&1.429&1.584&\textbf{1.817}&1.450&1.441\\
+ 2308 (\AA)&1.515&\textcolor{Berry}{\textbf{2.536}}&1.464&1.414&1.446\\
  \bottomrule
 \end{tabular*}
 \endgroup
 
-At $1.85\A$ all five pairs qualify in frame 2307. Rust returns \code{Rim::InterfaceDefect}. In frame 2308, row 183 ends a dangling chain. The rim passes with sequence \word{0000100111011101}.
+At a cutoff of $1.80\A$ in frame 2307, the bond between 159 and 301 drops out. The pentagon opens there and the analyzer accepts the rim.
 \vfill
-\takeaway{Why the cutoff matters.}{At $1.80\A$, the bond between rows 159 and 301 drops out of frame 2307. The pentagon opens and the analyzer assigns the same sequence as in frame 2308.}
+\verified{Interface}{A shortest return path of $d$ bonds gives a shortest ring of size $d+1$ through the removed bond. The analyzer rejects the rim if this size differs from six.}

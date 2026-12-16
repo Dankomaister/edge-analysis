@@ -1,105 +1,163 @@
-\chapterpage{CONTROL FLOW}{src/rim/mod.rs\enspace $\cdot$\enspace src/rim/trace.rs\enspace $\cdot$\enspace src/lattice.rs}{How Rust classifies a loop}{decision}
-\lead{The function \code{analyze} calls \code{trace} for each boundary loop. A tube can have a defect at one end and a valid edge at the other.}
+\chapterpage{RING DIAGNOSTICS}{src/rim/defects.rs}{Two rings share one bond}{records}
+\lead{In frame 374 a pentagon and a heptagon share the bond between atoms 208 and 303. Either ring would disqualify the rim. The analyzer records both.}
+
+\panel{\begin{tikzpicture}[x=1.57cm,y=1.57cm]
+ \fill[Berry!7] (0,.58)--(-1.11,.94)--(-1.79,0)--(-1.11,-.94)--(0,-.58)--cycle;
+ \fill[Blue!7] (0,.58)--(.907,1.303)--(2.038,1.045)--(2.541,0)--(2.038,-1.045)--(.907,-1.303)--(0,-.58)--cycle;
+ \draw[boundary,line width=2pt] (-1.79,0)--(-1.11,-.94)--(0,-.58)--(.907,-1.303)--(2.038,-1.045)--(2.541,0);
+ \draw[Berry,line width=1.8pt] (-1.79,0)--(-1.11,.94)--(0,.58)--(.907,1.303)--(2.038,1.045)--(2.541,0);
+ \draw[Berry,line width=2.6pt] (0,.58)--(0,-.58);
+ \foreach \x/\y/\aid in {-1.79/0/183,-1.11/-.94/154,0/-.58/303,.907/-1.303/310,2.038/-1.045/316,2.541/0/150}
+   \node[atomid] at (\x,\y){\aid};
+ \foreach \x/\y/\aid in {-1.11/.94/159,0/.58/208,.907/1.303/294,2.038/1.045/209}
+   \node[atomid,draw=Berry] at (\x,\y){\aid};
+ \node[strong,text=Berry] at (-.83,0){Pentagon};
+ \node[strong,text=Blue] at (1.22,0){Heptagon};
+ \node[strong,anchor=east,text=Berry] at (-2.47,.94){Extra bond};
+ \draw[guide] (-2.39,.94)--(-1.74,.94)--(-1.54,.56);
+ \node[strong,anchor=west,text=Rust] at (3.08,-1.04){Rim bond};
+ \draw[guide] (3,-1.04)--(2.6,-1.04)--(2.33,-.65);
+\end{tikzpicture}}
+\figcap{FRAME 374}{Orange bonds trace the rim. Red bonds lie outside the hexagon mesh. The red bond shared by both rings measures $1.453\A$.}
+
+\sub{Read the atom IDs around each ring}
+The analyzer keeps at most one shortest ring per tested bond. Testing several bonds can reveal the same ring more than once. Starting each list at the same atom and walking in the same direction makes duplicates easy to remove.
+
+For the pentagon, begin at its smallest atom ID, 154. The two neighbors are 183 and 303. Take the smaller one first and follow the bonds back to 154.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+\headrow Cycle&\headrow Atom IDs around the ring&\headrow Size&\headrow Ring ID\\
+\midrule
+\textcolor{Berry}{Pentagon}&\literal{154 183 159 208 303}&5&56\\
+\textcolor{Blue}{Heptagon}&\literal{150 209 294 208 303 310 316}&7&55\\
+\bottomrule
+\end{tabular*}
+\endgroup
+
+\figcap{RING NUMBERS}{Both rings first appear in frame 374. The tracker numbers the heptagon first because its smallest atom ID is 150. The IDs shown here apply to the full trajectory.}
+
+\sub{Follow the same atoms over time}
+\panel{\begin{tikzpicture}[x=1.55cm,y=8.5mm]
+  \node[strong,anchor=east] at (-.65,2){Frame};
+  \node[strong,anchor=east,text=Berry] at (-.65,1){Pentagon};
+  \node[strong,anchor=east,text=Blue] at (-.65,0){Heptagon};
+  \foreach \i in {0,...,7}{
+    \pgfmathtruncatemacro{\frameid}{374+\i}
+    \node[lab] at (\i,2){\frameid};
+    \draw[Line,dotted] (\i,1.6)--(\i,-.32);
+    \foreach \y in {0,1}
+      \draw[Slate,fill=white] (\i,\y) circle(3.2pt);
+  }
+  \foreach \i in {0,4,5}\fill[Berry] (\i,1) circle(3.8pt);
+  \foreach \i in {0,...,5}\fill[Blue] (\i,0) circle(3.8pt);
+\end{tikzpicture}}
+\figcap{FRAMES 374--381}{A filled dot means the analyzer detected that set of atoms. The pentagon goes undetected for three frames. The heptagon persists through frame 379.}
+\vfill
+\takeaway{When does a ring count?}{The pentagon invalidates the rim in frame 374. The default lifetime filter requires two consecutive sightings, so the recorded closed periods start at frame 374 for ID 55 and frame 378 for ID 56. Both end at frame 380 (\guidepage{rings}).}
+
+\input{rings}
+
+\chapterpage{EXPOSED SIDES}{src/rim/trace.rs}{How far does a hexagon protrude?}{dangling}
+\lead{Follow the orange bonds around a single hexagon. The farther you walk before reaching the next face, the more carbon atoms stand out from the wall.}
+
+\sub{Count the atoms between changes of face}
+A square marks an \emph{inner atom}, where the walk changes face. A circle marks an \emph{outer atom}, where the walk stays on the same face. A stretch of consecutive exposed sides on one face is called a \emph{run}.
+\vspace{2mm}
 
 \panel{\begin{tikzpicture}[x=1cm,y=1cm,
-  test/.style={fill=Face,rounded corners=3pt,minimum width=6.9cm,minimum height=1.02cm,
+ site/.style={draw=Slate,line width=1.1pt,fill=white,text=Ink,inner sep=.3pt,minimum size=23pt,
+              font=\sffamily\bfseries\fontsize{10}{11}\selectfont},
+ inatom/.style={site,rounded corners=2pt},
+ outatom/.style={site,draw=Rust,circle}]
+ \foreach \x/\y/\k/\ids in {
+   0/0/1/{206,302},
+   5.5/0/2/{185,298,304},
+   11/0/3/{304,199,168,206},
+   2.75/-5.55/4/{166,305,182,191,334},
+   8.25/-5.55/5/{0,0,0,0,0,0}}{
+  \begin{scope}[shift={(\x,\y)}]
+    \pgfmathtruncatemacro{\start}{90+30*\k}
+    \pgfmathtruncatemacro{\countouter}{\k-1}
+    \node[strong] at (0,2.55){\k\ exposed side\ifnum\k>1 s\fi};
+    \path[cell,line width=1.2pt] (\start:1.84)
+      \foreach \j in {1,...,5}{--({\start-60*\j}:1.84)} --cycle;
+    \foreach \j in {0,...,5} \fill[Slate!65] ({\start-60*\j}:1.84) circle(2.1pt);
+    \draw[boundary,line width=2.5pt] (\start:1.84)
+      \foreach \j in {1,...,\k}{--({\start-60*\j}:1.84)};
+    \ifnum\k=5
+      \draw[Teal,line width=2.5pt] (240:1.84)--(300:1.84);
+      \node[strong,text=Teal] at (0,-2.45){Only shared bond};
+    \fi
+    \foreach \aid [count=\j from 0] in \ids {
+      \ifnum\j=0
+        \node[inatom] at (\start:1.84){\ifnum\k<5 \aid\fi};
+      \else
+        \ifnum\j=\k
+          \node[inatom] at ({\start-60*\j}:1.84){\ifnum\k<5 \aid\fi};
+        \else
+          \node[outatom] at ({\start-60*\j}:1.84){\ifnum\k<5 \aid\fi};
+        \fi
+      \fi
+    }
+    \node[strong,text=Rust] at (0,0){\countouter\ outer atom\ifnum\countouter=1\else s\fi};
+  \end{scope}
+ }
+\end{tikzpicture}}
+\figcap{FRAME 586 AND SCHEMATIC}{The first four runs use atom IDs from frame 586. The unnumbered hexagon shows the five-side case. No rim in the 10\,001 analyzed frames has such a run at the default cutoff.}
+
+\sub{What is a dangling hexagon?}
+We use \emph{dangling hexagon} to describe a face that shares just one bond with the wall. The other five sides form a run with four outer atoms. In general, a run of $k$ sides has $k-1$ outer atoms between its two ends.
+
+A single carbon attached by one bond is a different case. Atom 204 hangs from atom 199 (\guidepage{exposed}) and lies outside the hexagon mesh.
+\vfill
+\takeaway{Why stop at three outer atoms?}{The analyzer assigns groups of one, two or three outer atoms to the motifs on \guidepage{motifs}. A group of four falls outside this classification and disqualifies the rim.}
+
+\chapterpage{RIM CLASSIFICATION}{src/rim/trace.rs}{Which rims does the analyzer accept?}{decision}
+\lead{A balanced loop is a candidate. The analyzer checks for extra rings, finds a direction around the tube and checks how far the hexagons protrude.}
+
+\panel{\begin{tikzpicture}[x=1cm,y=1cm,
+  test/.style={fill=Face,rounded corners=3pt,minimum width=6.9cm,minimum height=1.05cm,
                align=center,text=Ink,font=\sffamily\bfseries\small},
   outcome/.style={test,minimum width=6.75cm,fill=Wash,text=Teal},
   path/.style={draw=Slate,line width=.9pt,-{Stealth[length=4.5pt]}},
-  answer/.style={font=\sffamily\footnotesize,text=Slate,inner sep=2pt,fill=white}]
- \node[test] (bal) at (0,0){Is the turn balanced?\quad $B=2L$};
- \node[test] (ring) at (0,-1.62){Did the search find a nonhexagonal ring?};
- \node[test] (orient) at (0,-3.24){Is the outside direction unambiguous?};
- \node[test] (nonzero) at (0,-4.86){Is the lattice displacement nonzero?};
- \node[test] (four) at (0,-6.48){Are four outer atoms consecutive?};
- \node[outcome] (valid) at (0,-8.10){\texttt{Rim::Valid}\\[-1pt]\normalfont\sffamily\small Keep the edge, runs and atom rows};
- \node[outcome,fill=Face,text=Slate] (skip1) at (8.95,0){\texttt{Ok(None)}\quad Skip this loop};
- \node[outcome,fill=Berry!8,text=Berry] (defect) at (8.95,-1.62){\texttt{Rim::InterfaceDefect}\\[-1pt]\normalfont\sffamily\small Keep the rings and flag the rim invalid};
- \node[outcome,fill=Rust!9,text=Rust] (amb) at (8.95,-3.24){\texttt{ambiguous\_orientation}\\[-1pt]\normalfont\sffamily\small Report a frame error};
- \node[outcome,fill=Face,text=Slate] (skip2) at (8.95,-4.86){\texttt{Ok(None)}\quad Skip this loop};
- \node[outcome,fill=Berry!8,text=Berry] (group) at (8.95,-6.48){\texttt{Rim::FourOuter}\\[-1pt]\normalfont\sffamily\small Keep the four rows and flag the rim invalid};
+  answer/.style={font=\sffamily\small,text=Slate,inner sep=2pt,fill=white}]
+ \node[test] (bal) at (0,0){Is the loop balanced?\quad $B=2L$};
+ \node[test] (ring) at (0,-1.82){Any nonhexagonal interface rings?};
+ \node[test] (orient) at (0,-3.64){Is the walking direction clear?};
+ \node[test] (nonzero) at (0,-5.46){On the flat sheet, does the path end\\away from its starting point?};
+ \node[test] (four) at (0,-7.28){Is there a dangling hexagon?\\[-1pt]\normalfont\sffamily\small Four consecutive outer atoms};
+ \node[outcome] (valid) at (0,-9.10){Accept the rim\\[-1pt]\normalfont\sffamily\small Count the outer atoms};
+ \node[outcome,fill=Face,text=Slate] (skip1) at (8.95,0){Skip this loop};
+ \node[outcome,fill=Berry!8,text=Berry] (defect) at (8.95,-1.82){Reject the rim\\[-1pt]\normalfont\sffamily\small Record the rings};
+ \node[outcome,fill=Rust!9,text=Rust] (amb) at (8.95,-3.64){Report a frame error\\[-1pt]\normalfont\sffamily\small The two directions are ambiguous};
+ \node[outcome,fill=Face,text=Slate] (skip2) at (8.95,-5.46){Skip this loop};
+ \node[outcome,fill=Berry!8,text=Berry] (group) at (8.95,-7.28){Reject the rim\\[-1pt]\normalfont\sffamily\small Record the four outer atoms};
  \foreach \a/\b/\c in {bal/ring/Yes,ring/orient/No,orient/nonzero/Yes,nonzero/four/Yes,four/valid/No}
     \draw[path] (\a)--(\b) node[midway,answer,right=3pt]{\c};
  \foreach \a/\b/\c in {bal/skip1/No,ring/defect/Yes,orient/amb/No,nonzero/skip2/No,four/group/Yes}
     \draw[path] (\a)--(\b) node[midway,answer]{\c};
- \node[anchor=west,align=left,lab] at (5.45,-8.10)
-    {Frame 2307 fails the ring test.\\Frame 2308 reaches the last box.};
+ \node[anchor=west,align=left,lab] at (5.45,-9.1)
+    {Frames 586 and 2308 reach the last box.\\Frames 374 and 2307 fail the ring test.};
 \end{tikzpicture}}
-\figcap{FIG. 4}{An interface defect takes precedence over four consecutive outer atoms. The orientation score and lattice displacement are explained on \guidepage{turns} and \guidepage{lattice}.}
+\figcap{THE FLAT SHEET}{A path around a tube closes on the cylinder. On a flat sheet of hexagons its ends must be apart by one circumference. See \guidepage{vectors} for how to describe the direction of each step.}
 
-\sub{What remains available for an invalid rim}
-An interface defect preserves the ring lists. Five exposed sides of one hexagon give four consecutive outer atoms. In that case \code{Rim::FourOuter} stores the atom rows for each such group. Four consecutive inner atoms are allowed.
-
-Both rejections give \code{valid=0}, \code{length=0}, \code{string=None} and six zero site counts. The report keeps both tube sizes and marks any provisional word and chirality with asterisks (\guidepage{report}).
-
-\sub{When the whole frame is unresolved}
-If no loop qualifies, the placeholder row has \code{valid=0} and keeps both tube sizes when known. A structural error from \code{analyze} replaces all rim results for this frame. For example, \code{nonmanifold_hexagons} can mean that exposed bonds branch, making a unique walk impossible.
-
-The program continues with the next frame after a structural error. A malformed XYZ record stops the reader because it cannot reliably locate the next frame.
-\vfill
-\takeaway{What the detector can miss.}{The ring check runs only on identifiable, balanced loops. A defect that destroys the boundary can leave no qualifying rim or cause a mesh error. A buried wall defect or a detached ring alone does not invalidate a rim.}
-
-\chapterpage{RING DIAGNOSTICS}{src/rim/mod.rs\enspace $\cdot$\enspace src/rim/defects.rs}{Two rings on one rim}{records}
-\lead{In frame 374, a pentagon and a heptagon share bond 208--303. One rim is invalid. Its \code{Rim::InterfaceDefect} value contains two rings.}
-
-\panel{\begin{tikzpicture}[x=1.36cm,y=1.36cm,
-    pent/.style={draw=Berry,fill=Berry!6,line width=1.6pt,line join=round},
-    hept/.style={draw=Blue,fill=Blue!6,line width=1.6pt,line join=round}]
- \path[pent] (0,.58)--(-1.11,.94)--(-1.79,0)--(-1.11,-.94)--(0,-.58)--cycle;
- \path[hept] (0,.58)--(.907,1.303)--(2.038,1.045)--(2.541,0)--(2.038,-1.045)--(.907,-1.303)--(0,-.58)--cycle;
- \draw[Ink,line width=2.2pt] (0,.58)--(0,-.58);
- \foreach \x/\y/\i in {-1.11/.94/159,-1.79/0/183,-1.11/-.94/154}
-   \node[atomid,draw=Berry] at (\x,\y){\i};
- \foreach \x/\y/\i in {.907/1.303/294,2.038/1.045/209,2.541/0/150,2.038/-1.045/316,.907/-1.303/310}
-   \node[atomid,draw=Blue] at (\x,\y){\i};
- \foreach \y/\i in {.58/208,-.58/303}
-   \node[atomid,draw=Ink] at (0,\y){\i};
- \node[text=Berry,font=\sffamily\bfseries\large] at (-.83,0){5};
- \node[text=Blue,font=\sffamily\bfseries\large] at (1.22,0){7};
- \node[strong,text=Berry,anchor=east] at (-2.46,.21){Ring 1};
- \node[lab,anchor=east] at (-2.46,-.21){Starts at 154};
- \node[strong,text=Blue,anchor=west] at (3.21,.21){Ring 2};
- \node[lab,anchor=west] at (3.21,-.21){Starts at 150};
-\end{tikzpicture}}
-\figcap{FIG. 5}{The polygons show the ring connectivity in \code{dump.xyz}. For each polygon, connect the last row to the first. Both lists include the shared bond.}
-
-\sub{How the search avoids double counting}
-Each list starts with the smallest XYZ row, then the smaller of its two ring neighbors. The pentagon starts with \word{154 183} because the other neighbor of 154 is 303. This ordering carries no lattice orientation.
-
-The search keeps one shortest cycle per tested bond. Ascending atom IDs break ties when available. The code sorts cycles by size and row order, then removes duplicates.
-
-\sub{Read the ring lists in Rust}
-In \code{Rim::InterfaceDefect}, \code{rings} lists the one-based atom rows of each detected cycle.
+\sub{Compare the four observations}
+Even on a rejected rim, the hexagons can give a provisional edge configuration and chiral indices. The report marks these with asterisks. A length of zero flags rejection here. The physical rim still has outer atoms.
 
 \begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrl@{}}
- \toprule
- \headrow frame&\headrow timestep&\headrow rim&\headrow ring&\headrow size&\headrow atom\_rows\\
- \midrule
- 374&18700000&1&1&\textcolor{Berry}{\textbf{5}}&\word{154 183 159 208 303}\\
- 374&18700000&1&2&\textcolor{Blue}{\textbf{7}}&\word{150 209 294 208 303 310 316}\\
- \bottomrule
-\end{tabular*}
-\endgroup
-
-\sub{Compare the two ends of a synthetic tube}
-Frame 1 has one pentagon with rows \word{2 3 9 52 51}. Run
-\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
-\begin{verbatim}
-target/release/edge-analysis -i tests/fixtures/rims.xyz -r 1 1 1
-\end{verbatim}
-\endgroup
-At timestep 110, the first row in \code{edge_info.txt} marks the provisional word and chirality.
-
-\begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rllr@{}}
 \toprule
-\code{configuration}&\code{string}&\code{chirality}&\code{tube_size}&\code{tube_size_clean}&\code{length}&\code{valid}\\
+\headrow Frame&\headrow Interface defect&\headrow Rim&\headrow Reported length\\
 \midrule
-\word{*0000000}&\code{None}&\word{(7,0)*}&51&44&0&0\\
-\word{>0000000}&\word{ZZZZZZZ}&\word{(7,0)}&51&44&7&1\\
+374&Pentagon and heptagon&\textcolor{Berry}{Rejected}&0\\
+586&None&\textcolor{Teal}{Accepted}&17\\
+2307&Pentagon&\textcolor{Berry}{Rejected}&0\\
+2308&None&\textcolor{Teal}{Accepted}&16\\
 \bottomrule
 \end{tabular*}
 \endgroup
+\figcap{FRAMES 2307 AND 2308}{The same hexagons give the same edge configuration. Opening the pentagon (\guidepage{interface}) allows the analyzer to count the 16 outer atoms.}
 \vfill
-\takeaway{Count rims or rings.}{Frame 374 contributes one defective rim with two nonhexagonal rings. To follow these rings and the exposed hexagons across frames, see \guidepage{rings}.}
+\takeaway{When no rim is reported.}{If every loop is skipped, a placeholder keeps the tube sizes. A structural error anywhere in the frame gives a placeholder with both sizes zero. Analysis continues at the next frame.}

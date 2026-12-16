@@ -1,0 +1,79 @@
+\chapterpage{GRAPHENE LATTICE}{src/lattice.rs}{Six steps across graphene}{vectors}
+\lead{A graphene lattice vector is a displacement that shifts the ideal honeycomb onto itself. The six shortest nonzero vectors join neighboring hexagon centers.}
+
+\sub{How long is one step?}
+The carbon--carbon bond length $\CC$ is the side length of a regular hexagon. The distance between neighboring centers is the lattice constant $a$.
+
+\begin{minipage}[c]{.50\linewidth}\centering
+\begin{tikzpicture}[x=2.04cm,y=2.04cm]
+ \foreach \x in {0,1.73205}{
+  \begin{scope}[shift={(\x,0)}]
+   \path[cell] (30:1) \foreach \b in {90,150,...,330}{--(\b:1)} --cycle;
+  \end{scope}
+ }
+ \fill[Teal!12] (0,0)--(30:1)--(.866,0)--cycle;
+ \draw[Teal,line width=1.1pt] (0,0)--(30:1);
+ \draw[Teal] (.78,0)--(.78,.086)--(.866,.086);
+ \draw[boundary] (30:1)--(-30:1) node[pos=.27,right,text=Rust]{$\CC$};
+ \draw[Blue,line width=1.2pt] (0,0)--(1.73205,0);
+ \foreach \x in {0,1.73205}{
+  \foreach \b in {30,90,...,330} {\fill[Ink] (\x,0) ++(\b:1) circle(2.1pt);}
+  \fill[black] (\x,0) circle(2.2pt);
+  \draw[Blue,densely dashed] (\x,-.06)--(\x,-.72);
+ }
+ \draw[Blue,Stealth-Stealth] (0,-.67)--(1.73205,-.67) node[midway,below]{$a$};
+ \node[text=Teal] at (.34,.42){$\CC$};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.47\linewidth}
+The green triangle joins a hexagon center, a carbon atom and the midpoint of the shared bond. Its hypotenuse equals the radius of the hexagon, $\CC$.
+\[
+ \left(\frac a2\right)^2+\left(\frac{\CC}2\right)^2=\CC^2
+ \quad\Longrightarrow\quad a=\sqrt{3}\,\CC.
+\]
+For $\CC=1.42\A$, one step spans $2.46\A$.
+\end{minipage}
+
+\sub{Give each vector a label}
+Point the first vector right and label it 0. Number the others clockwise in $60^\circ$ increments. The vector with label $i$ has Cartesian coordinates
+\[
+ \av_i=a\left(\cos\frac{i\pi}{3},-\sin\frac{i\pi}{3}\right),\qquad i=0,1,2,3,4,5.
+\]
+
+\begin{minipage}[c]{.50\linewidth}\centering
+\begin{tikzpicture}[x=1.36cm,y=1.36cm]
+ \foreach \i in {0,1,...,5}{
+  \begin{scope}[shift={({-60*\i}:1.73205)}]
+   \path[cell] (30:1) \foreach \b in {90,150,...,330}{--(\b:1)} --cycle;
+  \end{scope}
+ }
+ \path[cell,fill=Wash] (30:1) \foreach \b in {90,150,...,330}{--(\b:1)} --cycle;
+ \foreach \i/\tone in {0/Teal,1/Blue,2/Rust,3/Slate,4/Slate,5/Berry}{
+  \foreach \b in {30,90,...,330}{\fill[Ink] ({-60*\i}:1.73205) ++(\b:1) circle (1.5pt);}
+  \draw[arrow,draw=\tone,shorten >=9pt] (0,0)--({-60*\i}:1.73205);
+  \node[dir,fill=\tone,minimum size=16pt,font=\sffamily\bfseries] at ({-60*\i}:1.73205){\i};
+ }
+ \fill[black] (0,0) circle(2.2pt);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.47\linewidth}
+Two vectors, $\av_0$ and $\av_1$, form a basis. Every graphene lattice vector is an integer combination of this pair.
+\par\medskip
+{\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ccc@{}}
+ \toprule
+ \headrow Label &\headrow Lattice vector &\headrow In this basis\\
+ \midrule
+ 0&$\av_0$&$\av_0$\\
+ 1&$\av_1$&$\av_1$\\
+ 2&$\av_2$&$\av_1-\av_0$\\
+ 3&$\av_3$&$-\av_0$\\
+ 4&$\av_4$&$-\av_1$\\
+ 5&$\av_5$&$\av_0-\av_1$\\
+ \bottomrule
+\end{tabular*}}
+\end{minipage}
+\figcap{SIX NEIGHBORS}{Start at the black dot. Opposite lattice vectors have labels three apart. For example, a step along $\av_0$ followed by a step along $\av_3$ returns to the starting center.}
+
+\vfill
+\takeaway{Incoming vectors.}{A colored circle gives the lattice vector label for the arrow entering that hexagon. Rotating the whole drawing leaves the labels attached to their arrows.}

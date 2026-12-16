@@ -1,113 +1,111 @@
-\chapterpage{VALIDATION}{tests/tubes.rs\enspace $\cdot$\enspace tests/trajectory.rs\enspace $\cdot$\enspace tests/annotations.rs\enspace $\cdot$\enspace tests/timeline.rs}{What the checks establish}{checks}
-\lead{Rust tests check the outputs. Lean verifies the mathematical model.}
+\chapterpage{VERIFICATION}{docs/method.md}{What the evidence establishes}{checks}
+\lead{Each of the 10\,001 snapshots had one candidate rim. The 9\,391 accepted rims gave 531 distinct edge configurations, all with chiral indices $(8,8)$.}
 
-\sub{What should a fresh build report?}
-Each tube in \code{tests/fixtures/rims.xyz} has two open ends. The cutoff is $1.85\A$.
+\sub{Where did the 610 rejections occur?}
+\panel{\begin{tikzpicture}[x=.724cm,y=.029cm]
+ \foreach \y in {0,50,100}{
+   \draw[Line] (0,\y)--(20,\y);
+   \node[lab,anchor=east] at (-.08,\y){\y};}
+ \foreach \n [count=\i from 0] in {28,21,12,15,41,12,19,18,12,20,30,45,50,17,80,106,29,27,13,15}{
+   \fill[Teal] (\i+.09,0) rectangle (\i+.91,\n);
+   \node[lab,font=\sffamily\footnotesize] at (\i+.5,\n+7){\n};}
+ \foreach \x/\i in {0/0,5/2500,10/5000,15/7500,20/10000}{
+  \draw[Slate] (\x,0)--(\x,-3);
+  \node[lab,anchor=north] at (\x,-4){\i};}
+ \node[strong,text=Rust,anchor=east] at (13.15,73){Pentagon 637 first appears at frame 7808};
+ \draw[Rust,thick,preaction={draw=white,line width=2pt}] (13.2,73)--(15.616,73);
+ \filldraw[fill=Rust,draw=white,line width=1pt] (15.616,73) circle (2.5pt);
+\end{tikzpicture}}
+\figcap{FRAMES WITH INTERFACE DEFECTS}{Bars count rejected rims in blocks of 500 frames, starting at frame 0. The final block includes frame 10000. Every rejection here came from a nonhexagonal interface ring. One rejection can involve several rings.}
+
+\sub{Cross-check the reports}
+On every accepted rim, the number of twofold boundary atoms matched the weighted motif count on \guidepage{circuits}. The ring table contains 797 closed periods for 436 uncensored IDs.
 
 \begingroup\tabstyle
-\begin{tabularx}{\linewidth}{@{}rlYrrr@{}}
- \toprule
- \headrow Frame &\headrow Tube&\leavevmode\headrow Feature&\code{tube_size}&\code{tube_size_clean}&\headrow Valid rims\\
- \midrule
- 0&$(7,0)$&Attachment on an H motif&53&45&2\\
- 1&$(7,0)$&Pentagon at one end&51&44&1\\
- 2&$(5,5)$&Four consecutive outer atoms&74&74&1\\
- 3&$(6,5)$&Intact chiral tube&72&70&2\\
- \bottomrule
-\end{tabularx}
-\endgroup
-\figcap{REGRESSION TEST}{Tests compare the report with \code{tests/fixtures/rims.txt} and check that equivalent LAMMPS and XYZ inputs give the same table.}
-
-\sub{What the Rust tests exercise}
-Tests recover $(10,0)$, $(9,3)$ and $(6,5)$ on synthetic tubes and $(5,6)$ after reflection. A 4-, 5-, 7-, 8- or 9-ring invalidates only the modified end. Tests check attachments, ring lifetimes, reordered IDs, serial and parallel output, and duplicate removal across files and blocks.
-
-\sub{Where the mathematics is proved}
-\begingroup\tabstyle\renewcommand{\arraystretch}{1.05}
-\begin{tabularx}{\linewidth}{@{}lY@{}}
+\begin{minipage}[t]{.407\linewidth}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rr@{}}
 \toprule
-\headrow Module in \code{proofs/}&\leavevmode\headrow Scope of the proof\\
+\headrow Outer atoms&\headrow Accepted rims\\
 \midrule
-\code{Periodic}&Minimum images, periodic lifts, cutoff bounds, decimals and vector masks.\\[2pt]
-\code{Interface}&Shortest cycles and rim exclusion, assuming correct search results.\\[2pt]
-\code{Rings}&Ring identity, confirmed state changes, censoring, duration and report order.\\[2pt]
-\code{Orientation}&Rotations preserve the score. Reflection and reversal each negate it.\\[2pt]
-\code{Alignment}&Handedness and least-squares spin for fixed atom matches.\\[2pt]
-\code{Rim}&Turns, reflection, perimeter reconstruction and six-ring reuse.\\[2pt]
-\code{Lattice}&Translations, counts, length bound, basis, cyclic shifts and geometry.\\[2pt]
-\code{Atoms}&Runs, degrees, equal inner and outer counts, and the canonical cut.\\[2pt]
-\code{AtomTypes}&Signed turns, atom labels and equal counts of 2--2 and 3--3 bonds.\\[2pt]
-\code{Motifs}&One motif per row, cyclic alignment and the outer edge sum.\\[2pt]
-\code{Batches}&Frame selection across batch and file boundaries, and output order.\\[2pt]
-\code{Klein}&The first bond suffices. Each qualifying atom counts once.\\[2pt]
-\code{EdgeReport}&Motif letters, atom counts, four-atom exclusions and continuous time. Tube sizes assume a correct block and component decomposition.\\
+16&8\,902\\
+17&476\\
+18&11\\
+19&2\\
+\bottomrule
+\end{tabular*}
+\end{minipage}\hfill
+\begin{minipage}[t]{.52\linewidth}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+\headrow Ring size&\headrow IDs&\headrow Periods\\
+\midrule
+5&35&48\\
+6&388&736\\
+7&13&13\\
+Total&436&797\\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+\endgroup
+
+\sub{Which claims are formal?}
+Lean checks the mathematical model. Rust tests compare the implementation with expected results for rotations, reflections, restarts, filtering and exports.
+
+\begingroup\tabstyle
+\begin{tabularx}{\linewidth}{@{}J{.34\linewidth}Y@{}}
+\toprule
+\leavevmode\headrow Mathematical model&\leavevmode\headrow Lean modules in the repository\\
+\midrule
+Bonds and interface cycles&\prooflink{Periodic}, \prooflink{Interface}\\
+Orientation and reconstruction&\prooflink{Orientation}, \prooflink{Rim}, \prooflink{Lattice}, \prooflink{Alignment}\\
+Atoms and attachments&\prooflink{Atoms}, \prooflink{AtomTypes}, \prooflink{Motifs}, \prooflink{Klein}\\
+Selection, time and reports&\prooflink{Batches}, \prooflink{EdgeReport}, \prooflink{Rings}\\
 \bottomrule
 \end{tabularx}
 \endgroup
 \vfill
-\takeaway{Scope.}{Lean assumes an ideal honeycomb and exact arithmetic. The physical choice of rim, floating-point calculations and compiled program remain outside the proofs.}
+\takeaway{Scope.}{The proofs assume exact arithmetic. The cutoff, physical interpretation of faces, rounding and compiled code remain outside their scope. These observations use $1.85\A$.}
 
-\newcommand{\stage}[4]{
- \node[strong,outer sep=4pt] (stage#1) at (#1,0) {#2};
- \node[lab,font=\ttfamily\small,text=Teal] at (#1,-.53) {#3};
- \node[lab,font=\sffamily\footnotesize] at (#1,-1.03) {#4};
-}
-\chapterpage{QUICK REFERENCE}{edge-analysis\enspace / \enspace Rust 2024 edition\qquad Lean 4.37.0}{Run the analyzer}{run}
-\lead{The command line uses \code{clap}. The analysis core uses Rust's standard library.}
+\chapterpage{REFERENCE}{docs/usage.md}{Running the analyzer}{run}
+\lead{Use your own trajectory in place of \code{trajectory.xyz}. The numbers below come from the $(8,8)$ simulation. Choose a frame in your trajectory for the single-frame export.}
 
-\panel{\begin{tikzpicture}[x=1cm,y=1cm]
- \stage{0}{Read}{Frames}{trajectory/mod.rs}
- \stage{4}{Check rims}{analyze}{rim/mod.rs}
- \stage{8}{Encode valid rims}{Edge::from\_runs}{lattice.rs}
- \stage{12}{Write rows}{write\_frame}{output.rs}
- \foreach \a/\b in {0/4,4/8,8/12}{\draw[arrow,draw=Line] (stage\a.east)--(stage\b.west);}
-\end{tikzpicture}}
-\sub{Build and select frames}
-\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
+\sub{Prepare the coordinates}
+XYZ needs an atom count, a comment line and species with positions in ångströms. LAMMPS text dumps need \code{element} and Cartesian or scaled positions. Use orthogonal cells with each periodic length greater than twice the cutoff.
+
+For tracking, provide persistent IDs with \code{id:I:1} in extended XYZ or \code{id} in LAMMPS. Without IDs, preserve atom order across frames, including all metal atoms.
+
+\sub{Build and run from the project directory}
+{\small\setlength{\topsep}{2pt}
 \begin{verbatim}
 cargo build --release --locked
-target/release/edge-analysis -i tests/fixtures/rims.xyz -r 0 3 2
+target/release/edge-analysis -i trajectory.xyz
+target/release/edge-analysis -i trajectory.xyz -r 586 586 1 \
+    --align --unwrap -o rim
 \end{verbatim}
-\endgroup
-Run from the repository root to write \code{edge_info.txt} (\guidepage{report}) and \code{edge_rings.txt} (\guidepage{rings}).
+}
+The first run covers all frames. The second uses \code{-r} for the first frame, inclusive last frame and stride (\guidepage{timeline}). The option \code{-o rim} adds \code{rim-} to each filename to keep the runs separate.
 
-\begingroup\tabstyle\renewcommand{\arraystretch}{1.08}
-\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash\leavevmode}p{.34\linewidth}Y@{}}
-\toprule
-\code{-i}, \code{--input FILE...}&List files in order or repeat \code{-i}. Default input is \code{dump.xyz}.\\[4pt]
-\code{-o}, \code{--output PREFIX}&Use \code{-o sample} to prefix all output names with \code{sample-}.\\[4pt]
-\code{--align}&Write the 3D trajectory with the tube along $z$ in \code{aligned.xyz}.\\[4pt]
-\code{--unwrap}&Unroll the tube in \code{unwrapped.xyz} with ideal rim markers. Load \code{unwrapped-bonds.dump} in OVITO for the original bonds.\\[4pt]
-\code{-p}, \code{--precision N}&Write $N$ decimal places in XYZ coordinates (default 5).\\[4pt]
-\code{--min-ring-samples N}&Confirm changes after $N$ consecutive hits or misses (default 2).\\[4pt]
-\code{-r}, \code{--range START STOP STEP}&Number retained frames from 0 across files (\guidepage{lammps}). The stop is inclusive. Require $0\le\mathrm{start}\le\mathrm{stop}$ and a positive step.\\[4pt]
-\code{-t}, \code{--threads N}&Set analysis workers. The default uses all available CPUs.\\[4pt]
-\code{-c}, \code{--cutoff DISTANCE}&Count bonds strictly shorter than this distance (default $1.85\A$).\\
-\bottomrule
-\end{tabularx}
-\endgroup
-
-Omit the range to process all retained frames. Both XYZ exports mark outer atoms with 1 (Z), 2 (A) or 3 (H). All other atoms have code 0.
-
-\sub{Check the selected frames}
-Expect two rows per selected frame. Use the last column, \code{valid}, to decide which rims to count.
+\sub{Read the 14 fields in \code{edge_info.txt}}
 \begingroup\tabstyle
-\begin{tabularx}{\linewidth}{@{}rrllY@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
 \toprule
-\headrow Frame&\headrow Timestep&\headrow First rim&\headrow Second rim&\leavevmode\headrow Interpretation\\
+\headrow Field &\headrow Frame 586 &\headrow Meaning\\
 \midrule
-0&100&\word{ZZZZZH}&\word{ZZZZZZZ}&Both rims are valid.\\[3pt]
-2&120&\code{None}&\word{AAAAA}&Four consecutive outer atoms invalidate the first rim.\\
+\code{timestep}&\literal{29300000}&Continuous simulation step\\
+\code{configuration}&\literal{>00100101010021101}&Lattice vector labels in order (\guidepage{configuration})\\
+\code{string}&\literal{ZAZAAAZHZA}&One letter per outer motif (\guidepage{circuits})\\
+\code{chirality}&\literal{(8,8)}&Chiral indices (\guidepage{lattice})\\
+\code{tube_size}&\literal{246}&All connected tube carbons\\
+\code{tube_size_clean}&\literal{243}&Backbone carbons (\guidepage{report})\\
+\code{length}&\literal{17}&Number of outer edge atoms\\
+\code{N_A N_Z N_H}&\literal{10 4 3}&Armchair, zigzag and protruding hexagon atoms\\
+\code{N_kA N_kZ N_kH}&\literal{1 1 1}&Subsets with attachments (\guidepage{klein})\\
+\code{valid}&\literal{1}&Accepted rim (\guidepage{decision})\\
 \bottomrule
-\end{tabularx}
+\end{tabular*}
 \endgroup
 
-\sub{Run the Rust checks and Lean proofs}
-\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
-\begin{verbatim}
-cargo test --locked
-cargo clippy --locked --all-targets -- -D warnings
-lake build
-\end{verbatim}
-\endgroup
+\sub{Compare the two runs}
+Filter \code{edge_info.txt} on \code{valid=1} before counting configurations. Count tube sizes once per frame. In the full run, \code{edge_rings.txt} lists five periods for ring 637 (\guidepage{rings}). With the default \code{--min-ring-samples 2}, one frame gives only a header in the ring report.
 \vfill
-\takeaway{Check both files.}{With only two selected frames, no ring can complete a closure and opening at the default threshold. Expect just a header in \code{edge_rings.txt}. Counts go to standard error.}
+\takeaway{For reproducibility.}{Record the version, cutoff, file order, frame range and ring threshold. See the \repo{docs/usage.md}{command reference}, \repo{docs/output-formats.md}{output fields}, \repo{docs/method.md}{method notes} and \repo{CITATION.cff}{citation information}.}

@@ -1,64 +1,148 @@
-\chapterpage{WORKED EXAMPLE}{Frame 0\enspace / \enspace timestep 0\qquad src/rim/trace.rs}{Reading one circuit, bond by bond}{example}
-\lead{Start at carbon row 354 in frame 0. The first six steps show how the analyzer keeps atom rows, exposed sides and lattice labels aligned.}
+\input{vectors}
+\input{rotation}
 
-\panel{\begin{tikzpicture}[x=1.23cm,y=1.23cm,
-  dir/.append style={minimum size=21pt,font=\sffamily\bfseries\large},
-  walk/.style={line width=1.6pt,-{Stealth[length=6pt]},shorten <=12pt,shorten >=12pt},
-  boundary/.append style={line width=2.2pt}]
- \input{figures/detail.tex}
+\chapterpage{LATTICE TURNS}{src/lattice.rs}{From exposed sides to turns}{turns}
+\lead{Follow the carbon bonds in the chosen direction. Every time the owner changes, take one step between the centers of the two hexagons.}
+
+\sub{Count the sides of one hexagon}
+Number each side by the lattice vector pointing out through it. Here the honeycomb is rotated $30^\circ$ counterclockwise, so label 0 points up and right. At visit $j$, let $s_j$ be the incoming lattice vector label and $k_j$ the number of exposed bonds in the run.
+
+\begin{minipage}[c]{.52\linewidth}\centering
+\begin{tikzpicture}[x=1.6cm,y=1.6cm]
+ \foreach \x/\y in {-1.5/-.866,0/0,1.5/-.866}{
+  \begin{scope}[shift={(\x,\y)}]
+   \path[cell] (0:1) \foreach \a in {60,120,...,300}{--(\a:1)} --cycle;
+  \end{scope}
+ }
+ \draw[boundary,line width=2.3pt] (180:1)--(120:1)--(60:1)--(0:1);
+ \draw[arrow] (210:1.732)--(0,0);
+ \draw[arrow,draw=Blue] (0,0)--(-30:1.732);
+ \fill[black] (0,0) circle (1.8pt);
+ \foreach \a/\id in {180/304,120/199,60/168,0/206}
+  \node[atomid] at (\a:1){\id};
+ \foreach \i/\tone in {0/Rust,1/Blue,2/Slate,3/Teal,4/Rust,5/Rust}
+  \node[strong,text=\tone,fill=Face,circle,inner sep=.8pt] at ({30-60*\i}:.56){\i};
+ \node[strong,text=Teal] at (-1.57,-1.23){Enter with 0};
+ \node[strong,text=Blue] at (1.57,-1.23){Leave with 1};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.46\linewidth}
+\textbf{Enter} through the side opposite the incoming direction, $s_j+3$ modulo six.
+
+\textbf{Follow} the $k_j$ exposed sides clockwise, keeping the hexagon on the right.
+
+\textbf{Leave} through the next side. Its number gives the next incoming label, $s_{j+1}$.
+\end{minipage}
+\figcap{FRAME 586}{The arrow with label 0 enters through side 3. From atom 304 to atom 206, the orange path follows sides 4, 5 and 0, so $k_j=3$. The arrow leaves through side 1.}
+
+\[
+  s_{j+1}=(s_j+3+k_j+1)\bmod 6
+         =\boxed{(s_j+k_j-2)\bmod 6}.
+\]
+
+\sub{How far does the path turn?}
+Each unit of $k_j-2$ is a $60^\circ$ clockwise turn. At atom 304 we have $0+3-2=1$. The next run begins at atom 206 with label 1 and has just one exposed bond, so $1+1-2=0$.
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+\foreach \x/\k/\s/\u/\turn in {0/1/1/0/{-60},4/2/0/0/{0},8/3/0/1/{+60},12/4/0/2/{+120}}{
+ \begin{scope}[shift={(\x,0)}]
+  \path[cell] (0:1) \foreach \a in {60,120,...,300}{--(\a:1)} --cycle;
+  \draw[boundary,line width=2.3pt] ({180-60*\s}:1)
+    \foreach \i in {1,...,\k}{--({180-60*(\s+\i)}:1)};
+  \draw[arrow] ({210-60*\s}:1.49)--({210-60*\s}:.09);
+  \draw[arrow,draw=Blue] (0,0)--({30-60*\u}:1.45);
+  \fill[black] (0,0) circle (1.8pt);
+  \node[dir,fill=Teal,minimum size=14pt] at ({210-60*\s}:1.79){\s};
+  \node[dir,fill=Blue,minimum size=14pt] at ({30-60*\u}:1.79){\u};
+  \node[strong] at (0,1.52){$k=\k$};
+  \node[strong] at (0,-2.46){$\turn^\circ$};
+ \end{scope}
+}
 \end{tikzpicture}}
-\figcap{FIG. 8}{The orange path follows the carbon bonds. White circles show one-based XYZ rows. Each colored circle carries the label of the arrow entering that hexagon. The drawing aligns the chiral vector horizontally.}
+\figcap{FOUR TURNS}{Green arrows enter and blue arrows leave. From left to right, the runs start at atoms 206, 185, 304 and 166 of frame 586.}
 
-The first two bonds measure $1.435\A$ and $1.370\A$ in the simulation. They belong to the same hexagon. The owner changes at row 331, ending a run with $k_0=2$.
+Across all 17 runs there are seven $60^\circ$ left turns, four straight steps, five $60^\circ$ right turns and one $120^\circ$ right turn. In units of $60^\circ$, the turns sum to $-7+5+2=0$.
 
-\begingroup\tabstyle\renewcommand{\arraystretch}{1.1}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}clcccr@{}}
- \toprule
- \headrow Step $j$&\headrow Boundary rows&\headrow $s_j$&\headrow $k_j$&\headrow $k_j-2$&\headrow Next label\\
- \midrule
- 0&$354\to338\to331$&0&2&0&0\\
- 1&$331\to319\to317$&0&2&0&0\\
- 2&$317\to149\to305\to157$&0&3&$+1$&1\\
- 3&$157\to211\to340$&1&2&0&1\\
- 4&$340\to185$&1&1&$-1$&0\\
- 5&$185\to298\to304$&0&2&0&0\\
- \bottomrule
-\end{tabular*}
-\endgroup
-
-Of the 16 runs, three have one bond, ten have two and three have three, giving $B=3+20+9=32$ bonds. The last run, $356\to354$, turns label 1 back to 0.
-\rimplot{0}
-\figcap{FIG. 9}{The dark dot and the last hexagon center are one circumference apart. Both orange endpoints are row 354.}
-
-\textbf{Why the two paths agree.} In the ideal lattice, each run moves between two carbon sites offset from their hexagon centers. Across a circuit the intermediate offsets cancel. At the cut the start and end have the same offset, leaving exactly $\Ch$.
 \vfill
-\takeaway{Direction counts.}{The sequence \word{0001100011001111} gives $(8,8,0,0,0,0)$. A shift of the sequence by one run shifts the atom list by the number of bonds in that run.}
+\verified{Rim}{For $B$ exposed bonds in $L$ runs the total turn is $\sum_j(k_j-2)=B-2L$ in units of $60^\circ$. Here $34-2(17)=0$. An extra revolution would restore the starting label but fail this test.}
 
-\chapterpage{INTERPRETATION}{src/lattice.rs\enspace / \enspace Edge::geometry\qquad docs/edge-vectors.md}{Different paths, same circumference}{geometry}
-\lead{Unrolling the tube separates the start and end of a circuit by $\Ch$. The path can bend or backtrack while its endpoints remain fixed.}
+\input{configuration}
 
-\sub{Frame 5891 \enspace\textcolor{Slate}{\normalfont\sffamily\small 19 steps \quad \word{0000012110101105021}}}
+\chapterpage{CHIRAL INDICES}{src/lattice.rs}{Finding the chiral indices}{lattice}
+\lead{Cut the tube open and lay the graphene flat. One circuit now runs between two copies of the same point. Their separation is the chiral vector $\Ch$.}
+
+\sub{Count the lattice vectors}
+Let $n_i$ count the steps with label $i$. The chiral indices $(n,m)$ are the coefficients of $\Ch$ in the basis $\av_0,\av_1$. From the table on \guidepage{vectors},
+\[
+ \Ch=\sum_{i=0}^5n_i\av_i=n\av_0+m\av_1,\qquad
+ \begin{aligned}
+ n&=n_0-n_2-n_3+n_5,\\
+ m&=n_1+n_2-n_4-n_5.
+ \end{aligned}
+\]
+\begin{minipage}[c]{.32\linewidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+ \draw[arrow] (0,0)--(3.2,0) node[midway,above]{$\av_0$};
+ \draw[arrow,draw=Rust] (3.2,0)--(1.6,-2.771) node[midway,right=3pt]{$\av_2$};
+ \draw[arrow,draw=Blue] (0,0)--(1.6,-2.771) node[midway,left=3pt]{$\av_1$};
+ \fill[black] (0,0) circle(2pt);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.64\linewidth}
+Frame 586 gives the counts $(9,7,1,0,0,0)$ in label order. The triangle shows why $\av_0+\av_2=\av_1$.
+\[
+ \begin{aligned}
+ \Ch&=9\av_0+7\av_1+\av_2\\
+    &=9\av_0+7\av_1+(\av_1-\av_0)\\
+    &=8\av_0+8\av_1.
+ \end{aligned}
+\]
+The tube therefore has chiral indices $(8,8)$.
+\end{minipage}
+
+\sub{Choose the basis}
+How did the analyzer choose which direction to call 0? It starts with the oriented walk at atom 150 (\guidepage{rotation}) and assigns label 0 to the first step. This gives $(16,-8)$. Adding one to every label modulo six sends $(n,m)$ to $(-m,n+m)$, here $(8,8)$. For a nonzero chiral vector, exactly one of the six rotations gives $n>0$ and $m\ge0$.
+
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+ \foreach \y/\atom/\titletext in {1.36/150/Initial labels,.68/150/Rotated basis,0/185/Canonical cut}{
+  \node[strong,anchor=west] at (0,\y){\titletext};
+  \node[lab,anchor=east] at (5.25,\y){Atom \atom};
+ }
+ \foreach \y/\i/\j/\name/\tone in {1.36/0/17/{0,5,5,1,0,0,5,0,5,5,0,5,5,0,5,0,5}/Slate,
+   .68/0/8/{1,0,0,2,1,1,0,1}/Blue,.68/8/17/{0,0,1,0,0,1,0,1,0}/Teal,
+   0/0/9/{0,0,1,0,0,1,0,1,0}/Teal,0/9/17/{1,0,0,2,1,1,0,1}/Blue}{
+   \fill[\tone!9,rounded corners=2pt] ({5.55+.53*\i},\y-.29) rectangle ({5.5+.53*\j},\y+.29);
+   \foreach \vectorlabel [count=\k] in \name {
+     \node[text=\tone,font=\ttfamily\bfseries] at ({5.525+.53*(\i+\k-.5)},\y){\vectorlabel};
+   }
+ }
+\end{tikzpicture}}
+\figcap{FRAME 586}{Moving the eight blue steps to the end shifts the cut by 15 boundary atoms. The green steps now come first. This shift preserves the counts and chiral indices.}
+
+\sub{Choose the canonical cut}
+Compare all 17 cyclic shifts in dictionary order and keep the smallest. Only three start with \literal{00}. The third label rules out atom 301 (\literal{00211}). The fifth label puts atom 185 (\literal{00100}) ahead of atom 302 (\literal{00101}). This fixes the cut at atom 185.
+
+\vfill
+\verified{Lattice}{Rotating the basis preserves handedness. A reflection can exchange $n$ and $m$ (\prooflink{Rim}). Here $n=m$, so the reflected tube also has indices $(8,8)$.}
+
+\chapterpage{TUBE GEOMETRY}{src/lattice.rs}{Different paths, same circumference}{geometry}
+\lead{Start at the black dot. The step count $L$ varies, but the chiral indices stay at $(8,8)$. All three paths use the same scale.}
+
+\sub{Frame 0 \enspace\textcolor{Slate}{\normalfont\sffamily\small 16 steps \quad \literal{0001100011001111}}}
+\rimplot{0}
+\sub{Frame 5891 \enspace\textcolor{Slate}{\normalfont\sffamily\small 19 steps \quad \literal{0000012110101105021}}}
 \rimplot{5891}
-\sub{Frame 10000 \enspace\textcolor{Slate}{\normalfont\sffamily\small 16 steps \quad \word{0101010101010101}}}
+\sub{Frame 10000 \enspace\textcolor{Slate}{\normalfont\sffamily\small 16 steps \quad \literal{0101010101010101}}}
 \rimplot{10000}
-\figcap{FIG. 10}{Both drawings use the same scale. In the upper path, two steps labeled 2 and one labeled 5 take the path away from the shortest routes. The lower path alternates between labels 0 and 1.}
-
-\sub{Count the extra steps}
-Subtract the sum of the two chiral indices from $L=\sum_i n_i$ to get
+\figcap{EXTRA STEPS}{Frames 0 and 10000 use eight steps each along $\av_0$ and $\av_1$ in different orders. In frame 586, $\av_0+\av_2$ replaces one $\av_1$. Frame 5891 has two steps along $\av_2$ and one along $\av_5$, adding three steps.}
 \[
- L-(n+m)=n_2+2n_3+2n_4+n_5\ge 0.
+ L=\textstyle\sum_i n_i,\qquad L-(n+m)=n_2+2n_3+2n_4+n_5\ge 0.
 \]
-At frame 5891 the counts are $(9,7,2,0,0,1)$, so $n=9-2+1=8$ and $m=7+2-1=8$. The right side is $2+1=3$. At frame 10000 only labels 0 and 1 occur and the excess vanishes. Compare frame 10000 with frame 0 on \guidepage{example}. They have identical counts despite their different orders.
 
-\sub{Convert the indices to ideal dimensions}
-The Cartesian components follow from the two basis vectors on \guidepage{lattice}. Taking their Euclidean norm gives the ideal circumference $C$. The diameter $d$ and clockwise angle $\theta$ follow directly.
+\sub{Calculate the ideal dimensions}
+The length of $\Ch$ gives the circumference $C$ and hence the diameter $d$. Measure the chiral angle $\theta$ clockwise from $\av_0$ to $\Ch$.
 \[
- \Ch=\frac{a}{2}\bigl(2n+m,-\sqrt{3}\,m\bigr),\qquad
- C=\lVert\Ch\rVert=a\sqrt{n^2+nm+m^2},
-\]
-\[
- d=C/\pi,\qquad
+ C=a\sqrt{n^2+nm+m^2},\qquad d=C/\pi,\qquad
  \theta=\operatorname{atan2}\!\left(\sqrt{3}\,m,2n+m\right).
 \]
 \vfill
-\takeaway{For $(8,8)$ with $\CC=1.42\A$.}{Both paths give $C=34.08\A$, $d\approx10.848\A$ and $\theta=30^\circ$. These sizes come from the ideal lattice. Thermal distortion of the measured tube can change its instantaneous diameter.}
+\takeaway{Two scales.}{With $\CC=1.42\A$ we get $C=34.08\A$, $d\approx10.85\A$ and $\theta=30^\circ$. Unwrapping frame 586 alone gives a sheet width of $34.71\A$, which sets the marker spacing (\guidepage{markers}).}

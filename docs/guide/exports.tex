@@ -1,0 +1,98 @@
+\chapterpage{TRAJECTORY VIEWS}{src/rim/alignment/mod.rs}{Stand the tube upright}{align}
+\lead{After classifying the rim, the analyzer can rotate each frame with \code{--align}. This helps separate changes at the rim from motion of the whole tube.}
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+ \node[inner sep=0pt,anchor=south] at (0,0){\projection{59mm}{input}};
+ \node[inner sep=0pt,anchor=south] at (8,0){\projection{37mm}{upright}};
+ \node[strong] at (0,-.43){Input \enspace $x,y$};
+ \node[strong] at (8,-.43){Aligned \enspace $x,z$};
+ \draw[arrow] (3.15,3.8)--(5.43,3.8);
+ \node[lab,align=center] at (4.29,4.52){Rotate and\\center};
+ \draw[arrow] (10.4,2.1)--(10.4,6.6) node[above,strong]{$+z$};
+\end{tikzpicture}}
+\figcap{FRAME 586}{Both views show the 246 connected carbons and 147 iron atoms moving together. The aligned file keeps all 452 atoms in input order, including the 59 other carbons.}
+
+\sub{Fit the wall and choose the sign}
+Wall hexagons have normals nearly perpendicular to the axis. The analyzer fits the interior of the largest fused patch, trying the whole patch if needed. For unit face normals $u_i$, the best unit axis $v$ minimizes
+\[
+  \sum_i (u_i\cdot v)^2=v^{\mathsf T}\!\left(\sum_i u_i u_i^{\mathsf T}\right)v.
+\]
+The eigenvector with the smallest eigenvalue gives the axis. Of its two signs, we choose the one pointing away from the iron centroid. The analyzer centers the projected wall by fitting a circle and sets the mean wall height to zero.
+
+\sub{Remove the remaining spin}
+Later frames rotate about $z$ to match the first usable wall. The analyzer matches atoms by explicit ID or by the separation of bonded neighbors in the input order. Reordering or wall symmetry can make the latter estimate uncertain.
+
+The \code{alignment} field records the result. An \code{aligned} frame has an axis and spin reference, \code{axis_only} lacks a reliable spin and \code{unaligned} lacks a reliable axis.
+
+\vfill
+\verified{Alignment}{For a fixed axis, fixed matches and a normalized resultant, the spin preserves handedness and minimizes the sum of squared distances to the reference in the transverse plane.}
+
+\chapterpage{TRAJECTORY VIEWS}{src/pipeline/aligned.rs}{Cut the cylinder along one seam}{unwrap}
+\lead{Imagine cutting the tube parallel to its axis. On the sheet, moving left or right follows the circumference. Crossing one side brings you back at the other.}
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+ \node[inner sep=0pt] at (0,0) {\projection{135mm}{sheet}};
+ \foreach \x in {-6.75,6.75}{\draw[Teal,densely dashed,line width=.9pt] (\x,-4.21)--(\x,4.52);}
+ \draw[guide,Stealth-Stealth] (-6.75,4.47)--(6.75,4.47) node[midway,fill=white,strong]{One period\quad$W=34.7134\A$};
+ \draw[arrow] (-7.28,-4.55)--(-7.28,-2.62) node[above,strong]{$z'$};
+ \draw[arrow] (-7.28,-4.55)--(-5.83,-4.55) node[right,strong]{$x'$};
+ \foreach \x/\i in {-6.39/194,6.45/153}
+   \node[strong,text=Berry] at (\x,-3.88){\i};
+\end{tikzpicture}}
+\panel{\dotkey{Blue}{Zigzag}\hspace{9mm}\dotkey{Rust}{Armchair}\hspace{9mm}\dotkey{Teal}{Protruding hexagon}\hspace{9mm}\dotkey{Slate}{Other carbon}}
+\figcap{VIEW ALONG $y'$}{Frame 586 unrolls into 246 carbons and 359 bonds. The rim lies below the wall. The cap stretches as the surface curves toward the axis. Ideal markers are hidden.}
+
+\sub{Turn angle into distance}
+Let $R$ be the median wall radius in the first usable frame. For $r=\sqrt{x^2+y^2}$ and $\theta=\operatorname{atan2}(y,x)$ in $[-\pi,\pi)$, \code{--unwrap} maps aligned coordinates $(x,y,z)$ to
+\[
+  \boxed{\quad x'=R\theta,\qquad y'=R-r,\qquad z'=z.\quad}
+\]
+Frame 586 alone gives $R=5.52481\A$. The period $W=2\pi R$ along $x'$ stays fixed throughout an export. Positive $y'$ means the atom sits inside the reference cylinder.
+
+\sub{Locate the armchair site}
+In the aligned frame, carbon 199 has $(x,y,z)=(0.998,-5.659,-7.607)\A$. Its angle is $-1.396$ radians. On the sheet it lies at $(-7.714,-0.222,-7.607)\A$. The height is unchanged. The rim runs toward decreasing $x'$ here, so rotate the path on \guidepage{configuration} by $180^\circ$ in the plane to match this view.
+
+\vfill
+\takeaway{Check the seam.}{Bonded atoms 194 and 153 lie at $x'=-16.43198$ and $16.58677\A$. Across the seam their separation along $x'$ is $(34.71340-33.01875)\A=1.69465\A$. Use the exported bonds to preserve these connections.}
+
+\chapterpage{TRAJECTORY VIEWS}{src/pipeline/markers.rs}{Place the ideal rim on the sheet}{markers}
+\lead{The \code{X} markers show where each rim atom would lie on an ideal sheet. Compare them with the measured positions to see where the rim bends away from that pattern.}
+
+\begin{minipage}[c]{.535\linewidth}
+\begin{tikzpicture}[x=1cm,y=1cm]
+ \node[anchor=north west,inner sep=0pt] at (0,0){\projection{89mm}{overlay}};
+ \foreach \x/\y/\id in {2.80/-2.98/191,3.64/-4.09/182,4.81/-3.98/305}{
+    \node[font=\sffamily\bfseries\fontsize{7.3}{8}\selectfont,text=white,inner sep=0pt] at (\x,\y){\id};}
+ \draw[guide] (5.9,-5.18)--(6.52,-5.18) node[right,strong]{202};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.425\linewidth}\RaggedRight
+\sub{Find the protruding hexagon}
+The three teal atoms are 191, 182 and 305 from left to right. The gray carbon hanging below atom 305 is its attachment, atom 202.
+
+The open circles mark ideal sites. The dashed line joins them as a visual aid. Only the solid carbon bonds are in the bond file.
+\end{minipage}
+\figcap{LOCAL DETAIL}{The view looks along $y'$. Markers occupy a separate plane at $y'=-2\A$. Their apparent separation from carbon here measures displacement in the $x',z'$ projection.}
+
+\sub{Fit one repeat to the sheet}
+The chiral vector must span the width $W$ once. Only valid rims winding once around the selected tube get markers. For $(8,8)$ the ideal bond length is
+\[
+  \CC=\frac{W}{\sqrt{3(n^2+nm+m^2)}}=\frac{34.7134\A}{24}\approx1.4464\A.
+\]
+This scale follows the fitted wall. The geometric comparison on \guidepage{geometry} uses a fixed $1.42\A$. The analyzer translates the ideal path to fit the measured rim, averaging horizontal offsets around the periodic direction. Its last bond reaches the next copy of the first marker.
+
+\sub{Find an atom in the exported sheet}
+The 246 carbons come first. The field \code{source_row} gives the one-based input position, which equals the atom ID here. The \code{neighbors} field uses one-based sheet indices with zero padding. Bond 17--19 therefore connects atoms 199 and 204. The 34 markers follow the carbons.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrlrrl@{}}
+\toprule
+\headrow Sheet index &\code{source_row}&\headrow Role&\code{motif}&\headrow Species&\code{neighbors}\\
+\midrule
+17&199&Armchair member&2&C&\literal{7 19 107 0}\\
+19&204&Attachment&0&C&\literal{17 0 0 0}\\
+247&0&First ideal site&0&X&\literal{0 0 0 0}\\
+\bottomrule
+\end{tabular*}
+\endgroup
+
+\vfill
+\takeaway{Inspect the bonds in OVITO.}{Open \code{rim-unwrapped.xyz} with \textbf{Generate bonds} off. Add \textbf{Load trajectory} and choose \code{rim-unwrapped-bonds.dump}. View along $y'$ and reduce the radius of X. Color by \code{motif} using 0 for other sites, 1 for Z, 2 for A and 3 for H.}

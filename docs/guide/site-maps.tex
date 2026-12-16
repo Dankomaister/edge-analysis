@@ -1,51 +1,56 @@
-% Polar diagrams encode the cyclic list, with one equally spaced mark
-% per observation. Each inner sector spans exactly one decoded run.
-\newcommand{\runsector}[3]{%
-  \pgfmathsetmacro{\fromangle}{90-11.25*#1}
-  \pgfmathsetmacro{\toangle}{90-11.25*#2}
-  \ifnum#3=0\def\runink{Teal}\else\def\runink{Blue}\fi
-  \path[fill=\runink!10,draw=white,line width=1.2pt]
-    (\fromangle:3.18) arc (\fromangle:\toangle:3.18) --
-    (\toangle:2.33) arc (\toangle:\fromangle:2.33) -- cycle;
-  \node[dir,fill=\runink,minimum size=12pt] at ({(\fromangle+\toangle)/2}:2.72){#3};}
-\newcommand{\ringpair}[2]{%
-  \draw[pairbond,#2] ({84.375-11.25*#1}:3.58) -- ({73.125-11.25*#1}:3.58);}
-\newcommand{\ringsite}[3]{%
-  \node[#3,minimum size=14.7pt,inner sep=.1pt,line width=.9pt,
-     font=\sffamily\bfseries\fontsize{7.8}{8}\selectfont] at ({84.375-11.25*#1}:3.58){#2};}
-\newcommand{\circuitmap}[2]{%
-  \begin{tikzpicture}[x=1cm,y=1cm]
-    \draw[Slate,line width=1pt] (84.375:3.58)
-      \foreach \p in {1,...,31}{--({84.375-11.25*\p}:3.58)} -- cycle;
-    \input{figures/atoms-#1.tex}
-    \draw[Ink,-{Stealth[length=5pt]},line width=1pt] (117:1.75) arc (117:63:1.75);
-    \draw[Ink,line width=1.1pt] (90:2.26)--(90:3.25);
-    \node[strong,font=\sffamily\bfseries\large] at (0,.5){Frame #1};
-    \node[font=\ttfamily\bfseries\small,text=Ink] at (0,-.12){#2};
-    \node[lab] at (0,-.72){16 steps\enspace$\cdot$\enspace32 atoms};
-  \end{tikzpicture}}
-\chapterpage{ATOM MAPS}{src/atoms.rs\enspace $\cdot$\enspace src/rim/sites.rs\qquad tests/annotations.rs}{Same chirality, different local sites}{circuits}
-\lead{The first and last frames each contain eight 0s and eight 1s. Their order determines how the 16 outer edge atoms divide between Z and A.}
+% A sector spans the atoms at the start of the k exposed sides of one run.
+\chapterpage{CIRCUIT MAP}{src/rim/sites.rs}{The complete 34-atom circuit}{circuits}
+\lead{Start at atom 185 and read clockwise. Each sector gives one lattice vector label. The squares and circles show the atom IDs in the corresponding run.}
 
-\panel{\circuitmap{0}{0001100011001111}\hfill\circuitmap{10000}{0101010101010101}}
-\panel{\dotkey{Rust}{A, armchair}\hspace{6mm}\tikz[baseline=-0.5ex]\draw[draw=Slate,thick,fill=white] (0,0) circle (3.4pt);\hspace{4pt}{\sffamily\small Z, zigzag}\hspace{6mm}\tikz[baseline=0pt]\draw[draw=Violet,thick,fill=Violet!12] (0,0) rectangle (6.6pt,6.6pt);\hspace{4pt}{\sffamily\small Anti-armchair pair}\hspace{6mm}\tikz[baseline=0pt]\draw[draw=Slate,thick,fill=white] (0,0) rectangle (6.6pt,6.6pt);\hspace{4pt}{\sffamily\small Anti-zigzag site}}
-\figcap{FIG. 13}{Read clockwise from the top mark. Each sector spans a run and gives its incoming label. The circles and squares show XYZ rows for outer and inner edge atoms respectively. Spacing shows order only.}
+\panel{\begin{tikzpicture}[x=1cm,y=1cm,
+   rimsite/.append style={minimum size=21pt},
+   innersite/.append style={minimum size=17.5pt}]
+ \foreach \p/\q/\vectorlabel in {
+     0/2/0,2/5/0,5/6/1,6/8/0,8/11/0,11/12/1,12/15/0,15/16/1,16/19/0,
+     19/20/1,20/22/0,22/26/0,26/27/2,27/29/1,29/30/1,30/33/0,33/34/1}{
+   \pgfmathsetmacro{\fromangle}{90-360*\p/34}
+   \pgfmathsetmacro{\toangle}{90-360*\q/34}
+   \path[fill=Face,draw=white,line width=1.5pt]
+     (\fromangle:4.71) arc (\fromangle:\toangle:4.71) --
+     (\toangle:3.47) arc (\toangle:\fromangle:3.47) --cycle;
+   \node[strong,font=\ttfamily\bfseries\large] at ({(\fromangle+\toangle)/2}:4.10){\vectorlabel};
+ }
+ \draw[Slate,line width=1.15pt] ({90-180/34}:5.24)
+   \foreach \p in {1,...,33}{--({90-360*(\p+.5)/34}:5.24)} --cycle;
+ \foreach \p/\shade in {3/Rust,9/Rust,13/Rust,17/Rust,23/Teal,24/Teal,31/Rust,33/Slate,
+    5/Slate,11/Slate,15/Slate,19/Slate,26/Slate,29/Slate}
+   \draw[pairbond,\shade] ({90-360*(\p+.5)/34}:5.24)--({90-360*(\p+1.5)/34}:5.24);
+ \foreach \id/\kind [count=\p from 0] in {
+     185/innersite,298/zsite,304/innersite,199/asite,168/asite,206/innersite,
+     302/innersite,207/zsite,312/innersite,198/asite,162/asite,194/innersite,
+     153/innersite,183/asite,188/asite,154/innersite,303/innersite,208/asite,
+     209/asite,150/innersite,301/innersite,315/zsite,166/innersite,305/hsite,
+     182/hsite,191/hsite,334/innersite,319/innersite,296/zsite,332/innersite,
+     333/innersite,157/asite,211/asite,340/innersite}
+   \node[\kind,font=\sffamily\bfseries\fontsize{9.5}{10}\selectfont]
+     at ({90-360*(\p+.5)/34}:5.24){\id};
+ \draw[Ink,-{Stealth[length=6pt]},line width=1.35pt] (120:2.64) arc (120:60:2.64);
+ \draw[Ink,line width=1.1pt] (90:3.38)--(90:4.81);
+ \node[strong] at (0,3.10){Start};
+ \node[strong,font=\sffamily\bfseries\large] at (0,1.35){Frame 586};
+ \node[lab] at (0,.58){17 lattice vector labels};
+ \node[font=\ttfamily\large\bfseries,text=Ink] at (0,-.18){00100101010021101};
+ \foreach \i/\letter/\shade in {
+   0/Z/Blue,1/A/Rust,2/Z/Blue,3/A/Rust,4/A/Rust,5/A/Rust,6/Z/Blue,7/H/Teal,8/Z/Blue,9/A/Rust}
+   \node[font=\ttfamily\Large\bfseries,text=\shade] at ({.44*(\i-4.5)},-1.10){\letter};
+ \node[lab] at (0,-1.89){10 outer motifs};
+\end{tikzpicture}}
+\panel{\dotkey{Blue}{Zigzag}\hspace{9mm}\dotkey{Rust}{Armchair}\hspace{9mm}\dotkey{Teal}{Protruding hexagon}\hspace{9mm}\tikz[baseline=0pt]\draw[draw=Slate,thick,rounded corners=.5pt] (0,0) rectangle (6.6pt,6.6pt);\hspace{4pt}{\sffamily\small Inner atom}}
+\figcap{FRAME 586}{Thick bonds join partners. The widest sector spans four exposed sides, starting at atom 166.}
 
-\sub{Follow a run around each rim}
-In frame 0, the first two labels are \word{00}. The first sector has $k_0=2$ and covers rows 354 and 338. Row 338 lies between squares 354 and 331, so it is a zigzag tip. Across the cut, the two squares 356 and 354 form an anti-armchair pair.
+\sub{Count the bonds between partners}
+Each armchair pair contributes one bond and the protruding hexagon contributes two. That gives seven bonds between outer partners. Seven bonds also join inner partners, including the pair across the start (\prooflink{AtomTypes}).
 
-In frame 10000, the first two labels are \word{01}. The first sector has $k_0=3$ and covers rows 153, 307 and 180. The last two form an armchair pair. Alternating \word{01} and \word{10} turns repeat the degree block \word{3223} eight times. The final 3 pairs with the first 3 across the cut.
-
-\begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
- \toprule
- \headrow Frame &\headrow Z atoms&\headrow A atoms&\headrow H atoms&\headrow Inner edge atoms&\headrow Total\\
- \midrule
- 0&10&6&0&16&32\\
- 10000&0&16&0&16&32\\
- \bottomrule
-\end{tabular*}
-\endgroup
-\figcap{READING THE COUNTS}{On the left, six orange A atoms form three pairs. On the right, the 16 circles carry A. In both diagrams all squares are unlabeled, including members of anti-zigzag sites and anti-armchair pairs.}
+\sub{Check the edge length independently}
+The analyzer counts 17 atoms of degree 2 on the mesh. The edge configuration gives the same count from four zigzag sites, five armchair pairs and one protruding hexagon.
+\[
+ \textcolor{Blue}{4\times1}+\textcolor{Rust}{5\times2}+\textcolor{Teal}{1\times3}
+ =17\text{ outer atoms.}
+\]
 \vfill
-\takeaway{Row 338 is a Klein zigzag.}{The distance test connects it to rows 354, 331 and 314. Only the bond to 314 belongs to no hexagon. This gives \code{c_coord} 3 and \code{mesh_degree} 2. See \guidepage{klein}.}
+\verified{Motifs}{For a balanced edge configuration with legal runs and at most three consecutive outer atoms, the weighted motif count equals the number of lattice vectors.}

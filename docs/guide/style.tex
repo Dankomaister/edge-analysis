@@ -1,7 +1,7 @@
-% Common layout, palette and figure conventions.
+% Typography and navigation shared by all chapters.
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage[a4paper,left=21mm,right=21mm,top=24mm,bottom=23mm,headheight=15pt,headsep=13pt,footskip=32pt]{geometry}
+\usepackage[a4paper,left=21mm,right=21mm,top=24mm,bottom=24mm,headheight=16pt,headsep=13pt,footskip=32pt]{geometry}
 \usepackage{amsmath,newpxtext,newpxmath}
 \usepackage[scale=1.02]{sourcesanspro}
 \usepackage[scaled=.96]{inconsolata}
@@ -12,18 +12,20 @@
 \usepackage{enumitem,verbatim}
 \usepackage[unicode,colorlinks,linkcolor=Teal,urlcolor=Teal,bookmarksopen=true,
   pdftitle={Reading the nanotube rim},pdfauthor={Daniel Hedman},
-  pdfsubject={How the Rust analyzer detects interface defects and derives atom types and motifs from SWCNT edge vectors}]{hyperref}
-\definecolor{Ink}{HTML}{152F43}
-\definecolor{Body}{HTML}{213A48}
-\definecolor{Slate}{HTML}{4B6472}
-\definecolor{Teal}{HTML}{056F6A}
-\definecolor{Blue}{HTML}{415DA4}
-\definecolor{Rust}{HTML}{BF4D23}
+  pdfsubject={An illustrated analysis of an (8,8) single-walled carbon nanotube with edge-analysis 0.7.1}]{hyperref}
+\definecolor{Ink}{HTML}{102F43}
+\definecolor{Body}{HTML}{223D4B}
+\definecolor{Slate}{HTML}{445F70}
+\definecolor{Teal}{HTML}{006F68}
+\definecolor{Blue}{HTML}{3657A5}
+\definecolor{Rust}{HTML}{BB491D}
 \definecolor{Berry}{HTML}{A03251}
-\definecolor{Line}{HTML}{B8CCD2}
-\definecolor{Wash}{HTML}{EEF5F5}
-\definecolor{Face}{HTML}{EFF3F7}
+\definecolor{Line}{HTML}{BBCED5}
+\definecolor{Wash}{HTML}{EDF5F4}
+\definecolor{Face}{HTML}{F0F4F7}
 \definecolor{Iron}{HTML}{287D79}
+\definecolor{SiteBrown}{HTML}{875309}
+\definecolor{SiteGoldBar}{HTML}{E8A620}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
 \setlength{\tabcolsep}{6pt}
@@ -35,36 +37,59 @@
 \linespread{1.07}
 \raggedbottom
 \setlist{leftmargin=1.5em,itemsep=3pt,topsep=2pt,parsep=0pt}
-\newcommand{\smallhead}[1]{{\sffamily\bfseries\fontsize{9}{11}\selectfont\textls[115]{#1}}}
+\newcommand{\smallhead}[1]{{\sffamily\bfseries\fontsize{9}{11}\selectfont\textls[100]{#1}}}
 \newcommand{\code}[1]{{\ttfamily\color{Teal}\detokenize{#1}}}
-\newcommand{\word}[1]{{\ttfamily\bfseries\color{Ink}#1}}
+\newcommand{\literal}[1]{{\ttfamily\bfseries\color{Ink}#1}}
 \newcommand{\A}{\,\text{\AA}}
 \newcommand{\CC}{\ell_{\mathrm{CC}}}
 \newcommand{\av}{\mathbf a}
 \newcommand{\Ch}{\mathbf C_{\!h}}
 \newcommand{\unitvec}[1]{\mathbf a_{#1}}
 \newcommand{\panel}[1]{\par\begingroup\centering #1\par\endgroup}
-\newcommand{\figcap}[2]{\par\begingroup\fontsize{9.7}{12}\selectfont\sffamily\color{Slate}\RaggedRight
-  {\bfseries\color{Rust}#1}\hspace{0.8em}#2\par\endgroup}
-\newcommand{\sub}[1]{\par\addvspace{9pt}{\sffamily\bfseries\fontsize{14}{16}\selectfont\color{Ink}#1\par}\nobreak}
-\newcommand{\lead}[1]{{\fontsize{12.2}{16}\selectfont\color{Slate}\RaggedRight #1\par}}
+\newcommand{\figcap}[2]{\par\begingroup\fontsize{9.8}{12.3}\selectfont\sffamily\color{Slate}\RaggedRight
+  {\bfseries\color{Rust}#1}\hspace{.8em}#2\par\endgroup}
+\newcommand{\sub}[1]{\par\addvspace{10pt}{\sffamily\bfseries\fontsize{14}{16}\selectfont\color{Ink}#1\par}\nobreak}
+\newcommand{\lead}[1]{{\fontsize{12.2}{16}\selectfont\color{Slate}\RaggedRight #1\par}\vspace{3pt}}
 \newcommand{\ruleline}{\par\nointerlineskip\textcolor{Line}{\rule{\linewidth}{0.55pt}}\par}
+\newcommand{\repository}{https://github.com/Dankomaister/edge-analysis}
+% Pin source links to the version used for all reported observations.
+\newcommand{\repo}[2]{\href{\repository/blob/413310022e133346e4f9bdbd1d7d4b15b0880a6e/#1}{#2}}
 \newcommand{\takeaway}[2]{\par\begingroup\setlength{\fboxsep}{10pt}%
   \colorbox{Wash}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}
-   \sffamily\fontsize{10.7}{13.5}\selectfont\RaggedRight{\bfseries\color{Teal}#1}\hspace{.5em}#2
+   \sffamily\fontsize{10.7}{13.5}\selectfont\RaggedRight{\bfseries\color{Teal}#1}\hspace{.55em}#2
   \end{minipage}}\par\endgroup}
-\newcommand{\src}[1]{\gdef\sourcefile{#1}}
-\newcommand{\sectionname}{IMPLEMENTATION GUIDE}
-\src{docs/edge-vectors.md}
+\newcommand{\prooflink}[1]{\repo{proofs/#1.lean}{\texttt{#1.lean}}}
+\newcommand{\verified}[2]{\par\begingroup\setlength{\fboxsep}{9pt}%
+  \colorbox{Face}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}
+    \sffamily\fontsize{10.6}{13.2}\selectfont\RaggedRight
+    {\color{Teal}\smallhead{MATHEMATICAL VERIFICATION}}\hfill\prooflink{#1}\\[3pt]#2
+  \end{minipage}}\par\endgroup}
+\newcommand{\sectionname}{ILLUSTRATED GUIDE}
+\newcommand{\sourcefile}{}
+\newcommand{\logomark}{\tikz[baseline=-2.4pt,x=1pt,y=1pt]{
+  \draw[Teal,line width=1.25pt] (30:6) \foreach \a in {90,150,...,330}{--(\a:6)}--cycle;
+  \draw[Rust,line width=1.65pt,line cap=round] (30:6)--(90:6)--(150:6);
+  \fill[Ink] (0,0) circle[radius=1.35pt];}}
+\newcommand{\contentslink}{\hyperlink{cover}{\logomark\hspace{6pt}\color{Ink}\smallhead{NANOTUBE RIMS}}}
+\newcommand{\guidepage}[1]{\hyperlink{#1}{page~\pageref*{pg:#1}}}
+% Each bar links to a chapter and covers the pages up to the following chapter.
+\newcommand{\partnav}[3][0]{%
+  \hyperlink{#2}{\textcolor{\ifnum\value{page}<\getpagerefnumber{pg:#2} Line\else
+    \ifnum\value{page}<\numexpr\getpagerefnumber{pg:#3}+#1\relax Teal\else Line\fi\fi}{\rule{5mm}{2.2pt}}}}
 \pagestyle{fancy}\fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
-\fancyhead[L]{\hyperlink{cover.0}{\color{Teal}\smallhead{SWCNT}\quad{\color{Line}\textbar}\quad\color{Slate}\smallhead{EDGE ANALYSIS}}}
+\fancyhead[L]{\contentslink}
 \fancyhead[R]{\color{Slate}\smallhead{\sectionname}}
-\fancyfoot[L]{{\color{Slate}\sffamily\small\sourcefile}}
-\fancyfoot[R]{{\color{Teal}\sffamily\bfseries\small \ifnum\value{page}<10 0\fi\thepage}}
-\newcommand{\chapterpage}[4]{\clearpage\renewcommand{\sectionname}{#1}\src{#2}%
+\fancyfoot[L]{\sffamily\small\sourcefile}
+\fancyfoot[C]{%
+  \partnav{overview}{bonds}\,\partnav{bonds}{vectors}\,\partnav{vectors}{atoms}\,%
+  \partnav{atoms}{align}\,\partnav{align}{timeline}\,\partnav{timeline}{checks}\,%
+  \partnav[1]{checks}{run}}
+\fancyfoot[R]{{\color{Teal}\sffamily\bfseries\large \ifnum\value{page}<10 0\fi\thepage}}
+\newcommand{\chapterpage}[4]{\clearpage\renewcommand{\sectionname}{#1}%
+  \renewcommand{\sourcefile}{\repo{#2}{\color{Slate}\ttfamily\detokenize{#2}}}%
   \pdfbookmark[0]{#3}{#4}\hypertarget{#4}{}\label{pg:#4}%
-  {\color{Teal}\rule{10mm}{1.8pt}}\par\vspace{1.5pt}%
+  {\color{Teal}\rule{14mm}{1.8pt}}\par\vspace{1.5pt}%
   {\color{Ink}\fontsize{26}{30}\selectfont\bfseries #3\par}\nobreak\vspace{2pt}}
 \newcommand{\headrow}{\sffamily\bfseries\color{Slate}}
 \newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
@@ -83,9 +108,6 @@
   arrow/.style={-{Stealth[length=6pt]},line width=1.45pt,draw=Teal}
 }
 \newcommand{\rimplot}[1]{\panel{\begin{tikzpicture}[x=6.25mm,y=6.25mm]\input{figures/rim-#1.tex}\end{tikzpicture}}}
-\newcommand{\chapterlink}[2]{\hyperlink{#1}{{\sffamily\bfseries\color{Rust}%
-  \ifnum\getpagerefnumber{pg:#1}<10 0\fi\pageref*{pg:#1}}\hspace{8pt}{\sffamily\color{Ink}#2}}}
-\newcommand{\guidepage}[1]{\hyperlink{#1}{page~\pageref*{pg:#1}}}
 % Cairo already supplied a transparency group in each molecular projection.
 % Avoid adding a second /Group entry when pdftex.def imports the page.
 \makeatletter

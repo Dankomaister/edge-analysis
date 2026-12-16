@@ -5,47 +5,16 @@
 \input{style}
 \begin{document}
 \color{Body}
-\pdfbookmark[0]{Reading the nanotube rim}{cover}
-\thispagestyle{empty}
-{\color{Teal}\smallhead{MOLECULAR DYNAMICS}\hfill\color{Slate}\smallhead{RUST\quad /\quad LEAN 4}}
-\ruleline
-\vspace{4mm}
-{\fontsize{35}{39}\selectfont\color{Ink}\bfseries Reading the nanotube rim\par}
-\vspace{1mm}
-{\sffamily\fontsize{15}{19}\selectfont\color{Slate}How Rust identifies edge vectors, motifs, Klein sites and interface rings in single-walled carbon nanotubes (SWCNTs)\par}
-\vspace{3mm}
-\panel{\projection{.98\linewidth}{molecule}}
-\panel{\dotkey{Iron}{Iron}\hspace{8mm}\dotkey{Slate}{Carbon}\hspace{8mm}\dotkey{Rust}{Detected rim}}
-\vspace{2mm}
-\figcap{FRAME 0}{Projection of the first structure in \code{dump.xyz}. The orange trace follows 32 carbon--carbon bonds where the tube meets the iron particle. Some atoms lie behind the particle.}
-\vfill
-{\color{Teal}\smallhead{HOW TO USE THIS GUIDE}}\par
-{\fontsize{13}{17}\selectfont\color{Ink}The drawings follow an $(8,8)$ nanotube in a research trajectory. To try the four synthetic structures included with the \href{https://github.com/Dankomaister/edge-analysis}{source code on GitHub}, start on \guidepage{run}.\par}
-\vfill
-\ruleline
-{\renewcommand{\arraystretch}{1.05}
-\begin{tabularx}{\linewidth}{@{}J{.5\linewidth}Y@{}}
-\chapterlink{bonds}{Coordinates and bonds}&\chapterlink{pairs}{One hexagon, three outer atoms}\\
-\chapterlink{faces}{Boundary loops}&\chapterlink{circuits}{Two complete rims compared}\\
-\chapterlink{interface}{The pentagon in frame 2307}&\chapterlink{motifs}{Counting edge motifs}\\
-\chapterlink{decision}{How Rust classifies a loop}&\chapterlink{dual}{Protruding and recessed hexagons}\\
-\chapterlink{records}{Two rings on one rim}&\chapterlink{outer}{Checking the outer edge count}\\
-\chapterlink{turns}{Orientation and turns}&\chapterlink{klein}{Klein sites on the outer edge}\\
-\chapterlink{rotation}{Rotating the tube in 3D}&\chapterlink{checks}{Tests and Lean proofs}\\
-\chapterlink{lattice}{Lattice and chirality}&\chapterlink{run}{Command-line options}\\
-\chapterlink{example}{Reading a circuit}&\chapterlink{lammps}{LAMMPS and continuous time}\\
-\chapterlink{geometry}{Path length and size}&\chapterlink{report}{Space-separated output}\\
-\chapterlink{atoms}{From vectors to atom types}&\chapterlink{rings}{Tracking interface rings}
-\end{tabularx}}
+\input{opening}
 \input{method}
+\input{interface}
+\input{decision}
 \input{circuits}
 \input{atoms}
-\input{site-maps}
 \input{motifs}
-\input{outer}
+\input{site-maps}
 \input{klein}
+\input{exports}
+\input{timeline}
 \input{validation}
-\input{lammps}
-\input{edge-report}
-\input{rings}
 \end{document}

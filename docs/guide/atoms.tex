@@ -1,121 +1,71 @@
-% Ideal honeycomb fragments. One horizontal unit is one C--C distance,
-% one vertical unit is sqrt(3)/2 times that distance.
-\definecolor{Violet}{HTML}{603D9B}
+% Perimeter symbols shared by the motif, circuit and Klein illustrations.
 \tikzset{
-  site/.style={draw=Slate,fill=white,text=Ink,line width=1.05pt,inner sep=.3pt,
-    minimum size=22pt,font=\sffamily\bfseries\fontsize{9.5}{10}\selectfont},
-  tip/.style={site,circle},
-  back/.style={site,rounded corners=3pt},
-  ac/.style={tip,draw=Rust,fill=Rust!13},
-  anti/.style={back,draw=Violet,fill=Violet!12},
-  protrusion/.style={tip,draw=Teal,fill=Teal!13},
-  recess/.style={back,draw=Berry,fill=Berry!12},
+  rimsite/.style={draw=Slate,fill=white,text=Ink,line width=1.1pt,inner sep=.3pt,
+    minimum size=24pt,font=\sffamily\bfseries\fontsize{10}{11}\selectfont},
+  innersite/.style={rimsite,rounded corners=2pt},
+  zsite/.style={rimsite,circle,draw=Blue,fill=Blue!10},
+  asite/.style={rimsite,circle,draw=Rust,fill=Rust!10},
+  hsite/.style={rimsite,circle,draw=Teal,fill=Teal!10},
   pairbond/.style={line width=3pt,line cap=round,line join=round},
-  mesh/.style={cell,line width=1.05pt,draw=Slate!65}
+  siteface/.style={cell,line width=1.05pt,draw=Slate!60}
 }
-\newcommand{\sitehex}[2]{%
- \path[mesh] (#1,#2) ++(-1,0) -- ++(.5,1) -- ++(1,0) -- ++(.5,-1)
-   -- ++(-.5,-1) -- ++(-1,0) -- cycle;}
-\chapterpage{ATOM TYPES}{src/atoms.rs\enspace / \enspace Edge::atom\_sites\qquad proofs/Atoms.lean}{From edge vectors to atom types}{atoms}
-\lead{Outer edge atoms have mesh degree 2. Inner edge atoms have mesh degree 3. These names describe connectivity, regardless of the tube's orientation or contact with iron.}
+\chapterpage{RIM ATOMS}{src/atoms.rs}{Inner and outer rim atoms}{atoms}
+\lead{The 17 lattice vectors in frame 586 join neighboring hexagon centers. Their direction labels form the edge configuration \literal{00100101010021101}.}
 
 \sub{Recover the exposed sides}
-Invert the turn rule on \guidepage{turns} to get each run length, using $s_0$ after the last label.
+Number the steps from $j=0$ at atom 185. At step $j$, the turn from label $s_j$ to $s_{j+1}$ gives the number $k_j$ of exposed sides on that hexagon (\guidepage{turns}).
 \[
-  k_j=(s_{j+1}-s_j+2)\bmod 6,\qquad 1\le k_j\le5.
+  k_j=(s_{j+1}-s_j+2)\bmod 6,\qquad k_{11}=(2-0+2)\bmod 6=4.
 \]
-At the start of a run the two faces share a third bond into the wall. Within the run only the two boundary bonds touch the atom. Each run therefore contributes a \textbf{3 followed by $k_j-1$ copies of 2}. The final vertex belongs to the next run. This \code{mesh_degree} excludes bonds to dangling chains.
 
-\sub{Follow the cut in frame 0}
-\panel{\begin{tikzpicture}[x=1.18cm,y=1.02191cm]
- \foreach \x/\y in {-1.5/1,0/0,1.5/1,3/2,4.5/3,6/2,7.5/1,9/2}{\sitehex{\x}{\y}}
- \draw[Slate,line width=1.55pt] (-1,2)--(-.5,1)--(.5,1)--(1,2)--(2,2)--(2.5,3)--(3.5,3)--(4,4)--(5,4)--(5.5,3)--(6.5,3)--(7,2)--(8,2)--(8.5,3);
- \draw[Violet,pairbond] (-.5,1)--(.5,1) (7,2)--(8,2);
- \draw[Rust,pairbond] (4,4)--(5,4);
- \foreach \x/\y/\id/\kind in {-1/2/339/tip,-.5/1/356/anti,.5/1/354/anti,1/2/338/tip,2/2/331/back,2.5/3/319/tip,3.5/3/317/back,4/4/149/ac,5/4/305/ac,5.5/3/157/back,6.5/3/211/tip,7/2/340/anti,8/2/185/anti,8.5/3/298/tip}
-   \node[\kind] at (\x,\y){\id};
- \foreach \x/\y/\j in {0/0/15,1.5/1/0,3/2/1,4.5/3/2,6/2/3,7.5/1/4,9/2/5}
-   \node[lab,font=\sffamily\footnotesize] at (\x,\y){$j=\j$};
- \draw[guide,dashed] (0,1.2)--(0,2.9);
- \node[strong] at (0,3.24){Cyclic cut};
- \node[strong,text=Rust] at (4.5,4.73){A};
- \node[strong,text=Violet] at (7.5,3.98){Anti-armchair pair};
+\panel{\begin{tikzpicture}[x=1.75cm,y=1.75cm]
+ % Four successive boundary faces. The third bond at atom 166 goes to atom 299.
+ \foreach \x/\y/\j in {-.866/-1.5/10,0/0/11,.866/-1.5/12,2.598/-1.5/13}{
+   \begin{scope}[shift={(\x,\y)}]
+     \path[siteface] (30:1) \foreach \a in {90,150,...,330}{--(\a:1)} --cycle;
+     \node[lab] at (0,0){$j=\j$};
+   \end{scope}
+ }
+ \draw[Slate,line width=1.6pt,line join=round]
+   (-2.598,-2.5)--(-1.732,-2)--(-1.732,-1)--(-.866,-.5)
+   --(-.866,.5)--(0,1)--(.866,.5)--(.866,-.5)--(1.732,-1)
+   --(2.598,-.5)--(3.464,-1)--(4.33,-.5);
+ \draw[Teal,pairbond] (-.866,-.5)--(-.866,.5)--(0,1)--(.866,.5)--(.866,-.5);
+ \draw[Slate,thick] (-.866,-.5)--(0,-1);
+ \fill[Slate] (0,-1) circle (2pt);
+ \node[lab,fill=Face,inner sep=1pt] at (0,-1.29){299};
+ \foreach \x/\y/\u/\v/\s in {-.866/-1.5/0/0/0,0/0/.866/-1.5/2,.866/-1.5/2.598/-1.5/1}{
+   \draw[Ink,-{Stealth[length=5pt]},line width=1.1pt,shorten <=17pt,shorten >=17pt]
+      (\x,\y)--(\u,\v) node[midway,dir,minimum size=14pt,fill=Ink]{\s};
+ }
+ \foreach \x/\y/\id/\kind in {-1.732/-2/301/innersite,-1.732/-1/315/zsite,
+     -.866/-.5/166/innersite,-.866/.5/305/hsite,0/1/182/hsite,.866/.5/191/hsite,
+     .866/-.5/334/innersite,1.732/-1/319/innersite,2.598/-.5/296/zsite,3.464/-1/332/innersite}
+    \node[\kind] at (\x,\y){\id};
+ \node[strong,align=left,anchor=west] at (-2.95,.80){Inner atom\\Three mesh bonds};
+ \draw[guide,-Stealth] (-2.04,.46)--(-1.18,-.34);
+ \node[strong,align=left,anchor=west] at (2.03,.82){Outer atom\\Two mesh bonds};
+ \draw[guide,-Stealth] (1.98,.82)--(1.15,.58);
 \end{tikzpicture}}
-\figcap{FIG. 11}{Circles show outer edge atoms and squares show inner edge atoms. Across the cut, row 356 pairs with row 354. The run at $j=2$ starts at row 317 and has degrees $3,2,2$.}
+\figcap{FRAME 586}{The black arrows carry lattice vector labels. Count one atom per exposed bond, at its start. Run 11 follows the four teal bonds from atom 166 to atom 334. Atom 334 starts run 12.}
 
-\sub{Label the outer edge atoms}
+\sub{Count the mesh bonds at each atom}
+The \textbf{mesh degree} counts bonds that belong to at least one hexagon. At atom 166, two bonds follow the rim and a third goes to atom 299 inside the wall. This makes 166 an \textbf{inner atom} of degree 3. Atoms 305, 182 and 191 have only the two rim bonds in the mesh. They are \textbf{outer atoms} of degree~2.
+
+\medskip
 \begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}clcl@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rcc ll@{}}
  \toprule
- \headrow Size&\headrow Outer edge motif&\headrow Atom label&\headrow Inner edge motif (unlabeled)\\
+ \headrow Step $j$ &\headrow Labels &\headrow $k_j$&\headrow Atom IDs in order&\headrow Mesh degrees\\
  \midrule
- 1&Zigzag site&\code{Z}&Anti-zigzag site\\
- 2&Armchair pair&\code{A}&Anti-armchair pair\\
- 3&Protruding hexagon&\code{H}&Recessed hexagon\\
- 4 or more&Invalid in trajectories&\code{AtomType::Other}&Longer threefold group\\
+ 10&$0\to0$&2&301\enspace315&\literal{3 2}\\
+ 11&$0\to2$&4&166\enspace305\enspace182\enspace191&\literal{3 2 2 2}\\
+ 12&$2\to1$&1&334&\literal{3}\\
+ 13&$1\to1$&2&319\enspace296&\literal{3 2}\\
  \bottomrule
 \end{tabular*}
 \endgroup
 
-Start a group each time the degree changes, including across the cyclic cut. A circle turns $60^\circ$ clockwise and a square $60^\circ$ counterclockwise on the ideal sheet (\code{perimeter_turns}). Each degree occurs $L$ times (\code{degree_counts}).
+A square marks a change of face. The two faces share a third bond into the wall.
 \vfill
-\takeaway{Inner edge atoms.}{In Rust, \code{AtomSite::kind} is \code{None} for inner atoms. Their positions, motifs and partners remain available. A valid rim has $L$ outer and $L$ inner edge atoms (\code{label_counts}).}
-
-\chapterpage{ATOMS AND BONDS}{src/atoms.rs\enspace $\cdot$\enspace src/motifs.rs\qquad proofs/AtomTypes.lean\enspace $\cdot$\enspace proofs/Motifs.lean}{One hexagon, three outer edge atoms}{pairs}
-\lead{In frame 23, rows 208, 294 and 150 all carry the label H. Together they form one \code{protruding_hexagon} motif, number 21 on this rim.}
-
-\sub{Look inside the four-bond run}
-\begin{minipage}[c]{.48\linewidth}
-\centering
-\begin{tikzpicture}[x=1.31cm,y=1.1345cm]
- \foreach \x/\y in {-3/0,-1.5/-1,0/0,0/-2}{\sitehex{\x}{\y}}
- \draw[Slate,line width=1.6pt] (-3.5,1)--(-2.5,1)--(-2,0)--(-1,0)--(-.5,1)--(.5,1)--(1,0)--(.5,-1)--(1,-2);
- \draw[Rust,pairbond] (-3.5,1)--(-2.5,1);
- \draw[Teal,pairbond] (-.5,1)--(.5,1)--(1,0);
- \draw[Violet,pairbond] (-2,0)--(-1,0) (.5,-1)--(1,-2);
- \foreach \x/\y/\id/\kind in {-3.5/1/323/ac,-2.5/1/183/ac,-2/0/154/anti,-1/0/303/anti,-.5/1/208/protrusion,.5/1/294/protrusion,1/0/150/protrusion,.5/-1/316/anti,1/-2/329/anti}
-   \node[\kind] at (\x,\y){\id};
- \foreach \x/\y/\j in {-3/0/11,-1.5/-1/12,0/0/13,0/-2/14}
-   \node[lab] at (\x,\y){$j=\j$};
- \node[strong,text=Teal,anchor=east] at (.6,2.04){Two partners};
- \draw[Teal,-Stealth] (.5,1.89)--(.5,1.46);
-\end{tikzpicture}
-\end{minipage}\hfill
-\begin{minipage}[c]{.49\linewidth}
-Step 13 turns from label 0 to 2. Thus $k_{13}=4$. Its degree sequence $3,2,2,2$ starts at row 303 and ends at 150.
-
-\begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrcrl@{}}
- \toprule
- \headrow Pos.&\headrow Row&\headrow Label&\headrow Motif&\headrow Partners\\
- \midrule
- 26&303&&20&154\\
- 27&208&H&21&294\\
- 28&\textbf{294}&H&21&\textbf{208, 150}\\
- 29&150&H&21&294\\
- \bottomrule
-\end{tabular*}
-\endgroup
-\end{minipage}
-\figcap{FIG. 12}{Rows 323 and 183 form an armchair pair. The three teal circles form a protruding hexagon. Row 303 has a blank label because it belongs to the anti-armchair pair in motif 20.}
-
-\sub{Why the 2--2 and 3--3 bond counts agree}
-Count each bond once, including the closing bond. A run contains $k_j-1$ consecutive twos, hence $\max(k_j-2,0)$ bonds of type 22. It contributes a 33 bond to the next run precisely when $k_j=1$. The two counts are
-\[
-  P_{22}=\sum_j\max(k_j-2,0),\qquad P_{33}=\#\{j:k_j=1\}.
-\]
-Their difference is $\sum_j(k_j-2)=0$ because $\sum_j k_j=2L$ (\code{equal_pairs}). Frame 23 has five bonds of each kind. Three armchair pairs contribute three 2--2 bonds and one protrusion contributes two more. Five anti-armchair pairs give all five 3--3 bonds.
-
-\sub{Recover the partners in Rust}
-\begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
-\begin{verbatim}
-let word = [0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 2, 1, 1];
-let sites = edge_analysis::classify_atoms(&word).unwrap();
-assert_eq!(sites[28].partners, [Some(27), Some(29)]);
-\end{verbatim}
-\endgroup
-The classifier keeps the supplied cut. Positions and motif indices start at zero in Rust. Positions 27, 28 and 29 have motif index 20, shown as motif 21 in this guide.
-
-With the trajectory, \code{Analysis::rim_atoms} maps these positions to rows 208, 294 and 150. XYZ rows start at one and include Fe.
-\vfill
-\takeaway{Limits of the classifier.}{Supply a nonempty slice of labels from 0 to 5. Each recovered run must have 1 to 5 sides, the total turn must vanish and the lattice translation must be nonzero. These checks do not establish that the path can be embedded without self-intersections.}
+\verified{Atoms}{Each run starts with one inner atom. Its other $k_j-1$ atoms are outer. For $B$ exposed bonds in $L$ runs with $B=2L$, this gives $B-L=L$ outer atoms and $L$ inner atoms.}

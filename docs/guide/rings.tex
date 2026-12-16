@@ -1,57 +1,51 @@
-\chapterpage{TRAJECTORY OUTPUT}{src/rings.rs\enspace $\cdot$\enspace tests/rings.rs\enspace $\cdot$\enspace proofs/Rings.lean}{Track rings at the interface}{rings}
-\lead{Follow each exposed hexagon and each nonhexagonal ring detected on a candidate rim, even when the rim has \code{valid=0}.}
+\chapterpage{RING HISTORIES}{src/rings.rs}{When does a ring close?}{rings}
+\lead{A pentagon disappears for one frame, then returns. Does that split its history? By default the analyzer needs two consecutive observations to confirm either change.}
 
-\begingroup\small\color{Ink}\setlength{\topsep}{1pt}
-\begin{verbatim}
-target/release/edge-analysis growth.dump -r 10 22 1 --min-ring-samples 2
-\end{verbatim}
-\endgroup
+\sub{Identify the ring by its atoms}
+Ring 637 contains atoms 156, 169, 198, 210 and 214. The analyzer tracks exposed hexagons and interface defects, counting each set of atom IDs once per selected frame. Here the IDs depend on stable atom order. Ring numbers follow first detection order and can change with the selection.
 
-\sub{Recognize the same ring}
-Each distinct set of atom IDs gets one ring \code{id}, numbered from one before filtering. Its \code{size} is the atom count. A ring counts once per frame and keeps its ID when it closes again.
+The first five sightings of ring 637 are isolated. They occur at frames 7808, 7811, 7820, 7825 and 7837. The first consecutive pair starts at frame 7839.
 
-Use the LAMMPS \code{id} column or declare \code{id:I:1} in extended XYZ \code{Properties}. IDs can appear in any column and must be unique unsigned 64-bit integers within each frame. Without IDs, the tracker uses one-based rows across all species. Keep their order fixed.
-
-\sub{Follow two rings from frame 10 through frame 22}
-\panel{\begin{tikzpicture}[x=.99cm,y=1cm]
-\foreach \y/\name in {1.48/Frame,.94/Timestep,0/ID 7 (5 atoms),-.92/ID 3 (6 atoms)}{
-  \node[strong,anchor=east] at (-.9,\y){\name};
-}
-\foreach \x in {0,...,12}{
-  \pgfmathtruncatemacro{\frameid}{10+\x}
-  \pgfmathtruncatemacro{\stamp}{10*\frameid}
-  \node[lab] at (\x,1.48){\frameid};
-  \node[strong] at (\x,.94){\stamp};
-  \draw[Line,densely dotted] (\x,.57)--(\x,-1.23);
-}
-\foreach \x/\last/\y in {2/5/-.92,8/9/-.92}{
-  \draw[Teal!13,line width=15pt,line cap=round] (\x,\y)--(\last,\y);
-  \draw[Teal,line width=1.4pt] (\x,\y)--(\last,\y);
-}
-\foreach \x in {2,3,5,8,9}{\fill[Teal] (\x,-.92) circle (4pt);}
-\draw[Rust,dashed,line width=1.2pt] (0,0)--(1,0) (4,0)--(5,0) (8,0)--(12,0);
-\foreach \x in {0,1,4,5,8,9,10,11}{\fill[Rust] (\x,0) circle (4pt);}
-\foreach \x/\y in {2/0,3/0,6/0,7/0,12/0,1/-.92,4/-.92,6/-.92,7/-.92,10/-.92,11/-.92}{
-  \draw[Slate,fill=white,line width=.9pt] (\x,\y) circle (3.6pt);
-}
-\foreach \x in {0,12}{\fill[Rust] (\x,-.92) circle (4pt);}
+\panel{\begin{tikzpicture}[x=1.41cm,y=1cm]
+ \fill[Wash,rounded corners=3pt] (1.58,-.54) rectangle (5.55,2.63);
+ \foreach \n/\what in {3.11/Frame,2.12/Detection,.34/Filtered state}
+   \node[strong,anchor=east] at (-.59,\n){\what};
+ \foreach \i in {0,...,8}{
+   \pgfmathtruncatemacro{\idx}{7837+\i}
+   \node[lab] at (\i,3.11){\idx};
+   \draw[Slate,densely dotted] (\i,2.73)--(\i,-.08);
+   \draw[draw=Slate,fill=white,line width=.9pt] (\i,2.12) circle (4pt);}
+ \foreach \i in {0,2,3,5}{\fill[Ink] (\i,2.12) circle (4.4pt);}
+ \draw[Slate,thick] (0,0)--(2,0) (6,0)--(8,0);
+ \draw[Teal,line width=1.6pt] (2,0)--(2,.68)--(6,.68)--(6,0);
+ \foreach \i in {0,1,6,7,8}{\fill[Slate] (\i,0) circle (2.5pt);}
+ \foreach \i in {2,3,4,5}{\fill[Teal] (\i,.68) circle (3pt);}
+ \node[strong,text=Teal,fill=Wash,inner sep=1pt] at (4,.26){Closed};
+ \node[lab] at (.6,.39){Open};
+ \node[lab,fill=white,inner sep=1pt] at (7.2,.39){Open};
+ \foreach \i/\labtext in {2/Close,6/Open}{
+   \draw[->,Rust,thick] (\i+1,1.85)--(\i+1,1.32)--(\i,1.32)--(\i,.91);
+   \node[strong,text=Rust,anchor=west] at (\i+1.02,1.43){\labtext};}
 \end{tikzpicture}}
-\figcap{FIG. 19}{Filled dots mark detections and open circles mark misses. With a threshold of two, ID 3 stays open at both ends despite isolated detections at 100 and 220. The teal line bridges a single miss at 140. Orange dots are omitted.}
+\figcap{TWO SAMPLES TO CONFIRM}{Filled dots mark sightings. Frame 7840 confirms closure at 7839. One miss at 7841 leaves the state closed. The second miss at 7844 confirms opening at 7843. The lower trace gives the state after confirmation.}
 
-\sub{Read the corresponding rows in \code{edge_rings.txt}}
+\sub{Read the five periods in \code{edge_rings.txt}}
 \begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
 \toprule
-\code{id}&\code{size}&\code{start_timestep}&\code{end_timestep}\\
+\code{id}&\code{size}&\code{start_timestep}&\code{end_timestep}&\headrow Frame interval&\headrow Steps closed\\
 \midrule
-3&6&120&160\\
-3&6&180&200\\
+637&5&391950000&392150000&$[7839,7843)$&200\,000\\
+637&5&392700000&392900000&$[7854,7858)$&200\,000\\
+637&5&394300000&396150000&$[7886,7923)$&1\,850\,000\\
+637&5&396650000&396850000&$[7933,7937)$&200\,000\\
+637&5&397200000&398550000&$[7944,7971)$&1\,350\,000\\
 \bottomrule
 \end{tabular*}
 \endgroup
+\figcap{EXCLUSIVE END}{The first period includes frames 7839 through 7842. We calculate the last two columns using the continuous clock (\guidepage{timeline}). The ring spends 3\,800\,000 steps closed. Including the open gaps gives a lifespan of $398\,550\,000-391\,950\,000=6\,600\,000$ steps.}
 
-By default, two consecutive detections confirm closure and two consecutive misses confirm opening. If the filtered ring is closed in the first or last selected frame, the tracker excludes \textbf{every period for that ID}. ID 7 starts closed and its single final miss cannot confirm opening. Even its complete period from 140 to 160 drops out.
-
-Each row gives one closed period with an exclusive end on the continuous clock (\guidepage{lammps}). Rows sort by size, start time and ID. Ring 3 stays closed for 40 steps and then 20. Its lifespan runs from the first closure to the last opening, $200-120=80$ steps, including 20 steps open. Times between events describe only the retained rings.
+\sub{What can remove all five periods?}
+A ring already closed at the start or still closed at the end has an incomplete history. The analyzer omits all periods for that ring. Starting at 7839 would censor this ring. Ending at 7971 would also censor it because the last opening would have only one miss.
 \vfill
-\takeaway{Choose the sampling threshold.}{Set \code{--min-ring-samples} to a positive $N$ to require $N$ consecutive selected frames for either change. The first of those $N$ frames dates the change. An unresolved frame counts as a miss. With $N=1$, even a single detection at either boundary excludes the entire ID.}
+\verified{Rings}{A streak of $N$ detections or misses confirms the change at its first sample. An unresolved frame counts as a miss. Absence from the interface can also mean a ring moved into the wall.}

@@ -1,223 +1,189 @@
-\chapterpage{INPUT}{src/trajectory/xyz.rs\enspace $\cdot$\enspace src/rim/bonds.rs\enspace $\cdot$\enspace proofs/Periodic.lean}{From coordinates to carbon bonds}{bonds}
-\lead{The code checks which carbons are close enough to bond. A pair can be neighbors even when the box boundary separates their recorded positions.}
+\chapterpage{CARBON BONDS}{src/rim/bonds.rs}{Which carbons are bonded?}{bonds}
+\lead{Atom 199 sits near several other carbons in frame 586. Comparing their distances with a single threshold tells us which neighbors to connect.}
 
-\sub{Read the frame data}
-The iterator \code{Frames} detects XYZ or LAMMPS text (\guidepage{lammps}). In \code{dump.xyz}, each frame starts with an atom count and a comment carrying the timestep and cell. There are 147 Fe and 305 C atoms in a periodic cube of side $100\A$. The graph uses the species and three position columns.
+\sub{Measure the distance to each neighbor}
+The frame contains 147 iron atoms and 305 carbon atoms. Only carbon pairs enter the bond network. Here are the coordinates of atom 199 and its four nearest carbons.
 
 \begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}
 \toprule
-\headrow Atom row &\headrow Species&\headrow $x$ (\AA)&\headrow $y$ (\AA)&\headrow $z$ (\AA)&\headrow Recorded degree\\
+\headrow Atom ID&\headrow $x$ (\AA)&\headrow $y$ (\AA)&\headrow $z$ (\AA)&\headrow Distance from 199 (\AA)\\
 \midrule
-354 &C&50.0827&59.7426&50.9966&3\\
-338 &C&50.8820&58.6805&50.4570&3\\
-331 &C&52.2242&58.7673&50.7185&3\\
+\textbf{199}&57.1506&51.6019&52.7064&\textemdash\\
+204&56.5393&50.7660&51.6468&1.482\\
+168&56.8725&51.4546&54.1578&1.485\\
+304&57.9377&52.7809&52.2157&1.500\\
+298&57.6883&52.9564&50.7435&2.445\\
 \bottomrule
 \end{tabular*}
 \endgroup
-\figcap{FRAME 0}{The first three rows in the reported boundary order. The recorded degree \code{c_coord} is available for comparison. The analyzer builds its own bond list.}
 
-\sub{Test the nearest periodic image}
-For a pair of carbons $p,q$, let $\Delta_\alpha=r_{q,\alpha}-r_{p,\alpha}$ on axis $\alpha$. In a periodic direction of length $D_\alpha$, subtract the nearest whole number of box lengths. In an open direction use the original difference.
+\sub{Apply the distance cutoff}
+The analyzer counts a bond if the distance is strictly below the cutoff $r_c$. At the default cutoff of $1.85\A$, atom 199 has three carbon neighbors.
+
+\panel{\begin{tikzpicture}[x=4.5cm,y=7.6mm]
+  \fill[Wash] (0,-.45) rectangle (1.85,3.45);
+  \draw[Rust,line width=1pt,dashed] (1.85,-.45)--(1.85,3.55)
+    node[strong,text=Rust,above] {$r_c=1.85\A$};
+  \foreach \y/\aid/\dist/\tone in {3/204/1.48161/Teal,2/168/1.48513/Teal,1/304/1.50012/Teal,0/298/2.44474/Slate}{
+    \node[strong,anchor=east] at (-.05,\y){199--\aid};
+    \draw[\tone,line width=1.6pt] (0,\y)--(\dist,\y);
+    \fill[\tone] (\dist,\y) circle(3pt);
+  }
+  \node[strong,anchor=west,text=Teal] at (1.98,2){Three bonds};
+  \node[lab,anchor=west] at (2.47,0){Too far};
+\end{tikzpicture}}
+\figcap{FRAME 586}{Testing every pair this way gives 364 carbon bonds in the full frame.}
+
+\sub{Allow for periodic images}
+Two atoms near opposite faces of a periodic box can be neighbors across the boundary. On each periodic axis of length $D_\alpha$, shift the coordinate difference $\Delta_\alpha$ to the nearest image. Keep the original difference on an open axis.
 \[
- \delta_\alpha =
- \begin{cases}
- \Delta_\alpha-D_\alpha\,\operatorname{round}(\Delta_\alpha/D_\alpha), &\text{periodic},\\
- \Delta_\alpha, &\text{open}.
+ \delta_\alpha=\begin{cases}
+ \Delta_\alpha-D_\alpha\,\operatorname{round}(\Delta_\alpha/D_\alpha)&\text{periodic},\\
+ \Delta_\alpha&\text{open}.
  \end{cases}
- \qquad
- p\sim q\ \Longleftrightarrow\
- \sum_{\alpha=x,y,z}\delta_\alpha^2 < r_c^2 .
+ \qquad \text{Bond if}\quad \sum_{\alpha=x,y,z}\delta_\alpha^2<r_c^2 .
 \]
-\panel{\begin{tikzpicture}[x=1.14cm,y=1cm]
- \fill[Wash] (0,-.38) rectangle (10,.38);
- \draw[Line] (-1.6,0)--(11.45,0);
- \foreach \x in {0,10}{\draw[Slate,dashed] (\x,-.55)--(\x,1.14);}
- \foreach \x/\name in {0/0,10/10}{\node[lab,below] at (\x,-.52){\name\,\AA};}
- \draw[Slate,{Stealth[length=4pt]}-{Stealth[length=4pt]}] (.6,.67)--(9.2,.67)
- node[midway,above,lab]{Direct separation \enspace $8.6\A$};
- \draw[draw=Rust,very thick] (-.8,0)--(.6,0);
- \foreach \x in {.6,9.2}{\fill[Teal] (\x,0) circle(3.8pt);}
- \draw[Rust,line width=1.2pt,fill=white] (-.8,0) circle(3.8pt);
- \node[strong] at (-.8,.4){$q'$};
- \node[strong] at (.6,.4){$p$};
- \node[strong] at (9.2,.4){$q$};
- \draw[Rust,thin] (.1,-.15)--(.1,-.3)--(1.7,-.64);
- \node[lab,right,text=Rust] at (1.7,-.64){Nearest image \enspace $1.4\A$};
-\end{tikzpicture}}
-\figcap{FIG. 1}{In this example, $p$ is at $0.6\A$ and $q$ is at $9.2\A$ in a $10\A$ cell. The copy $q'$ is at $-0.8\A$. The pair passes the default $1.85\A$ cutoff when the other coordinates coincide.}
-
-\sub{Build a graph and unwrap it}
-Each accepted pair enters both neighbor lists. The search costs $O(N_{\mathrm C}^2)$ per frame. When wrapping is possible, the code follows bonds in each component and adds the nearest-image displacements. This keeps bonded sites together for ring centers. The code skips this step when direct differences already give the nearest image. Cells must be diagonal with periodic lengths greater than $2r_c$.
+In frame 586 the carbons span less than half the $100\A$ box on every axis. The direct differences already give the shortest distances.
 \vfill
-\takeaway{Two different lengths.}{The cutoff $r_c=1.85\A$ controls which bonds exist. The ideal bond length $\CC=1.42\A$ converts an inferred lattice vector to physical size on \guidepage{geometry}.}
+\verified{Periodic}{The analyzer requires each periodic length to exceed twice the cutoff. Then at most one image of an atom can lie within bonding distance of another.}
 
-\chapterpage{TOPOLOGY}{src/rim/mesh.rs\enspace $\cdot$\enspace src/rim/boundary.rs}{Which bonds form the rim?}{faces}
-\lead{The code traces the last complete hexagons. Attaching a carbon chain can change an atom's coordination without extending that boundary.}
+\chapterpage{HEXAGON MESH}{src/rim/mesh.rs}{How do six atoms make a face?}{faces}
+\lead{The wall flexes as the atoms move. A hexagon can stretch and bend while the same six bonds hold it together. To find one, follow the bonds.}
 
-\sub{Find six-membered rings}
-A depth-first search follows distinct bonded atoms. A path qualifies when its sixth atom connects back to its first and no extra bond joins nonconsecutive atoms. Such an extra bond is a \emph{chord}. The search keeps one traversal per ring. It must start at the smallest atom index and visit the smaller of its two ring neighbors next.
+\sub{Trace a closed path through atom 199}
+Start at atom 304. Follow the bonds through 199, 168, 206, 330 and 335. The final bond from 335 to 304 closes a ring of six distinct atoms.
 
-\panel{\begin{tikzpicture}[x=1.24cm,y=1.24cm]
-\begin{scope}[shift={(1.2,0)}]
- \foreach \x/\name in {0/F_1,1.732/F_2}{
-   \path[cell] (\x,0) ++(30:1) \foreach \a in {90,150,210,270,330}{--({\x+cos(\a)},{sin(\a)})} --cycle;
-   \node[strong] at (\x,0){$\name$};
- }
- \draw[boundary] (0,1)--(-.866,.5)--(-.866,-.5)--(0,-1)--(.866,-.5)--(1.732,-1)--(2.598,-.5)--(2.598,.5)--(1.732,1)--(.866,.5)--cycle;
- \draw[Teal,line width=2pt] (.866,.5)--(.866,-.5);
- \draw[Slate,densely dashed,thick] (2.598,.5)--(3.464,1)--(4.33,.5);
- \foreach \p in {(0,1),(-.866,.5),(-.866,-.5),(0,-1),(.866,-.5),(1.732,-1),(2.598,-.5),(2.598,.5),(1.732,1),(.866,.5),(3.464,1),(4.33,.5)}
-    \fill[Ink] \p circle (2.3pt);
- \node[lab,text=Rust,anchor=east] at (-.39,1.23){One face};
- \draw[guide] (-.62,1.09)--(-.51,.71);
- \node[lab,text=Teal] at (.866,-1.43){Two faces};
- \draw[guide] (.866,-1.19)--(.866,-.12);
- \node[lab] at (3.9,-.47){No face};
- \draw[guide] (3.9,-.25)--(3.9,.75);
-\end{scope}
-\draw[Line] (6.34,-1.47)--(6.34,1.5);
-\begin{scope}[shift={(8.4,.15)}]
- \draw[Slate,thick] (30:1) \foreach \a in {90,150,210,270,330}{--(\a:1)} --cycle;
- \draw[Berry,line width=1.6pt] (150:1)--(330:1);
- \foreach \a in {30,90,...,330}\fill[Ink] (\a:1) circle (2.3pt);
- \node[lab,text=Berry] at (0,-1.52){Chorded cycle rejected};
-\end{scope}
+\begin{minipage}[c]{.52\linewidth}
+\panel{\begin{tikzpicture}[x=2.6cm,y=2.6cm]
+ \path[cell,draw=Teal,line width=2pt] (30:1) \foreach \a in {90,150,...,330}{--(\a:1)} --cycle;
+ \draw[Berry,line width=1.8pt] (0,1)--(0,1.77);
+ \draw[guide,dashed] (-.866,-.5)--(.866,-.5);
+ \node[strong] at (0,.16){Six bonds};
+ \node[lab] at (0,-.34){$2.399\A$};
+ \foreach \a/\aid in {150/304,90/199,30/168,330/206,270/330,210/335}
+   \node[atomid,draw=Teal] at (\a:1){\aid};
+ \node[atomid,draw=Berry] at (0,1.77){204};
+ \node[strong,anchor=west,text=Berry] at (.16,1.43){Branch};
 \end{tikzpicture}}
-\figcap{FIG. 2}{Left, the ten orange bonds form the perimeter of two hexagons. The shared bond and the attached chain stay out of the walk. Right, an extra internal bond disqualifies this six-cycle.}
+\end{minipage}\hfill
+\begin{minipage}[c]{.43\linewidth}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr@{}}
+\toprule
+\headrow Bond&\headrow Length (\AA)\\
+\midrule
+304--199&1.500\\
+199--168&1.485\\
+168--206&1.510\\
+206--330&1.358\\
+330--335&1.406\\
+335--304&1.474\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\par\vspace{6pt}
+Atom 204 has only one carbon neighbor, atom 199. A path out to 204 has no other way back.
+\end{minipage}
+\figcap{FRAME 586}{The diagram shows which atoms connect. The table gives the measured lengths. The dashed line marks the closest pair of atoms that are separated by more than one step around the ring.}
 
-\sub{Count the faces that own each bond}
-The code stores each ring bond under its sorted pair of endpoints. On frame 0, the search finds 99 hexagons and 354 carbon bonds. Of those bonds, 261 belong to two faces and 21 belong to none. The other \textbf{72 exposed bonds} each have one owner. They connect into six loops. Each vertex on a loop must have exactly two exposed neighbors.
+\sub{Check for a shortcut}
+A bond joining two nonconsecutive atoms in the ring would split it into smaller rings. Such a bond is called a \emph{chord}. The analyzer accepts a six-membered ring as a \emph{face} of the wall only if the ring has no chords.
 
-\sub{Test each closed loop}
-Let $B$ count its exposed bonds and $L$ count the changes of face around it, including the last-to-first transition. Every change gives a step between two hexagon centers. A rim with no net turn satisfies $B-2L=0$, as derived on \guidepage{turns}.
+Of the nine pairs to check, the closest are atoms 335 and 206. Their separation of $2.399\A$ exceeds the $1.85\A$ cutoff. The six atoms pass the test.
+
+\sub{Count the face once}
+There are six places to start and two directions around this ring. For this trajectory, the analyzer starts at the smallest atom ID and visits the smaller of its two ring neighbors first. Atom 168 has neighbors 199 and 206, so the recorded order is
+\[
+  168\to199\to304\to335\to330\to206\to168 .
+\]
+\vfill
+\takeaway{From one face to a mesh.}{The analyzer finds 104 distinct faces in frame 586. Where two faces share a bond, they join to form part of the tube wall.}
+
+\chapterpage{EXPOSED BONDS}{src/rim/boundary.rs}{Which bonds face the opening?}{exposed}
+\lead{Imagine tracing the edge of a honeycomb. Bonds shared by two cells lie inside the wall. Bonds that belong to only one cell trace the boundary.}
+
+\sub{Look at two neighboring faces}
+Face B is the hexagon we just found. It shares the bond between atoms 304 and 335 with face A. We call each face that uses a bond an \emph{owner} of that bond.
+
+\panel{\begin{tikzpicture}[x=2.08cm,y=2.08cm]
+  \begin{scope}
+    \clip (-1.35,-1.45) rectangle (3.08,1.1);
+    \foreach \x/\y in {-1.732/0,-.866/-1.5,.866/-1.5,2.598/-1.5}
+      \path[cell,fill=Face!50] (\x,\y) ++(30:1) \foreach \a in {90,150,...,330}{--({\x+cos(\a)},{\y+sin(\a)})} --cycle;
+    \draw[boundary,line width=2.1pt] (-1.732,1)--(-.866,.5) (2.598,-.5)--(3.464,-1);
+  \end{scope}
+  \foreach \x/\name in {0/A,1.732/B}{
+    \path[cell] (\x,0) ++(30:1) \foreach \a in {90,150,...,330}{--({\x+cos(\a)},{sin(\a)})} --cycle;
+    \node[strong] at (\x,0){Face \name};
+  }
+  \draw[Teal,line width=2.1pt] (.866,.5)--(.866,-.5);
+  \draw[boundary,line width=2.1pt] (-.866,.5)--(0,1)--(.866,.5)--(1.732,1)--(2.598,.5)--(2.598,-.5);
+  \draw[Berry,line width=1.65pt] (1.732,1)--(1.732,1.89);
+  \foreach \x/\y/\aid in {-.866/.5/185,0/1/298,.866/.5/304,1.732/1/199,2.598/.5/168,2.598/-.5/206}
+    \node[atomid] at (\x,\y){\aid};
+  \foreach \x/\y/\aid in {-.866/-.5/349,0/-1/348,.866/-.5/335,1.732/-1/330}
+    \node[atomid,draw=Slate] at (\x,\y){\aid};
+  \node[atomid,draw=Berry] at (1.732,1.89){204};
+  \foreach \y/\tone/\captiontext/\pair in {1.38/Rust/One face/199--168,.45/Teal/Two faces/304--335,-.48/Berry/No face/199--204}{
+    \draw[\tone,line width=2pt] (3.65,\y)--(4.21,\y);
+    \node[strong,text=\tone,anchor=west] at (4.36,\y+.105){\captiontext};
+    \node[lab,anchor=west] at (4.36,\y-.14){\pair};
+  }
+\end{tikzpicture}}
+\figcap{FRAME 586}{From atom 185 to atom 206, the orange path takes two bonds on face A and three on face B. Other faces join these two along the pale lines.}
+
+\sub{Choose the next bond at atom 199}
+Coming from 304, we can continue to 168 or branch off to 204. Only 199--168 is an exposed side of a hexagon. The bond to 204 stays in the carbon network for later checks on rings and attached atoms.
+
+\sub{Account for all 364 carbon bonds}
+Each of the 104 faces contributes six sides. That gives $104\times6=624$ sides because a shared bond contributes twice.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrl@{}}
+\toprule
+\headrow Owners&\headrow Bonds&\headrow Sides&\headrow Role in the analysis\\
+\midrule
+\textcolor{Teal}{Two}&275&550&Inside the mesh\\
+\textcolor{Rust}{One}&74&74&Exposed boundary\\
+\textcolor{Berry}{Zero}&15&0&Outside the hexagon mesh\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\vfill
+\takeaway{Where is the rim?}{The 74 exposed bonds include the rim at the iron particle and the edges of gaps elsewhere in the mesh. The next step is to separate them into loops.}
+
+\chapterpage{BOUNDARY LOOPS}{src/rim/boundary.rs}{Six loops, one candidate rim}{loops}
+\lead{All 74 exposed bonds in frame 586 form closed loops. Five surround gaps in the hexagon mesh at the cap. One encircles the open end near the iron particle.}
+
+\panel{\begin{tikzpicture}[x=5.1mm,y=5.1mm]
+  \node[strong] at (0,7.45){Open end};
+  \node[strong] at (16.08,7.45){Cap};
+  \draw[Line] (8.04,-6.55)--(8.04,7.6);
+  \input{figures/loops-586}
+  \node[strong,text=Rust] at (0,.5){34 bonds};
+  \node[lab] at (0,-.65){17 changes of face};
+\end{tikzpicture}}
+\figcap{FRAME 586}{End-on projections of the measured carbon positions at the same scale. The blue loop contains 20 bonds. Each of the four green loops contains five. The dots mark individual atoms.}
+
+\sub{Walk the exposed bonds}
+At each boundary atom, exactly two bonds must be exposed. One brings us to the atom and the other takes us onward. Stop when the path returns to its starting atom. Repeat until every exposed bond belongs to a loop.
+
+\sub{Count how often the face changes}
+At atom 298 the path stays on face A (\guidepage{exposed}). At atom 304 it enters face B. Each change of face gives one step between hexagon centers. Count all the bonds $B$ and all the changes of face $L$, including the transition back to the start.
+
+In a flat sheet of regular hexagons, a path around the tube must turn as far left as right in total. In units of $60^\circ$ the net turn is $B-2L$ (\guidepage{turns}). A loop with zero net turn is \emph{balanced}.
 
 \begingroup\tabstyle
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
 \toprule
-\headrow Boundary &\headrow Loops&\headrow $B$&\headrow $L$&\headrow $B-2L$&\headrow Decision\\
+\headrow Boundary&\headrow Loops&\headrow $B$&\headrow $L$&\headrow $B-2L$&\headrow Result\\
 \midrule
-Tube near Fe &1&32&16&0&\textcolor{Teal}{Check interface}\\
-Larger cap loop &1&20&12&$-4$&Reject\\
-Smaller cap loops &4&5&5&$-5$&Reject each\\
+\textcolor{Rust}{Open end}&1&34&17&0&Check the interface\\
+\textcolor{Blue}{Larger cap loop}&1&20&12&$-4$&Skip\\
+\textcolor{Teal}{Smaller cap loops}&4&5&5&$-5$&Skip each\\
 \bottomrule
 \end{tabular*}
 \endgroup
-\figcap{FRAME 0}{Counts are per loop. Together the six loops account for $32+20+4\times5=72$ bonds. The first loop passes the interface check on \guidepage{interface} and proceeds to orientation.}
 \vfill
-\takeaway{What counts as an edge.}{A loop can run along defects in the cap because the mesh includes only six-membered faces. Checking the turn prevents the code from calling every gap in that mesh a tube rim.}
-
-\input{interface}
-\input{decision}
-
-\chapterpage{RECONSTRUCTION}{src/rim/trace.rs\enspace / \enspace trace\qquad src/lattice.rs\enspace / \enspace Edge::from\_runs}{From exposed sides to directions}{turns}
-\lead{The positions tell the code which way to follow the loop. The connectivity gives each turn in exact multiples of $60^\circ$.}
-
-\sub{Choose the traversal seen from outside}
-For a directed boundary bond $A\to B$, let $H$ be its hexagon's center and $O$ the centroid of the loop atoms. The cross product of the bond with the vector toward the face gives a local normal. Compare it with the outward estimate $A-O$ and add over the loop.
-\[
- t_{AB}=\big[(B-A)\times(H-A)\big]\cdot(A-O),\qquad
- T=\sum_{A\to B}t_{AB}.
-\]
-\begin{minipage}[c]{.39\linewidth}
-\centering
-\begin{tikzpicture}[x=1.15cm,y=1.15cm]
- \path[cell] (0:1.28) \foreach \a in {60,120,...,300}{--(\a:1.28)} --cycle;
- \draw[arrow,draw=Rust] (-.64,1.108)--(.64,1.108);
- \draw[arrow] (-.64,1.108)--(0,.04);
- \fill[Ink] (-.64,1.108)circle(2pt) (.64,1.108)circle(2pt) (0,0)circle(2pt);
- \node[above,strong] at (-.64,1.108){$A$};
- \node[above,strong] at (.64,1.108){$B$};
- \node[below,strong] at (0,-.04){$H$};
- \node[text=Teal] at (.52,.56){$\otimes$};
- \node[lab] at (0,-1.5){Exterior view};
-\end{tikzpicture}
-\end{minipage}\hfill
-\begin{minipage}[c]{.58\linewidth}
-Choose $T<0$ so the graphene lies to the right. In the sketch the normal points into the page ($\otimes$). Reversing the loop negates $T$, so the code reverses the order and swaps each bond's endpoints when $T>0$.
-
-Frame 0 gives $T\approx-305.20\,\text{\AA}^3$ after orientation. When $|T|\le 10^{-8}\sum |t_{AB}|$ or the total is nonfinite, the orientation is ambiguous. A known interface defect still takes precedence.
-\end{minipage}
-
-\sub{Turn once per visited hexagon}
-A \emph{run} consists of $k_j$ consecutive exposed sides of the same hexagon. Label $s_j$ denotes the incoming step. Number side normals clockwise from 0 to 5. The entry side points back along $s_j+3$. Pass the $k_j$ exposed sides and cross the next side.
-\[
- \boxed{\quad s_{j+1}=(s_j+3+k_j+1)\bmod 6=(s_j+k_j-2)\bmod 6 .\quad}
-\]
-\panel{\begin{tikzpicture}[x=1.08cm,y=1.08cm]
-\foreach \x/\k/\ang/\out/\turn in {0/1/60/5/{-60},5.05/2/0/0/{0},10.1/3/-60/1/{+60}}{
- \begin{scope}[shift={(\x,0)}]
- \path[cell] (30:1) \foreach \a in {90,150,...,330}{--(\a:1)} --cycle;
- \foreach \j in {1,...,\k}{
-   \draw[boundary,line width=2.2pt] ({210-60*\j}:1)--({150-60*\j}:1);
- }
- \draw[arrow] (-1.73,0)--(-.09,0);
- \draw[arrow,draw=Blue] (0,0)--(\ang:1.52);
- \fill[Ink] (0,0) circle (1.9pt);
- \node[strong,text=Teal] at (-1.38,.29){0};
- \node[strong,text=Blue] at (\ang:1.82){\out};
- \node[strong] at (0,-2.16){$k=\k$\enspace $\Delta=\turn^\circ$};
- \end{scope}
-}
-\end{tikzpicture}}
-\figcap{FIG. 6}{Each green arrow enters with label 0. The number of orange sides determines the outgoing blue arrow. The Rust update adds 4 in place of subtracting 2 to keep the arithmetic unsigned.}
-{\centering\small\color{Teal}\verb!direction = ((usize::from(direction) + k + 4) % 6) as u8;!\par}
-\vfill
-\takeaway{Why the loop test works.}{Over the $B$ sides, the signed turn is $\sum_j(k_j-2)=B-2L$ in units of $60^\circ$. The code requires exactly zero. A full extra revolution would restore the starting label but fail this test.}
-
-\input{rotation}
-
-\chapterpage{LATTICE}{src/lattice.rs\enspace / \enspace chirality, canonicalize\qquad proofs/Lattice.lean}{One sequence and two indices}{lattice}
-\lead{The sequence of direction labels forms a \emph{word}. Adding its vectors gives the displacement between copies of one point on the unrolled tube.}
-
-\sub{Six directions in a two-vector basis}
-The primitive vectors $\av_0$ and $\av_1$ are separated by $60^\circ$. On an ideal sheet the distance between adjacent hexagon centers is $a=\sqrt{3}\,\CC$. Each lattice step has this length. Its label increases clockwise from the positive $x$-axis.
-\[
-  \av_i=a\bigl(\cos(i\pi/3),-\sin(i\pi/3)\bigr)=u_i\av_0+v_i\av_1.
-\]
-\begin{minipage}[c]{.48\linewidth}\centering
-\begin{tikzpicture}[x=1cm,y=1cm]
- \draw[Line,dashed] (0:1.84) \foreach \a in {60,120,...,300}{--(\a:1.84)} -- cycle;
- \foreach \i/\col in {0/Teal,1/Blue,2/Rust,3/Slate,4/Slate,5/Berry}{
-  \draw[arrow,draw=\col] (0,0)--({-60*\i}:1.84);
-  \node[text=\col] at ({-60*\i}:2.28){$\av_{\i}$};
- }
- \draw[Slate,-Stealth] (.82,0) arc(0:-60:.82);
- \node[text=Slate,font=\small] at (-30:1.14){$60^\circ$};
- \fill[Ink] (0,0) circle(2pt);
-\end{tikzpicture}
-\end{minipage}\hfill
-\begin{minipage}[c]{.49\linewidth}\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrl@{}}
-\toprule
-\headrow Label &\headrow $u_i$&\headrow $v_i$&\headrow Vector\\
-\midrule
-0&1&0&$\av_0$\\
-1&0&1&$\av_1$\\
-2&$-1$&1&$\av_1-\av_0$\\
-3&$-1$&0&$-\av_0$\\
-4&0&$-1$&$-\av_1$\\
-5&1&$-1$&$\av_0-\av_1$\\
-\bottomrule
-\end{tabular*}
-\end{minipage}
-
-\sub{Count the labels}
-If $n_i$ counts occurrences of label $i$, then $L=\sum_i n_i$. Summing the two coordinate columns with those multiplicities yields the chiral vector $\Ch$ and the indices $(n,m)$.
-\[
- \Ch=\sum_{j=0}^{L-1}\av_{s_j}=\sum_{i=0}^5n_i\av_i=n\av_0+m\av_1,\qquad
- \boxed{\begin{aligned}
- n&=n_0-n_2-n_3+n_5,\\
- m&=n_1+n_2-n_4-n_5 .
- \end{aligned}}
-\]
-
-\sub{Remove two arbitrary choices}
-\textbf{Basis.} Starting the recurrence with label 0 leaves a common rotation undetermined. Adding one to every label modulo six sends $(n,m)$ to $(-m,n+m)$. For any nonzero sum, exactly one of the six rotations has $n>0$ and $m\ge0$. This convention preserves handedness. A reflected $(6,5)$ tube can give $(5,6)$.
-
-\textbf{Starting point.} The code compares every full-length cyclic shift in lexicographic order and keeps the smallest. For $S=(s_0,\ldots,s_{L-1})$ the result is
-\[
-  S_{\mathrm{canon}}=\min_{0\le q<L}\ \bigl(s_{(j+q)\bmod L}\bigr)_{j=0}^{L-1}.
-\]
-\vfill
-\takeaway{Order still matters.}{\word{10100} and \word{00101} share the representative \word{00101}. Reversal is a separate operation. Repetitions remain intact, so \word{101010} becomes \word{010101} and keeps length six.}
+\takeaway{Which pentagons matter?}{The four green pentagons sit at the cap. Only the balanced loop advances to the interface test, where a pentagon touching the open end can disqualify the rim.}

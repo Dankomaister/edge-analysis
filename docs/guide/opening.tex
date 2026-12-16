@@ -1,0 +1,189 @@
+\pdfbookmark[0]{Reading the nanotube rim}{cover}\hypertarget{cover}{}%
+\thispagestyle{empty}%
+{\color{Teal}\logomark\quad\smallhead{DANIEL HEDMAN}\hfill\href{\repository}{\smallhead{EDGE ANALYSIS\quad /\quad 0.7.1}}}
+\ruleline
+\vspace{2mm}
+{\fontsize{34}{38}\selectfont\color{Ink}\bfseries Reading the nanotube rim\par}
+{\sffamily\fontsize{15}{19}\selectfont\color{Slate}From carbon bonds to edge configurations in a single-walled nanotube\par}
+\vfill
+\panel{\projection{.87\linewidth}{frame586}}
+\panel{\dotkey{Iron}{Metal atoms}\hspace{9mm}\dotkey{Slate}{Carbon network}\hspace{9mm}\dotkey{Rust}{Rim of the $(8,8)$ tube}}
+\vspace{1mm}
+\figcap{FRAME 586}{The orange path follows 34 carbon bonds where the nanotube meets the iron particle. The view on \guidepage{overview} also shows the carbon atoms outside the tube.}
+\vfill
+\newcommand{\entry}[2]{\hyperlink{#1}{{\bfseries\color{Rust}\ifnum\getpagerefnumber{pg:#1}<10 0\fi\pageref*{pg:#1}}\hspace{7pt}{\color{Ink}#2}}}
+\newcommand{\contentsgroup}[1]{{\color{Teal}\smallhead{#1}}}
+\ruleline
+{\sffamily\fontsize{10.5}{13}\selectfont
+\begin{minipage}[t]{.484\linewidth}
+\contentsgroup{THE NANOTUBE}\\
+\entry{overview}{The nanotube–catalyst interface}\\
+\entry{edge}{What is a nanotube edge?}\\
+\entry{report}{Edge length and nanotube size}\\[3pt]
+\contentsgroup{IDENTIFYING THE EDGE}\\
+\entry{bonds}{From distances to bonds}\\
+\entry{faces}{Recognizing carbon hexagons}\\
+\entry{exposed}{Exposed bonds and attachments}\\
+\entry{loops}{Distinguishing the rim from the cap}\\
+\entry{interface}{A pentagon opens}\\
+\entry{records}{Two rings on one rim}\\
+\entry{rings}{When does a ring close?}\\
+\entry{dangling}{Dangling hexagons}\\
+\entry{decision}{Accepted and rejected rims}\\[3pt]
+\contentsgroup{DESCRIBING THE EDGE}\\
+\entry{vectors}{Graphene lattice vectors}\\
+\entry{rotation}{Orientation in three dimensions}\\
+\entry{turns}{Exposed sides and turns}\\
+\entry{configuration}{Constructing the edge configuration}
+\end{minipage}\hfill\begin{minipage}[t]{.484\linewidth}
+\contentsgroup{TUBE GEOMETRY}\\
+\entry{lattice}{Determining the chiral indices}\\
+\entry{geometry}{Different edges, same chirality}\\[3pt]
+\contentsgroup{ATOMS AND MOTIFS}\\
+\entry{atoms}{Inner and outer edge atoms}\\
+\entry{motifs}{Zigzag, armchair and hexagon sites}\\
+\entry{inner}{Recessed hexagons and cyclic motifs}\\
+\entry{circuits}{The complete circuit}\\
+\entry{klein}{Klein sites and carbon attachments}\\[3pt]
+\contentsgroup{TRAJECTORY VIEWS}\\
+\entry{align}{Aligning the nanotube}\\
+\entry{unwrap}{Unrolling the wall}\\
+\entry{markers}{The ideal edge and OVITO}\\[3pt]
+\contentsgroup{TRAJECTORY TIME}\\
+\entry{timeline}{The clock across a restart}\\[3pt]
+\contentsgroup{VERIFICATION AND REFERENCE}\\
+\entry{checks}{Evidence and proof}\\
+\entry{run}{Running the analyzer}
+\end{minipage}}
+
+\chapterpage{THE NANOTUBE}{docs/method.md}{The nanotube–catalyst interface}{overview}
+\lead{Can the rim change shape while the tube keeps its chirality? A molecular dynamics simulation lets us follow an $(8,8)$ single-walled carbon nanotube at an iron catalyst.}
+
+\panel{\begin{tikzpicture}[x=1cm,y=1cm]
+ \foreach \x/\file/\label in {0/junction/All atoms,10/carbons/Metal hidden}{
+   \node[inner sep=0pt,anchor=south] at (\x,0){\projection{57mm}{\file}};
+   \node[strong] at (\x,10.55){\label};}
+ \foreach \y/\x/\z/\label/\tone in {
+   9.40/1.38/8.60/Cap/Ink,
+   7.59/1.55/8.09/Tube wall/Ink}{
+   \draw[guide,\tone] (\x,\y)--(\z,\y);
+   \node[strong,text=\tone,fill=white,inner sep=5pt] at (5,\y){\label};}
+ \draw[guide,Rust] (1.81,4.74)--(2.42,5.26)--(7.62,5.26)--(7.94,5.07);
+ \node[strong,text=Rust,fill=white,inner sep=5pt] at (5,5.26){Rim};
+ \draw[guide,Teal] (2.31,2.38)--(3.84,2.38);
+ \node[strong,text=Teal] at (5,2.38){Metal atoms};
+ \draw[guide,Berry] (6.28,1.34)--(7.23,1.34)--(8.02,1.78);
+ \node[strong,text=Berry] at (5,1.34){Other carbon};
+ \draw[guide,SiteBrown] (6.27,4.14)--(7.62,4.14)--(8.12,4.24);
+ \node[strong,text=SiteBrown] at (5,4.14){Attachment};
+\end{tikzpicture}}
+\figcap{FRAME 586}{The 147 metal atoms obscure part of the rim. Gold marks the three attachments. The 59 rose carbons have no carbon–carbon path to the tube. Both views use the same scale.}
+
+\sub{One closed end and one open end}
+The wall curves over the far end to form the cap. At the catalyst, the hexagonal network ends in a loop of exposed bonds. We call this loop the \textbf{rim}. The iron particle obscures parts of it, but the carbon coordinates let us trace the entire loop.
+
+\sub{Two descriptions of the same tube}
+The \textbf{chiral indices} $(8,8)$ describe how the graphene lattice wraps around the tube. The \textbf{edge configuration} describes the path along the last hexagons of that lattice. This path can change which atoms meet the catalyst while the tube keeps its chirality.
+\vfill
+\takeaway{The example trajectory.}{We will return to frame 586, recorded at simulation step 29\,300\,000. The trajectory contains 10\,001 snapshots, numbered from 0 to 10\,000. Each is a separate observation of the same system.}
+
+\chapterpage{THE NANOTUBE}{src/rim/boundary.rs}{What is a nanotube edge?}{edge}
+\lead{A carbon atom can hang below the last hexagon. Should the rim follow the bond to it? To decide, look at how the atom connects to the wall.}
+
+\begin{minipage}[c]{.39\linewidth}
+\projection{\linewidth}{axial}
+\end{minipage}\hfill
+\begin{minipage}[c]{.56\linewidth}\RaggedRight
+\sub{Look along the tube}
+Seen from the catalyst, the rim forms a closed path. Every orange bond borders one complete hexagon of the wall.
+
+The numbers beside the carbons are \textbf{atom IDs}. This trajectory supplies no explicit IDs, so the analyzer numbers the atoms from one in input order, including the metal atoms. Tracking these IDs across frames assumes that order stays fixed.
+\end{minipage}
+
+\sub{Follow the bonds through atom 199}
+\panel{\begin{tikzpicture}[x=1.50cm,y=1.50cm]
+ % Aligned frame 586. Project the near side of the wall onto the x,z plane.
+ \foreach \i/\x/\z in {302/-2.572/-6.220,336/-3.063/-5.073,346/-2.416/-3.882,
+   347/-1.090/-3.886,330/-.339/-5.031,206/-1.065/-6.178,168/-.454/-7.555,
+   199/.998/-7.607,204/1.759/-8.854,304/1.743/-6.337,335/1.062/-5.077,
+   348/1.815/-3.888,349/2.945/-3.943,185/3.561/-5.309,298/3.021/-6.673,
+   340/4.440/-5.242}{\coordinate (a\i) at (\x,\z);}
+ \path[cell] (a302)--(a336)--(a346)--(a347)--(a330)--(a206)--cycle;
+ \path[cell] (a206)--(a330)--(a335)--(a304)--(a199)--(a168)--cycle;
+ \path[cell] (a304)--(a335)--(a348)--(a349)--(a185)--(a298)--cycle;
+ \draw[Slate,line width=1.05pt] (a302)--(a336)--(a346)--(a347)--(a330)--(a206)
+    (a330)--(a335)--(a304) (a335)--(a348)--(a349)--(a185);
+ \draw[boundary,line width=2.1pt] (a340)--(a185)--(a298)--(a304)--(a199)--(a168)--(a206)--(a302);
+ \draw[thick,draw=SiteBrown] (a199)--(a204);
+ \foreach \i in {302,336,346,347,330,335,348,349,340}{\fill[Ink] (a\i) circle (2.2pt);}
+ \foreach \i in {185,304,206}{\node[atomid,rectangle,rounded corners=2pt,draw=Ink] at (a\i){\i};}
+ \foreach \i in {168,199,298}{\node[atomid,fill=Rust!9] at (a\i){\i};}
+ \node[atomid,draw=SiteBrown,fill=yellow!18] at (a204){204};
+ \draw[guide] (-1.35,-6.29)--(-2.1,-6.9)--(-2.53,-6.9);
+ \node[strong,anchor=east] at (-2.53,-6.9){Inner atom};
+ \draw[guide,Rust] (-.76,-7.65)--(-1.51,-8.09)--(-2.53,-8.09);
+ \node[strong,text=Rust,anchor=east] at (-2.53,-8.09){Outer atom};
+ \draw[guide,SiteBrown] (2.07,-8.85)--(2.63,-8.85);
+ \node[strong,text=SiteBrown,anchor=west] at (2.63,-8.85){Attachment};
+\end{tikzpicture}}
+\figcap{FRAME 586}{A side view of three hexagons at the junction. From 185, the rim passes through 298 and 304 to 199. The bond to 168 continues around a hexagon. The bond to 204 leads to a dead end.}
+
+\sub{Count bonds in the hexagonal network}
+An \textbf{inner edge atom} such as 304 has three bonds in the network, including one leading into the wall. An \textbf{outer edge atom} such as 199 has two. Its additional bond to 204 belongs to no hexagon, so atom 199 remains an outer atom. Atom 204 is an attachment outside the rim.
+
+\chapterpage{MEASUREMENTS}{docs/output-formats.md}{Edge length and nanotube size}{report}
+\lead{Why does a loop of 34 atoms give an edge length of 17? Compare the atoms along the rim with the carbons that make up the whole tube.}
+
+\sub{Count the outer atoms once around the rim}
+\panel{\begin{tikzpicture}[x=.452cm,y=1cm]
+ \draw[Slate,thick] (-.68,0)--(33.68,0);
+ \foreach \j/\id in {0/185,1/298,2/304,3/199,4/168,5/206}{
+   \node[lab,font=\sffamily\fontsize{8.7}{9}\selectfont] at (\j,{.64+mod(\j,2)*.39}){\id};
+   \draw[guide] (\j,.22)--(\j,{.43+mod(\j,2)*.39});}
+ \foreach \j in {0,2,5,6,8,11,12,15,16,19,20,22,26,27,29,30,33}
+    \draw[Ink,thick,fill=white,rounded corners=.9pt] (\j-.35,-.155) rectangle (\j+.35,.155);
+ \foreach \j in {1,3,4,7,9,10,13,14,17,18,21,23,24,25,28,31,32}
+    \fill[Rust] (\j,0) circle (4.6pt);
+ \node[strong,text=Rust] at (15.8,.72){17 outer atoms};
+ \node[strong] at (27.8,.72){17 inner atoms};
+\end{tikzpicture}}
+\figcap{ONE CIRCUIT}{Begin at atom 185 and read left to right. The last square joins the first. Circles mark outer atoms and squares mark inner atoms. Spacing shows only their order.}
+
+Each outer atom adds one to the \textbf{edge length}. Atom 199 counts once. Its attachment, atom 204, lies outside the rim. We measure the circumference in ångströms (\guidepage{geometry}).
+
+\sub{Which carbons belong to the nanotube?}
+\panel{\begin{tikzpicture}[x=.05cm,y=1cm]
+ \fill[Ink] (0,0) rectangle (243,1);
+ \fill[SiteGoldBar] (243,0) rectangle (246,1);
+ \fill[Berry!14] (246,0) rectangle (305,1);
+ \node[strong,text=white] at (121.5,.5){243 in the clean nanotube};
+ \node[strong,text=Berry] at (275.5,.5){59 separate};
+ \draw[SiteBrown,thick] (244.5,1)--(244.5,1.42)--(225,1.42);
+ \node[strong,text=SiteBrown,anchor=east] at (225,1.42){3 attached};
+ \draw[Teal,line width=1.1pt] (0,-.12)--(0,-.36)--(246,-.36)--(246,-.12);
+ \node[strong,text=Teal] at (123,-.72){246 carbons in the nanotube, including attachments};
+\end{tikzpicture}}
+\figcap{ALL 305 CARBON ATOMS}{The clean nanotube includes the wall, cap and rim. Adding the three attached atoms gives the total nanotube size. The 59 separate carbons remain outside both counts.}
+
+\textbf{Clean nanotube size} counts the backbone, the largest carbon network that contains a hexagon and stays connected after the removal of any one atom.
+
+\textbf{Total nanotube size} counts every carbon connected to the backbone by carbon–carbon bonds, including every atom in an attached chain.
+
+Interface rings often open and close. Counting attachments makes the total less sensitive to these fluctuations. When the pentagon opens between frames 2307 and 2308 (\guidepage{interface}), atoms 183 and 159 leave the backbone but stay attached. The clean size falls from 236 to 234 while the total stays at 242.
+
+\sub{Compare four snapshots of the same $(8,8)$ tube}
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\headrow Frame &\headrow Total size &\headrow Clean size &\headrow Attached atoms &\headrow Edge length\\
+\midrule
+0&244&232&12&16\\
+\textbf{586}&\textbf{246}&\textbf{243}&\textbf{3}&\textbf{17}\\
+5891&244&241&3&19\\
+10000&240&236&4&16\\
+\bottomrule
+\end{tabular*}
+\endgroup
+
+\vfill
+\takeaway{Read the \hyperlink{run}{edge report}.}{The fields \code{tube_size} and \code{tube_size_clean} describe the whole frame. Each accepted rim has its own \code{length}. Compare frames 0 and 5891.}
