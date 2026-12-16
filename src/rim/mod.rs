@@ -18,6 +18,7 @@ use mesh::Topology;
 pub use report::{AtomCounts, EdgeReport};
 pub use sites::{KleinType, OuterEdgeCheck, RimAtom};
 use trace::trace;
+use tube::TubeSizes;
 
 /// Classification of one boundary loop.
 #[derive(Debug)]
@@ -50,7 +51,7 @@ pub enum Rim {
 pub struct Analysis {
     // Diagnostic words for invalid mesh loops, never a valid assignment.
     provisional: Vec<(usize, Edge)>,
-    tube_size: usize,
+    tube: TubeSizes,
     /// Number of chordless carbon six-cycles in the frame.
     pub hexagons: usize,
     /// Candidate loops in detection order. Use the zero-based index with [Self::edge_report].
@@ -63,12 +64,21 @@ pub struct Analysis {
 }
 
 impl Analysis {
+    /// Number of carbons in the connected component of the tube backbone,
+    /// including every atom in attached chains and branches. Subtract
+    /// [Self::tube_size_clean] to count the attached carbons.
+    /// Both sizes are zero if there is no detected hexagon.
+    pub fn tube_size(&self) -> usize {
+        self.tube.total
+    }
+
     /// Number of carbons in the largest vertex-biconnected block of the
-    /// C–C graph containing a detected hexagon, or zero if none exists.
+    /// C–C graph containing a detected hexagon. For equal backbone sizes,
+    /// the larger connected component supplies both counts.
     /// Fused cap and interface rings contribute their atoms. Branches
     /// attached by a single bond or through a single atom stay separate.
-    pub fn tube_size(&self) -> usize {
-        self.tube_size
+    pub fn tube_size_clean(&self) -> usize {
+        self.tube.clean
     }
 }
 
@@ -167,7 +177,7 @@ impl Analyzer {
         }
         Ok(Analysis {
             provisional,
-            tube_size: topology.tube_size,
+            tube: topology.tube,
             hexagons: topology.faces.len(),
             rims,
             mesh_degrees: topology.mesh.mesh_degrees.clone(),

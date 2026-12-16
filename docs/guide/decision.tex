@@ -30,10 +30,10 @@
 \sub{What remains available for an invalid rim}
 An interface defect preserves the ring lists. Five exposed sides of one hexagon give four consecutive outer atoms. In that case \code{Rim::FourOuter} stores the atom rows for each such group. Four consecutive inner atoms are allowed.
 
-The report can retain a diagnostic word (\guidepage{report}). For both types of invalid rim the report shows \code{valid=0}, \code{string=None} and six zero atom counts.
+Both rejections give \code{valid=0}, \code{length=0}, \code{string=None} and six zero site counts. The report keeps both tube sizes and marks any provisional word and chirality with asterisks (\guidepage{report}).
 
 \sub{When the whole frame is unresolved}
-If no loop qualifies, the compact table gives one placeholder row with \code{valid=0}. A structural error propagates through \code{analyze} and replaces all rim results for this frame. For example, \code{nonmanifold_hexagons} can mean the exposed bonds branch, making a unique walk impossible.
+If no loop qualifies, the placeholder row has \code{valid=0} and keeps both tube sizes when known. A structural error from \code{analyze} replaces all rim results for this frame. For example, \code{nonmanifold_hexagons} can mean that exposed bonds branch, making a unique walk impossible.
 
 The program continues with the next frame after a structural error. A malformed XYZ record stops the reader because it cannot reliably locate the next frame.
 \vfill
@@ -64,12 +64,12 @@ The program continues with the next frame after a structural error. A malformed 
 \figcap{FIG. 5}{The polygons show the ring connectivity in \code{dump.xyz}. For each polygon, connect the last row to the first. Both lists include the shared bond.}
 
 \sub{How the search avoids double counting}
-Several tested bonds can recover the same ring. The code puts the smallest XYZ row first and follows the smaller of its two ring neighbors. For the pentagon, row 154 has neighbors 183 and 303, so the list begins \word{154 183}. This ordering carries no lattice orientation.
+Each list starts with the smallest XYZ row, then the smaller of its two ring neighbors. The pentagon starts with \word{154 183} because the other neighbor of 154 is 303. This ordering carries no lattice orientation.
 
-The search keeps one shortest cycle per tested bond. With atom IDs, it visits neighbors in ascending ID order to break ties. Other tied cycles can be missed. The code sorts cycles by size and row order, then removes duplicates.
+The search keeps one shortest cycle per tested bond. Ascending atom IDs break ties when available. The code sorts cycles by size and row order, then removes duplicates.
 
 \sub{Read the ring lists in Rust}
-The \code{rings} field of \code{Rim::InterfaceDefect} gives each cycle as a list of one-based atom rows. Its length is the ring size. Both lists below belong to the same rim in the drawing.
+In \code{Rim::InterfaceDefect}, \code{rings} lists the one-based atom rows of each detected cycle.
 
 \begingroup\tabstyle
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrl@{}}
@@ -83,12 +83,23 @@ The \code{rings} field of \code{Rim::InterfaceDefect} gives each cycle as a list
 \endgroup
 
 \sub{Compare the two ends of a synthetic tube}
-The included trajectory has a pentagon at just one end of frame 1. Run
+Frame 1 has one pentagon with rows \word{2 3 9 52 51}. Run
 \begingroup\small\color{Ink}\setlength{\topsep}{1pt}\setlength{\partopsep}{0pt}
 \begin{verbatim}
 target/release/edge-analysis -i tests/fixtures/rims.xyz -r 1 1 1
 \end{verbatim}
 \endgroup
-Both rows have timestep 110 and configuration \word{>0000000}. The first has \code{valid=0} and no motif string. The second has \code{valid=1} and string \word{ZZZZZZZ}. The ring test in \code{tests/trajectory.rs} checks that the first rim contains exactly one pentagon with rows \word{2 3 9 52 51}.
+At timestep 110, the first row in \code{edge_info.txt} marks the provisional word and chirality.
+
+\begingroup\tabstyle
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+\code{configuration}&\code{string}&\code{chirality}&\code{tube_size}&\code{tube_size_clean}&\code{length}&\code{valid}\\
+\midrule
+\word{*0000000}&\code{None}&\word{(7,0)*}&51&44&0&0\\
+\word{>0000000}&\word{ZZZZZZZ}&\word{(7,0)}&51&44&7&1\\
+\bottomrule
+\end{tabular*}
+\endgroup
 \vfill
 \takeaway{Count rims or rings.}{Frame 374 contributes one defective rim with two nonhexagonal rings. To follow these rings and the exposed hexagons across frames, see \guidepage{rings}.}

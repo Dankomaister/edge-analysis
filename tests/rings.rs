@@ -284,7 +284,7 @@ fn cli_merges_batches_and_files_before_filtering() {
     let report = |threads: &str, args: &[&str]| {
         let result = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
             .current_dir(&path)
-            .args(["-i", "first", "second", "--rings", "rings", "-t", threads])
+            .args(["-i", "first", "second", "-t", threads])
             .args(args)
             .output()
             .unwrap();
@@ -293,8 +293,10 @@ fn cli_merges_batches_and_files_before_filtering() {
             "{}",
             String::from_utf8_lossy(&result.stderr)
         );
+        assert!(result.stdout.is_empty());
         assert!(String::from_utf8_lossy(&result.stderr).contains("1 duplicate restart"));
-        fs::read_to_string(path.join("rings")).unwrap()
+        assert!(path.join("edge_info.txt").is_file());
+        fs::read_to_string(path.join("edge_rings.txt")).unwrap()
     };
     let all = report("1", &[]);
     assert_eq!(all, report("4", &["--min-ring-samples", "3"]));

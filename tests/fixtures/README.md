@@ -13,6 +13,13 @@ starts with one Fe atom so off-by-one errors in carbon row indices are visible.
 
 The strips use a 1.42 Å C–C distance before rolling. All four fit inside a
 50 Å periodic cube. These coordinates are synthetic and do not describe
-a time evolution. The expected table captures the original analyzer's
-results at a 1.85 Å cutoff. Inspect any change in ordering, orientation or
-classification before updating the reference table.
+a time evolution.
+
+At a 1.85 Å cutoff all carbons in each frame belong to the same connected
+component, so `tube_size` equals the atom count minus one for Fe.
+`tube_size_clean` excludes 8, 7, 0 and 2 dangling carbons respectively.
+The fused pentagon in frame 1 belongs to the backbone. The rejected rims
+at timesteps 110 and 120 retain both tube sizes and have zero length.
+An asterisk precedes each provisional configuration and follows its chirality.
+Inspect any change in ordering, orientation or classification before updating
+the reference table.

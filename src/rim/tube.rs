@@ -1,10 +1,17 @@
-//! Tube membership by vertex-biconnected carbon blocks. See EdgeReport.Tube.
+//! Tube backbone and its full connected carbon component. See EdgeReport.Tube.
 use super::{bonds::Graph, mesh::Hexagon};
 
-/// Count vertices of the largest block with a hexagonal face.
-pub(super) fn tube_size(bonds: &Graph, faces: &[Hexagon]) -> usize {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct TubeSizes {
+    pub total: usize,
+    pub clean: usize,
+}
+
+/// Count both sizes in the same traversal. The largest block containing
+/// a hexagon identifies the backbone, even among disconnected clusters.
+pub(super) fn tube_sizes(bonds: &Graph, faces: &[Hexagon]) -> TubeSizes {
     if faces.is_empty() {
-        return 0;
+        return TubeSizes::default();
     }
     // A cycle lies in a single block. Mark one edge per hexagon, in
     // both adjacency lists, so either direction of traversal detects it.
@@ -29,11 +36,15 @@ pub(super) fn tube_size(bonds: &Graph, faces: &[Hexagon]) -> usize {
     let mut order = vec![0; bonds.len()];
     let mut clock = 0;
     let mut stack = Vec::with_capacity(bonds.len());
-    let mut largest = 0;
+    let mut best = TubeSizes::default();
     for &[root, ..] in faces {
         if order[root] != 0 {
             continue;
         }
+        // This search visits each carbon reachable from the root once,
+        // including branches that separate from the backbone at a cut vertex.
+        let before = clock;
+        let mut clean = 0;
         clock += 1;
         order[root] = clock;
         stack.push(Visit {
@@ -76,7 +87,7 @@ pub(super) fn tube_size(bonds: &Graph, faces: &[Hexagon]) -> usize {
                 // No back edge reaches above the parent. Close this block,
                 // counting the parent once while retaining it for its own.
                 if child.marked {
-                    largest = largest.max(child.size + 1);
+                    clean = clean.max(child.size + 1);
                 }
             } else {
                 parent.low = parent.low.min(child.low);
@@ -84,6 +95,11 @@ pub(super) fn tube_size(bonds: &Graph, faces: &[Hexagon]) -> usize {
                 parent.marked |= child.marked;
             }
         }
+        let total = clock - before;
+        // Break equal backbone sizes by the size of their own component.
+        if (clean, total) > (best.clean, best.total) {
+            best = TubeSizes { total, clean };
+        }
     }
-    largest
+    best
 }

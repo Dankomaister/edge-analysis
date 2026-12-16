@@ -7,6 +7,10 @@
 /*.xyz
 /*.dump
 /*.csv
+/edge_info.txt
+/edge_rings.txt
+/*-edge_info.txt
+/*-edge_rings.txt
 /edges.txt
 /*-edges.txt
 /rings.txt

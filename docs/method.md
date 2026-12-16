@@ -15,7 +15,14 @@ The [bond search](../src/rim/bonds.rs) is quadratic in the number of carbon atom
 
 ### Tube size
 
-The [tube size calculation](../src/rim/tube.rs) uses an iterative Tarjan traversal of the full C–C graph. It counts the atoms in the largest vertex-biconnected block that contains a hexagon. Fused cap and interface rings can belong to that block. A branch connected by a single bond or through a single atom stays separate. The value applies to the whole frame, even when the program finds multiple rims.
+The [tube size calculation](../src/rim/tube.rs) uses the same C–C bonds and periodic boundaries as the rim analysis. It computes two counts for the same tube in one iterative Tarjan traversal.
+
+- **`tube_size_clean`** counts the carbon atoms in the largest vertex-biconnected block containing a detected hexagon. This backbone stays connected if any one of its atoms is removed. Fused cap and interface rings belong to the backbone. A branch joined through a single atom or bond stays outside it.
+- **`tube_size`** counts every carbon reachable from any backbone atom by following C–C bonds, including the backbone itself. Each atom counts once. Disconnected carbon clusters and non-carbon atoms are excluded.
+
+If several components have equally large qualifying backbones, the one with more connected carbons supplies both counts. With no detected hexagon both counts are zero. Every rim in the frame receives the same values, even when the rim is invalid.
+
+`tube_size - tube_size_clean` counts the attached carbons. A chain of four attached through one edge atom adds four to the difference and decorates one edge site. A pendant ring joined through a single bond also counts as an attachment. This rule uses connectivity, so it includes branches attached elsewhere on the tube as well as at open ends. If a chain closes a ring by bonding to a second backbone atom, it can become part of the clean backbone without changing the total.
 
 ## Interface defects
 
@@ -101,6 +108,8 @@ The [atom decoder](../src/atoms.rs) recovers the run lengths from successive lab
 
 An outer atom is a [Klein site](../src/rim/sites.rs) if it has a Z/A/H label and at least one direct C–C bond owned by no hexagon. Extra neighbors and longer chains add no further count for that atom. The library method `Analysis::outer_edge_check` compares the number of degree-two boundary atoms with the number of Z sites plus twice the A pairs plus three times the H motifs.
 
+The [edge report](output-formats.md#compact-table) counts assigned outer atoms in `length`. For an accepted rim this equals the number of lattice steps. A nonhexagonal interface ring or four consecutive outer atoms invalidate the assignment, so the report sets `length` to zero. If the mesh still yields a word, the report marks its configuration with a leading `*` and its chirality with a trailing `*`.
+
 ## Assumptions and limitations
 
 - The method assumes a finite, locally honeycomb tube with an identifiable outside. The cutoff and interpretation of chordless six-rings as faces are modeling choices. Inspect representative frames and check sensitivity to the cutoff on new simulations.
@@ -138,7 +147,7 @@ The Lean files state results about the mathematical model under explicit hypothe
 | [AtomTypes](../proofs/AtomTypes.lean) | Degree-dependent labels, turns and equal counts of twofold and threefold same-degree bonds. |
 | [Motifs](../proofs/Motifs.lean) | Cyclic partition, unique membership and the weighted outer atom count. |
 | [Klein](../proofs/Klein.lean) | Direct attachments, locality and counting a decorated site once. |
-| [EdgeReport](../proofs/EdgeReport.lean) | Validity, atom counts, tube membership given a block decomposition, duplicate handling and increasing time. |
+| [EdgeReport](../proofs/EdgeReport.lean) | Validity, outer atom counts and reported length, connected and clean tube sizes given the graph decomposition, attached carbon count, duplicate handling and increasing time. |
 | [Batches](../proofs/Batches.lean) | Frame selection and ordered coverage across file and batch boundaries. |
 
 The choice of a physical rim, the Rust implementation, floating-point roundoff and numerical evaluation of geometry remain outside the formal proofs.

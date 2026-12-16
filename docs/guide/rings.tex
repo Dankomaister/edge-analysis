@@ -3,8 +3,7 @@
 
 \begingroup\small\color{Ink}\setlength{\topsep}{1pt}
 \begin{verbatim}
-target/release/edge-analysis growth.dump -r 10 22 1 -o edges.txt \
-    --rings rings.txt --min-ring-samples 2
+target/release/edge-analysis growth.dump -r 10 22 1 --min-ring-samples 2
 \end{verbatim}
 \endgroup
 
@@ -39,7 +38,7 @@ Use the LAMMPS \code{id} column or declare \code{id:I:1} in extended XYZ \code{P
 \end{tikzpicture}}
 \figcap{FIG. 19}{Filled dots mark detections and open circles mark misses. With a threshold of two, ID 3 stays open at both ends despite isolated detections at 100 and 220. The teal line bridges a single miss at 140. Orange dots are omitted.}
 
-\sub{Read the corresponding rows in \code{rings.txt}}
+\sub{Read the corresponding rows in \code{edge_rings.txt}}
 \begingroup\tabstyle
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
 \toprule

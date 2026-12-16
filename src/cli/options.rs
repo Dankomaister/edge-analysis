@@ -1,12 +1,15 @@
 //! Command-line options and selection on the concatenated trajectory.
 use clap::{Arg, Command, arg, error::ErrorKind, value_parser};
 use std::num::NonZeroUsize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+const EDGE_OUTPUT: &str = "edge_info.txt";
+const RING_OUTPUT: &str = "edge_rings.txt";
 
 pub(crate) struct Options {
     pub inputs: Vec<PathBuf>,
-    pub destination: Option<PathBuf>,
-    pub rings: Option<PathBuf>,
+    pub(super) edge_output: PathBuf,
+    pub(super) ring_output: PathBuf,
     pub min_ring_samples: NonZeroUsize,
     pub range: FrameRange,
     pub threads: usize,
@@ -41,13 +44,25 @@ fn positive_length(text: &str) -> Result<f64, &'static str> {
         .ok_or("expected a finite positive length in angstroms")
 }
 
+fn report_path(prefix: Option<&Path>, name: &str) -> PathBuf {
+    let Some(prefix) = prefix else {
+        return PathBuf::from(name);
+    };
+    // Append to the prefix itself, preserving directories and non-UTF-8 names.
+    let mut path = prefix.as_os_str().to_owned();
+    path.push("-");
+    path.push(name);
+    path.into()
+}
+
 const EXAMPLES: &str = "\
 Examples:
-  edge-analysis -i growth.dump -o edges.txt
-  edge-analysis -i growth.dump -o edges.txt --rings rings.txt
+  edge-analysis -i growth.dump
+  edge-analysis -i growth.dump -o run1 --min-ring-samples 3
   edge-analysis -i part1.xyz part2.dump -r 0 10 2 -t 4 -c 1.85
   edge-analysis -i growth.dump -r 25 25 1
 
+With -o run1 the reports are run1-edge_info.txt and run1-edge_rings.txt.
 Files form one trajectory in the order listed. Frame numbers start at zero
 after removal of duplicate restart snapshots.
 Both -r 0 10 2 and -r 0,10,2 select frames 0, 2, 4, 6, 8 and 10.";
@@ -60,15 +75,20 @@ The space-separated table uses continuous timesteps across restarts.
 LAMMPS dumps require orthogonal bounds, element and a complete coordinate set
 (x y z, xu yu zu, xs ys zs or xsu ysu zsu).
 
+tube_size counts all carbons connected to the tube through C-C bonds.
+tube_size_clean counts the backbone alone, including fused rings. Subtract
+it from tube_size to count attached carbons, including entire chains.
+
 The canonical word and physical outer motifs share a starting point. Z, A and H
 denote zigzag, armchair and protruding hexagon motifs. A run of four outer
 atoms invalidates that rim.
 N_kA, N_kZ and N_kH count decorated atoms once each. Inner atoms are unlabeled.
-Defective rims have valid=0, string=None and zero counts. Any word on such a row
-describes the remaining hexagonal mesh.
+On valid rims, > marks the configuration and length counts outer edge atoms.
+Invalid rims have valid=0, string=None, length=0 and zero atom counts. A
+provisional mesh word and its chirality are marked *word and (n,m)*.
 
---rings tracks exposed hexagons and nonhexagonal interface rings by their sets
-of atom IDs. Without IDs, keep atom rows in the same order across frames.
+The tracker matches exposed hexagons and nonhexagonal interface rings by
+their atom IDs. Without IDs, keep atom rows in the same order across frames.
 By default two consecutive detections confirm closure and two consecutive
 misses confirm opening. Each change dates to the first of those frames.
 Use --min-ring-samples 1 for immediate confirmation. If the filtered state
@@ -78,7 +98,10 @@ period of that ring ID. Each retained row describes one closed period.";
 fn command() -> Command {
     Command::new("edge-analysis")
         .version(env!("CARGO_PKG_VERSION"))
-        .about("Analyze SWCNT rims in XYZ and LAMMPS trajectories")
+        .about(format!(
+            "Analyze SWCNT rims in XYZ and LAMMPS trajectories.\n\
+             By default the reports are {EDGE_OUTPUT} and {RING_OUTPUT} in the working directory."
+        ))
         .arg(
             arg!([FILE] "Single input file (default dump.xyz)")
                 .value_parser(value_parser!(PathBuf)),
@@ -90,18 +113,13 @@ fn command() -> Command {
                 .conflicts_with("FILE"),
         )
         .arg(
-            arg!(-o --output <FILE> "Write the table to FILE (default stdout)")
-                .value_parser(value_parser!(PathBuf)),
-        )
-        .arg(
-            arg!(--rings <FILE> "Write closed periods of uncensored interface rings to a separate file")
+            arg!(-o --output <PREFIX> "Prepend PREFIX- to both report filenames")
                 .value_parser(value_parser!(PathBuf)),
         )
         .arg(
             arg!(--"min-ring-samples" <N> "Require N consecutive selected frames to confirm ring closure or opening")
                 .value_parser(value_parser!(NonZeroUsize))
-                .default_value("2")
-                .requires("rings"),
+                .default_value("2"),
         )
         .arg(
             Arg::new("range")
@@ -175,10 +193,11 @@ impl Options {
                     .unwrap_or_else(|| PathBuf::from("dump.xyz")),
             ]
         };
+        let prefix = args.remove_one::<PathBuf>("output");
         Self {
             inputs,
-            destination: args.remove_one("output"),
-            rings: args.remove_one("rings"),
+            edge_output: report_path(prefix.as_deref(), EDGE_OUTPUT),
+            ring_output: report_path(prefix.as_deref(), RING_OUTPUT),
             min_ring_samples: *args.get_one("min-ring-samples").unwrap(),
             range,
             threads: args

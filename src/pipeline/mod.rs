@@ -2,7 +2,7 @@
 mod parallel;
 mod statistics;
 
-use crate::{broken_pipe, cli::Options, output};
+use crate::{cli::Options, output};
 use edge_analysis::{Analyzer, Frame, Frames, InterfaceRings, RingTime, RingTracker, Timeline};
 use statistics::Stats;
 use std::error::Error;
@@ -35,24 +35,19 @@ impl Worker {
                 .timeline()
                 .last()
                 .expect("a parsed frame has a continuous time");
-            let analysis = if opts.rings.is_some() {
-                let result = self
-                    .analyzer
-                    .analyze_with_rings(&self.frame, opts.cutoff)
-                    .ok();
-                // An unresolved selected frame interrupts consecutive evidence.
-                let (analysis, rings) = result.unzip();
-                observe(
-                    RingTime {
-                        frame: index,
-                        timestep,
-                    },
-                    rings.unwrap_or_default(),
-                );
-                analysis
-            } else {
-                self.analyzer.analyze(&self.frame, opts.cutoff).ok()
-            };
+            let (analysis, rings) = self
+                .analyzer
+                .analyze_with_rings(&self.frame, opts.cutoff)
+                .ok()
+                .unzip();
+            // An unresolved selected frame interrupts consecutive evidence.
+            observe(
+                RingTime {
+                    frame: index,
+                    timestep,
+                },
+                rings.unwrap_or_default(),
+            );
             stats.observe(analysis.as_ref().map_or(&[], |data| &data.rims));
             output::write_frame(out, index, timestep, analysis.as_ref())?;
             let Some(next) = index.checked_add(opts.range.step) else {
@@ -94,7 +89,7 @@ fn analyze_file(
 pub(crate) fn run(
     opts: &Options,
     writer: &mut dyn Write,
-    rings: Option<&mut dyn Write>,
+    rings: &mut dyn Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut out = BufWriter::new(writer);
     writeln!(out, "{}", output::TABLE_HEADER)?;
@@ -105,22 +100,13 @@ pub(crate) fn run(
         if opts.range.first(timeline.next_index()).is_none() {
             break;
         }
-        timeline = analyze_file(path, timeline, opts, &mut out, &mut stats, &mut tracker).map_err(
-            |e| {
-                if broken_pipe(e.as_ref()) {
-                    e
-                } else {
-                    format!("{}: {e}", path.display()).into()
-                }
-            },
-        )?;
+        timeline = analyze_file(path, timeline, opts, &mut out, &mut stats, &mut tracker)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
     }
     out.flush()?;
     stats.finish(timeline.duplicates())?;
-    if let Some(writer) = rings {
-        let mut out = BufWriter::new(writer);
-        output::write_rings(&mut out, &tracker.finish(opts.min_ring_samples))?;
-        out.flush()?;
-    }
+    let mut rings = BufWriter::new(rings);
+    output::write_rings(&mut rings, &tracker.finish(opts.min_ring_samples))?;
+    rings.flush()?;
     Ok(())
 }

@@ -5,6 +5,7 @@ The space-separated report prints one letter per physical outer motif
 on valid rims. Its count columns measure atoms in the same cyclic groups.
 The general word calculations retain a diagnostic X for an outer group
 of four. The trajectory report rejects any rim containing such a group.
+Rejected rows have zero length, even when a provisional edge is available.
 -/
 
 namespace SWCNT.EdgeReport
@@ -134,7 +135,7 @@ theorem other_count (gs : List Group) :
   | none => decide
   | some m => cases m <;> decide
 
-/-- L includes any X groups at their actual size. -/
+/-- The raw word length includes X groups at their actual size. -/
 theorem full_length (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
     {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
     namedLength (restored xs ys) + longOuterAtoms (groups (ys ++ xs)) = s.length := by
@@ -271,13 +272,14 @@ defect or a four-atom outer group invalidates a trajectory rim. -/
 
 structure Row where
   valid : Nat
+  edge : Option Edge
   length : Nat
   text : Option (List Char)
   counts : Klein.Kind → Nat
   klein : Klein.Kind → Nat
 
 def rejected (edge : Option Edge) : Row :=
-  ⟨0, (edge.map List.length).getD 0, none, fun _ => 0, fun _ => 0⟩
+  ⟨0, edge, 0, none, fun _ => 0, fun _ => 0⟩
 
 def report (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (edge : Option Edge) (sites : Option (List Atom × List Atom)) : Row :=
@@ -285,24 +287,63 @@ def report (carbon mesh : Klein.Neighbors) (rows : List Nat)
   | some s, some (xs, ys) =>
       if 5 ∈ decode s then rejected (some s)
       else
-        ⟨1, s.length, some (word (groups (ys ++ xs))), (atoms · (restored xs ys)),
+        ⟨1, some s, s.length, some (word (groups (ys ++ xs))), (atoms · (restored xs ys)),
           (decorated · carbon mesh rows (restored xs ys))⟩
   | _, _ => rejected edge
+
+/-- The marker precedes the configuration and the optional suffix
+follows the chiral indices. A missing field prints as None. -/
+def Row.fields (r : Row) (tubeSize tubeSizeClean : Nat) :
+    Option (Char × Edge) × Option (Vec × Option Char) × Nat × Nat :=
+  match r.edge with
+  | none => (none, none, tubeSize, tubeSizeClean)
+  | some s =>
+    if r.valid = 1 then (some ('>', s), some (chiral s, none), tubeSize, tubeSizeClean)
+    else (some ('*', s), some (chiral s, some '*'), tubeSize, tubeSizeClean)
+
+/-- Rejecting a rim preserves its available word, chirality and the
+frame's connected and clean tube sizes. The length column counts only
+an accepted edge. Missing words also preserve both sizes. -/
+theorem reported_fields (carbon mesh : Klein.Neighbors) (rows : List Nat)
+    (edge : Option Edge) (sites : Option (List Atom × List Atom)) (tubeSize tubeSizeClean : Nat) :
+    let r := report carbon mesh rows edge sites
+    r.length = (if r.valid = 1 then (edge.map List.length).getD 0 else 0) ∧
+    match edge with
+    | none => r.fields tubeSize tubeSizeClean = (none, none, tubeSize, tubeSizeClean)
+    | some s =>
+      (r.valid = 1 → r.fields tubeSize tubeSizeClean =
+        (some ('>',s), some (chiral s, none), tubeSize, tubeSizeClean)) ∧
+      (r.valid = 0 → r.fields tubeSize tubeSizeClean =
+        (some ('*',s), some (chiral s, some '*'), tubeSize, tubeSizeClean)) := by
+  cases edge <;> cases sites <;> simp [report, rejected, Row.fields]
+  split <;> simp
+
+/-- On a legal balanced perimeter, the length reported for an accepted
+rim is the number of degree-two atoms, independently of the cyclic cut.
+A rejected rim contributes zero even for the same underlying perimeter. -/
+theorem reported_length (carbon mesh : Klein.Neighbors) (rows : List Nat)
+    (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
+    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys)
+    (sites : Option (List Atom × List Atom)) :
+    let r := report carbon mesh rows (some s) sites
+    r.length = if r.valid = 1 then total 2 (groups (ys ++ xs)) else 0 := by
+  rw [(equal_totals s hl hb cut).1]
+  exact (reported_fields carbon mesh rows (some s) sites 0 0).1
 
 theorem invalid_row (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (edge : Option Edge) (sites : Option (List Atom × List Atom))
     (unresolved : edge = none ∨ sites = none) :
     let r := report carbon mesh rows edge sites
-    r.valid = 0 ∧ r.text = none ∧ r.length = (edge.map List.length).getD 0 ∧
+    r.valid = 0 ∧ r.text = none ∧ r.length = 0 ∧
     ∀ k, r.counts k = 0 ∧ r.klein k = 0 := by
   cases edge <;> cases sites <;> simp_all [report, rejected]
 
-/-- A five-side run invalidates the motif string and its named counts.
-The provisional vector word still supplies the length. -/
+/-- A five-side run invalidates the motif string and zeroes the reported
+length and counts, while retaining the provisional vector word. -/
 theorem five_rejected (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (s : Edge) (bad : 5 ∈ decode s) (sites : Option (List Atom × List Atom)) :
     let r := report carbon mesh rows (some s) sites
-    r.valid = 0 ∧ r.text = none ∧ r.length = s.length ∧
+    r.valid = 0 ∧ r.edge = some s ∧ r.text = none ∧ r.length = 0 ∧
     ∀ k, r.counts k = 0 ∧ r.klein k = 0 := by
   cases sites <;> simp [report, rejected, bad]
 
@@ -608,9 +649,10 @@ example :
 
 end Restart
 
-/-! A tube is measured by its largest vertex-biconnected block
-containing a detected hexagon. The graph is the undirected carbon
-graph. As usual the decomposition may also include two-vertex bridges. -/
+/-! The clean count measures the largest vertex-biconnected block
+containing a detected hexagon. The full count includes its entire
+connected component in the undirected carbon graph. The decomposition
+may also include two-vertex bridges. -/
 
 namespace Tube
 
@@ -738,6 +780,95 @@ theorem single_attachment {g : Adj} (sym : Symmetric g) {B : List Nat} (hb : Blo
   have live : y ≠ cut := fun eq => outside (eq ▸ hy)
   exact tube ((hb.connected cut pendant no y mem live x hx other).mp hy)
 
+/-! Full carbon component of the selected clean block. -/
+
+/-- Follow any number of C–C bonds, including bonds outside the mesh. -/
+inductive Reach (g : Adj) (seed : Nat) : Nat → Prop where
+  | start : Reach g seed seed
+  | step {u v} : Reach g seed u → v ∈ g u → Reach g seed v
+
+theorem Reach.trans {g : Adj} {u v w : Nat} (a : Reach g u v) (b : Reach g v w) :
+    Reach g u w := by
+  induction b with
+  | start => exact a
+  | step _ edge ih => exact ih.step edge
+
+/-- The reachable set cannot separate two vertices of a block. Choose
+a cut different from both endpoints in the robustness criterion. -/
+theorem block_reach {g : Adj} (sym : Symmetric g) {B : List Nat} (block : Block g B)
+    {u v : Nat} (hu : u ∈ B) (hv : v ∈ B) : Reach g u v := by
+  have no : NoCrossing g B (u+v+1) (Reach g u) := by
+    intro a _ b _ edge _ _
+    exact ⟨fun h => h.step edge, fun h => h.step ((sym a b).mp edge)⟩
+  exact (block.connected _ _ no u hu (by omega) v hv (by omega)).mp .start
+
+theorem seed_independent {g : Adj} (sym : Symmetric g) {B : List Nat} (block : Block g B)
+    {u v : Nat} (hu : u ∈ B) (hv : v ∈ B) (x : Nat) : Reach g u x ↔ Reach g v x :=
+  ⟨(block_reach sym block hv hu).trans, (block_reach sym block hu hv).trans⟩
+
+/-- Certificate of discovery in reverse visit order. After the seed,
+each newly visited atom is a fresh neighbor of a known atom. -/
+inductive Visited (g : Adj) (seed : Nat) : List Nat → Prop where
+  | start : Visited g seed [seed]
+  | add {xs u v} : Visited g seed xs → u ∈ xs → v ∈ g u → v ∉ xs → Visited g seed (v :: xs)
+
+theorem Visited.sound {g : Adj} {seed : Nat} {C : List Nat} (h : Visited g seed C) :
+    C.Nodup ∧ seed ∈ C ∧ ∀ x ∈ C, Reach g seed x := by
+  induction h with
+  | start => exact ⟨by simp, by simp, fun x hx => (List.mem_singleton.mp hx).symm ▸ .start⟩
+  | add _ known edge fresh ih =>
+    refine ⟨List.nodup_cons.mpr ⟨fresh,ih.1⟩, List.mem_cons_of_mem _ ih.2.1, ?_⟩
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | old
+    · exact (ih.2.2 _ known).step edge
+    · exact ih.2.2 x old
+
+/-- At completion every bond out of a visited atom has been followed. -/
+structure Component (g : Adj) (B C : List Nat) : Prop where
+  visited : ∃ seed ∈ B, Visited g seed C
+  exhausted : ∀ u ∈ C, ∀ v ∈ g u, v ∈ C
+
+/-- The traversal includes every reachable atom exactly once, regardless
+of which atom of the clean block seeded the search. -/
+theorem Component.exactly {g : Adj} (sym : Symmetric g) {B C : List Nat}
+    (block : Block g B) (c : Component g B C) :
+    C.Nodup ∧ ∀ u ∈ B, ∀ x, x ∈ C ↔ Reach g u x := by
+  obtain ⟨seed,mem,h⟩ := c.visited
+  obtain ⟨distinct,start,sound⟩ := h.sound
+  refine ⟨distinct, fun u hu x => ?_⟩
+  rw [seed_independent sym block hu mem]
+  refine ⟨sound x, ?_⟩
+  intro path
+  induction path with
+  | start => exact start
+  | step _ edge ih => exact c.exhausted _ ih _ edge
+
+theorem Component.perm {g : Adj} (sym : Symmetric g) {B B' C C' : List Nat}
+    (hb : Block g B) (hb' : Block g B') (p : B.Perm B')
+    (c : Component g B C) (c' : Component g B' C') : C.Perm C' := by
+  obtain ⟨seed,h,_⟩ := c.visited
+  obtain ⟨d,m⟩ := c.exactly sym hb
+  obtain ⟨d',m'⟩ := c'.exactly sym hb'
+  exact (List.perm_ext_iff_of_nodup d d').mpr
+    (fun x => (m seed h x).trans (m' seed (p.subset h) x).symm)
+
+/-- The difference between the two sizes counts precisely the additional
+connected atoms, including any chains that lead out of the block. -/
+theorem Component.difference {g : Adj} (sym : Symmetric g) {B C : List Nat}
+    (block : Block g B) (c : Component g B C) :
+    B ⊆ C ∧ B.length ≤ C.length ∧
+      C.length - B.length = (C.filter fun x => !B.contains x).length := by
+  obtain ⟨distinct,mem⟩ := c.exactly sym block
+  have sub : B ⊆ C := fun x hx => (mem x hx x).mpr .start
+  have inside : (C.filter B.contains).Perm B := by
+    apply (List.perm_ext_iff_of_nodup (distinct.sublist List.filter_sublist) block.distinct).mpr
+    intro x
+    simp only [List.mem_filter, List.contains_iff_mem]
+    exact ⟨And.right, fun h => ⟨sub h,h⟩⟩
+  have total := (List.filter_append_perm B.contains C).length_eq
+  rw [List.length_append, inside.length_eq] at total
+  exact ⟨sub, by omega, by omega⟩
+
 def largest (blocks : List (List Nat)) :=
   blocks.foldl (fun n c => max n c.length) 0
 
@@ -770,6 +901,15 @@ private theorem scan_max (blocks : List (List Nat)) :
       · omega
       · exact ⟨a, by simp [ha], by omega⟩
 
+private theorem covered_face {g : Adj} {blocks : List (List Nat)} (dec : Decomposition g blocks)
+    {flag : List Nat → Bool} (correct : ∀ B ∈ blocks, flag B = true ↔ Marked g B)
+    {C : List Nat} (hc : Block g C) (face : HasFace g C) :
+    ∃ B ∈ blocks.filter flag, B.Perm C := by
+  obtain ⟨s,a,b,c,d,e,hex,sub⟩ := face
+  obtain ⟨B,hb,inside,unique⟩ := hexagon_block dec hex
+  have marked := (marked_iff (dec.sound B hb)).mpr ⟨s,a,b,c,d,e,hex,inside⟩
+  exact ⟨B, List.mem_filter.mpr ⟨hb,(correct B hb).mpr marked⟩, unique C hc sub⟩
+
 /-- With the block decomposition and its witness flags supplied, the
 largest flagged size is attained by a block containing a hexagon and
 bounds every such block. If none exists the size is zero. -/
@@ -779,26 +919,93 @@ theorem largest_block {g : Adj} {blocks : List (List Nat)} (dec : Decomposition 
     (∀ C, Block g C → HasFace g C → C.length ≤ n) ∧
     ((n = 0 ∧ ¬∃ C, Block g C ∧ HasFace g C) ∨
       ∃ B ∈ blocks, Block g B ∧ HasFace g B ∧ n = B.length) := by
-  have covers (C : List Nat) (hc : Block g C) (face : HasFace g C) :
-      ∃ B ∈ blocks.filter flag, B.Perm C := by
-    obtain ⟨s,a,b,c,d,e,hex,sub⟩ := face
-    obtain ⟨B,hb,inside,unique⟩ := hexagon_block dec hex
-    have marked := (marked_iff (dec.sound B hb)).mpr ⟨s,a,b,c,d,e,hex,inside⟩
-    exact ⟨B, List.mem_filter.mpr ⟨hb,(correct B hb).mpr marked⟩, unique C hc sub⟩
   have scan := scan_max (blocks.filter flag)
   constructor
   · intro C hc face
-    obtain ⟨B,hb,order⟩ := covers C hc face
+    obtain ⟨B,hb,order⟩ := covered_face dec correct hc face
     exact order.length_eq ▸ scan.1 B hb
   · rcases scan.2 with ⟨empty,h⟩ | ⟨B,mem,h⟩
     · left
       refine ⟨h, ?_⟩
       rintro ⟨C,hc,face⟩
-      obtain ⟨B,hb,_⟩ := covers C hc face
+      obtain ⟨B,hb,_⟩ := covered_face dec correct hc face
       simp [empty] at hb
     · obtain ⟨hb,mark⟩ := List.mem_filter.mp mem
       have block := dec.sound B hb
       exact .inr ⟨B,hb,block,(marked_iff block).mp ((correct B hb).mp mark),h⟩
+
+/-- The two columns in output order. First determine the maximum clean
+size, then consider full components of just the blocks attaining it. -/
+def sizes (candidates : List (List Nat)) (component : List Nat → List Nat) : Nat × Nat :=
+  let clean := largest candidates
+  let tied := candidates.filter fun B => B.length == clean
+  (largest (tied.map component), clean)
+
+/-- With no detected hexagon there is no seed for either count. -/
+theorem no_hexagons {g : Adj} {blocks : List (List Nat)} {flag : List Nat → Bool}
+    (correct : ∀ B ∈ blocks, flag B = true ↔ Marked g B)
+    (none : ¬∃ s a b c d e, inducedSix g s a b c d e) (component : List Nat → List Nat) :
+    sizes (blocks.filter flag) component = (0,0) := by
+  have empty : blocks.filter flag = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro B mem marked
+    obtain ⟨s,a,b,c,d,e,hex,_⟩ := (correct B mem).mp marked
+    exact none ⟨s,a,b,c,d,e,hex⟩
+  rw [empty]
+  rfl
+
+/-- Assuming correct block and witness data plus exhausted traversals,
+the chosen sizes come from the same block and component. Any competing
+backbone is smaller, or ties on clean size and has no larger component. -/
+theorem sizes_spec {g : Adj} (sym : Symmetric g) {blocks : List (List Nat)}
+    (dec : Decomposition g blocks) {flag : List Nat → Bool}
+    (correct : ∀ B ∈ blocks, flag B = true ↔ Marked g B)
+    (component : List Nat → List Nat)
+    (traversed : ∀ B ∈ blocks.filter flag, B.length = largest (blocks.filter flag) →
+      Component g B (component B)) :
+    let (full,clean) := sizes (blocks.filter flag) component
+    (∀ B C, Block g B → HasFace g B → Component g B C →
+      B.length < clean ∨ (B.length = clean ∧ C.length ≤ full)) ∧
+    ((full = 0 ∧ clean = 0 ∧ ¬∃ B, Block g B ∧ HasFace g B) ∨
+      ∃ B C, Block g B ∧ HasFace g B ∧ Component g B C ∧ clean = B.length ∧ full = C.length ∧
+        B ⊆ C ∧ clean ≤ full ∧ full - clean = (C.filter fun x => !B.contains x).length) := by
+  let candidates := blocks.filter flag
+  let clean := largest candidates
+  let tied := candidates.filter fun B => B.length == clean
+  have best := largest_block dec flag correct
+  have scan := scan_max (tied.map component)
+  constructor
+  · intro B C block face comp
+    have le : B.length ≤ clean := best.1 B block face
+    rcases Nat.lt_or_eq_of_le le with smaller | equal
+    · exact .inl smaller
+    obtain ⟨D,mem,order⟩ := covered_face dec correct block face
+    have maxD := order.length_eq.trans equal
+    have tiedD : D ∈ tied := List.mem_filter.mpr ⟨mem,beq_iff_eq.mpr maxD⟩
+    have hd := dec.sound D (List.mem_filter.mp mem).1
+    have same := (traversed D mem maxD).perm sym hd block order comp
+    exact .inr ⟨equal, same.length_eq ▸ scan.1 _ (List.mem_map.mpr ⟨D,tiedD,rfl⟩)⟩
+  · rcases scan.2 with ⟨empty,zero⟩ | ⟨C,mem,full⟩
+    · left
+      rcases best.2 with none | ⟨B,_,block,face,equal⟩
+      · exact ⟨zero,none⟩
+      obtain ⟨D,mem,order⟩ := covered_face dec correct block face
+      have tiedD : D ∈ tied :=
+        List.mem_filter.mpr ⟨mem,beq_iff_eq.mpr (order.length_eq.trans equal.symm)⟩
+      have present : component D ∈ tied.map component := List.mem_map.mpr ⟨D,tiedD,rfl⟩
+      simp [empty] at present
+    · obtain ⟨B,h,rfl⟩ := List.mem_map.mp mem
+      obtain ⟨mem,tie⟩ := List.mem_filter.mp h
+      obtain ⟨hb,mark⟩ := List.mem_filter.mp mem
+      have block := dec.sound B hb
+      have face := (marked_iff block).mp ((correct B hb).mp mark)
+      have equal : clean = B.length := (beq_iff_eq.mp tie).symm
+      have comp := traversed B mem equal.symm
+      refine .inr ⟨B,component B,block,face,comp,equal,full,?_⟩
+      change B ⊆ component B ∧ clean ≤ largest (tied.map component) ∧
+        largest (tied.map component) - clean = _
+      rw [equal,full]
+      exact comp.difference sym block
 
 end Tube
 

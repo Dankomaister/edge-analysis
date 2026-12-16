@@ -19,31 +19,38 @@ git clone https://github.com/Dankomaister/edge-analysis.git
 cd edge-analysis
 cargo build --release --locked
 target/release/edge-analysis -i tests/fixtures/rims.xyz -r 0 0 1
+cat edge_info.txt
 ```
 
-The [synthetic test input](tests/fixtures/) contains four structures. The range `-r 0 0 1` selects just the first frame. Frame 0 is an open $(7,0)$ tube. Its two ends produce two rows at timestep 100.
+By default, each run writes two files in the working directory. **`edge_info.txt`** contains the rim table and **`edge_rings.txt`** contains the closed periods of uncensored interface rings.
+
+The [synthetic test input](tests/fixtures/) contains four structures. The range `-r 0 0 1` selects just the first frame. Frame 0 is an open $(7,0)$ tube. Its two ends produce two rows at timestep 100. With only one frame, the ring file contains just its header.
 
 ```text
-# timestep        configuration               string chirality tube_size length N_A N_Z N_H N_kA N_kZ N_kH valid
-       100            >00000051               ZZZZZH     (7,0)        45      8   0   5   3    0    0    1     1
-       100             >0000000              ZZZZZZZ     (7,0)        45      7   0   7   0    0    7    0     1
+# timestep        configuration               string chirality tube_size tube_size_clean length N_A N_Z N_H N_kA N_kZ N_kH valid
+       100            >00000051               ZZZZZH     (7,0)        53              45      8   0   5   3    0    0    1     1
+       100             >0000000              ZZZZZZZ     (7,0)        53              45      7   0   7   0    0    7    0     1
 ```
 
 The first rim has five zigzag sites (`Z`) and one protruding hexagon (`H`). The hexagon contributes three outer atoms, giving a length of eight. One of those three atoms carries a carbon attachment, so `N_kH` is one.
 
-**Filter on `valid=1` before counting edge configurations.** A rejected rim can still have a provisional word and chirality.
+The [tube sizes](docs/method.md#tube-size) apply to the entire frame. Here `tube_size` counts 53 connected carbon atoms and `tube_size_clean` counts 45 atoms in the backbone. Their difference gives **8 attached carbon atoms** across the tube, including every atom in an attached chain.
+
+**Filter on `valid=1` before counting edge configurations.** Valid configurations start with `>`. On a rejected rim, `*0000000` and `(7,0)*` mark a provisional configuration and chirality derived from the remaining hexagons. The rim has `length=0` because its outer atoms could not be assigned. Both tube sizes are still reported.
 
 ## Analyze trajectories
 
 ```sh
-target/release/edge-analysis -i trajectory.xyz -o edges.txt
-target/release/edge-analysis -i growth.dump -o edges.txt --rings rings.txt
+target/release/edge-analysis -i trajectory.xyz
+target/release/edge-analysis -i growth.dump -o run1 --min-ring-samples 3
 target/release/edge-analysis -i part1.dump part2.dump -r 0 1000 10
 ```
 
+Use `-o PREFIX` or `--output PREFIX` to name both reports. The second command writes `run1-edge_info.txt` and `run1-edge_rings.txt`. To place both in an existing `results/` directory, use `-o results/run1`.
+
 Input files form one timeline. The reader removes duplicate restart snapshots before numbering frames and reconstructs continuous timesteps. Use `-r START STOP STEP` to select retained frames. The stop is inclusive. See [frame selection and restarts](docs/usage.md#frames-and-restarts) for the exact rules.
 
-`--rings FILE` writes [one row per closed period](docs/output-formats.md#interface-ring-lifetimes) for exposed hexagons and nonhexagonal interface defects. Rows are grouped by size and ordered by the start of each period. The tracker matches the set of atom IDs across frames. **Keep the same row order when the input has no IDs.**
+`edge_rings.txt` contains [one row per closed period](docs/output-formats.md#interface-ring-lifetimes) for exposed hexagons and nonhexagonal interface defects. Rows are grouped by size and ordered by the start of each period. The tracker matches the set of atom IDs across frames. **Keep the same row order when the input has no IDs.**
 
 By default two consecutive detections confirm closure and two consecutive misses confirm opening. Use `--min-ring-samples 1` for immediate confirmation. If the filtered state is closed at the first or last selected frame, the report excludes **every period of that ring ID**. A retained ring's lifespan runs from its first closure to its last opening, including time open in between.
 

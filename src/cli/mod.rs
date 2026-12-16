@@ -25,18 +25,6 @@ fn same_file(input: &Path, output: &Path) -> io::Result<bool> {
     }
 }
 
-fn same_destination(a: &Path, b: &Path) -> io::Result<bool> {
-    if a.try_exists()? && b.try_exists()? {
-        return same_file(a, b);
-    }
-    // New files have no identity yet. Compare the parent directories to
-    // catch aliases such as "dir/../out" and "./out" before staging either.
-    if a.file_name() != b.file_name() {
-        return Ok(false);
-    }
-    same_file(&a.with_file_name("."), &b.with_file_name("."))
-}
-
 fn write_file(
     inputs: &[PathBuf],
     path: &Path,
@@ -74,26 +62,21 @@ fn write_file(
 
 pub(crate) fn run() -> Result {
     let opts = Options::parse();
-    if let (Some(edges), Some(rings)) = (&opts.destination, &opts.rings)
-        && same_destination(edges, rings)?
+    // The generated filenames are distinct, but existing links can alias.
+    if opts.edge_output.try_exists()?
+        && opts.ring_output.try_exists()?
+        && same_file(&opts.edge_output, &opts.ring_output)?
     {
-        return Err("--output and --rings must be different files".into());
+        return Err(format!(
+            "{} and {} refer to the same file",
+            opts.edge_output.display(),
+            opts.ring_output.display()
+        )
+        .into());
     }
-
-    let analyze = |edges: &mut dyn Write| match &opts.rings {
-        Some(path) => write_file(&opts.inputs, path, "rings", |rings| {
-            pipeline::run(&opts, edges, Some(rings))
-        }),
-        None => pipeline::run(&opts, edges, None),
-    };
-    let result = match &opts.destination {
-        Some(path) => write_file(&opts.inputs, path, "edges", analyze),
-        None => analyze(&mut io::stdout().lock()),
-    };
-    // An early pipe close can be normal for a single streamed table.
-    // With --rings it would silently discard the staged lifetime report.
-    match result {
-        Err(e) if opts.rings.is_none() && crate::broken_pipe(e.as_ref()) => Ok(()),
-        result => result,
-    }
+    write_file(&opts.inputs, &opts.edge_output, "edges", |edges| {
+        write_file(&opts.inputs, &opts.ring_output, "rings", |ring_report| {
+            pipeline::run(&opts, edges, ring_report)
+        })
+    })
 }

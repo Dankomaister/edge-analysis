@@ -27,9 +27,12 @@ jobs:
       - run: cargo test --locked
       - run: cargo doc --locked --no-deps
       - run: cargo build --release --locked
-      - name: Compare the release report with the synthetic reference table
+      - name: Check both default reports on the synthetic trajectory
         shell: bash
-        run: target/release/edge-analysis -i tests/fixtures/rims.xyz | diff -u tests/fixtures/rims.txt -
+        run: |
+          target/release/edge-analysis -i tests/fixtures/rims.xyz
+          diff -u tests/fixtures/rims.txt edge_info.txt
+          echo '# id size start_timestep end_timestep' | diff -u - edge_rings.txt
 
   lean:
     name: Lean proofs

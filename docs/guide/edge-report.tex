@@ -1,13 +1,13 @@
 \chapterpage{TRAJECTORY OUTPUT}{src/rim/report.rs\enspace $\cdot$\enspace src/output.rs\enspace $\cdot$\enspace proofs/EdgeReport.lean}{Read the space-separated report}{report}
-\lead{Each letter in \code{string} represents one physical outer motif. The six count columns measure individual atoms. Frame 586 of \code{dump.xyz} shows why that distinction matters.}
+\lead{Frame 586 of \code{dump.xyz} shows how to count the tube backbone, attached carbons and outer edge atoms. Each letter in \code{string} represents one outer motif.}
 
-\sub{One record, shown in two parts}
+\sub{One record from \code{edge_info.txt}, shown in two parts}
 \begingroup\tabstyle
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
 \toprule
-\code{timestep}&\code{configuration}&\code{string}&\code{chirality}&\code{tube_size}&\code{length}\\
+\code{timestep}&\code{configuration}&\code{string}&\code{chirality}&\code{tube_size}&\code{tube_size_clean}&\code{length}\\
 \midrule
-29300000&\word{>00100101010021101}&\word{ZAZAAAZHZA}&$(8,8)$&243&17\\
+29300000&\word{>00100101010021101}&\word{ZAZAAAZHZA}&$(8,8)$&246&243&17\\
 \bottomrule
 \end{tabular*}\par
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
@@ -35,15 +35,17 @@
 \end{tikzpicture}}
 \figcap{FIG. 18}{Filled dots are outer atoms. Each open dot is the first carbon attached to a Klein site. The labels give the two input rows. One of the three H atoms has an attachment, so \code{N_H} is 3 and \code{N_kH} is 1.}
 
-An exposed run with $k$ sides starts with one inner atom. The other $k-1$ atoms form an outer motif when $k>1$. Skip the inner atoms and keep the order of the canonical word. Five pairs, four zigzag sites and one protrusion give
+An exposed run of $k$ sides has one inner atom followed by $k-1$ outer atoms. Five armchair pairs, four zigzag sites and one protrusion give
 \[
   \text{length}=2\,\#\mathrm A+\#\mathrm Z+3\,\#\mathrm H=10+4+3=17.
 \]
-In frame 2 of \code{tests/fixtures/rims.xyz}, four consecutive outer atoms invalidate one rim. At timestep 120 its row shows a provisional word and \code{string=None}. The opposite rim is valid and has five armchair pairs, so its string is \code{AAAAA} and \code{N_A} is 10.
+In frame 2 of \code{tests/fixtures/rims.xyz}, four consecutive outer atoms invalidate one rim. At step 120 its provisional word is \word{*010101010521}, its chirality is \word{(5,5)*} and its length is zero. The opposite rim has five armchair pairs, so \word{AAAAA} gives length 10. Both tube sizes are 74 on both rows.
 
 \sub{Which carbons belong to the tube?}
-The code selects the largest carbon block containing a hexagon that stays connected after any one vertex is removed. This includes fused cap and interface rings. A triangle that hangs from one site through a single bond contributes no additional tube atoms. The original site remains part of the tube.
+\code{tube_size_clean} counts the largest vertex-biconnected carbon block containing a hexagon. This backbone includes fused caps and rings and stays connected after removing any one atom. Ties favor the larger connected component. Without a hexagon, both sizes are zero.
 
-\textbf{Continuous time.} A skipped copy adds no time. On \guidepage{lammps}, raw step 0 repeats the structure at step 117. The next raw step, 3, gives continuous time 120. A reset with changed geometry advances by the previous interval. Without timestamps, time starts at zero and advances by one per retained frame.
+\code{tube_size} counts every carbon reachable from the backbone by C--C bonds ($r<1.85\A$ by default, adjustable with \code{-c}). The difference counts attached carbons in whole chains, branches and pendant rings. Here $246-243=3$, the three open dots in Fig.~18. Both sizes apply to the entire frame.
+
+\textbf{Continuous time.} For restarts, see \guidepage{lammps}. Untimed trajectories start at zero and advance by one per retained frame.
 \vfill
-\takeaway{Check \code{valid} first.}{For \code{valid=0}, the string is \code{None} and all six counts are zero. A provisional word, chirality and length can describe the remaining hexagonal mesh. Exclude these rows when counting configurations.}
+\takeaway{Check \code{valid} first.}{Count only rows with \code{valid=1}. Their words start with \word{>}. For \code{valid=0}, length and all six site counts are zero and the string is \code{None}. A provisional word starts with \word{*} and its chirality ends with \word{*}. Without a word, both fields show \code{None} with no asterisks.}

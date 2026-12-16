@@ -1,11 +1,8 @@
 //! Native LAMMPS text frames and agreement with the existing XYZ workflow.
+mod common;
+
 use edge_analysis::xyz::Frames;
-use std::{
-    fmt::Write as _,
-    fs::{self, File},
-    io::Write as _,
-    process::{self, Command},
-};
+use std::fmt::Write as _;
 
 const ONE: &str = concat!(
     "ITEM: TIMESTEP\n500\nITEM: NUMBER OF ATOMS\n1\n",
@@ -82,29 +79,8 @@ fn malformed_or_unsupported_dumps_report_the_line_and_stop() {
     }
 }
 
-// Use a neutral extension for both formats so detection must use the content.
 fn cli(input: &str, args: &[&str]) -> String {
-    let path = std::env::temp_dir().join(format!(
-        "edge-analysis-{}-{:?}.txt",
-        process::id(),
-        std::thread::current().id()
-    ));
-    File::create_new(&path)
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
-        .args(args)
-        .arg(&path)
-        .output();
-    fs::remove_file(path).unwrap();
-    let output = output.unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).unwrap()
+    common::run(input.as_bytes(), args, true).edges
 }
 
 #[test]

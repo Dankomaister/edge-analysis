@@ -7,10 +7,10 @@ Build with `cargo build --release --locked`. The following commands run from the
 ```sh
 target/release/edge-analysis --help
 target/release/edge-analysis -i tests/fixtures/rims.xyz -r 0 3 2
-target/release/edge-analysis tests/fixtures/rims.xyz -r 1 1 1 -o edges.txt
+target/release/edge-analysis tests/fixtures/rims.xyz -r 1 1 1 -o sample
 ```
 
-The first range selects both ends of frames 0 and 2. The second writes both ends of frame 1 to `edges.txt`.
+The first range selects both ends of frames 0 and 2 and writes `edge_info.txt` and `edge_rings.txt`. The second selects frame 1 and writes `sample-edge_info.txt` and `sample-edge_rings.txt`, preserving the first pair.
 
 ## Inputs and options
 
@@ -18,9 +18,8 @@ Pass a single path or use `-i FILE...` (`--input`) for a list in chronological o
 
 | Option | Effect |
 |---|---|
-| `-o FILE`, `--output FILE` | Write the report to this path. By default the report goes to standard output. |
-| `--rings FILE` | Write a separate [table of closed periods for uncensored rings](output-formats.md#interface-ring-lifetimes) after processing all selected frames. |
-| `--min-ring-samples N` | Require N consecutive detections to confirm closure and N consecutive misses to confirm opening. Requires `--rings`. Default 2, minimum 1. |
+| `-o PREFIX`, `--output PREFIX` | Prepend `PREFIX-` to both filenames. Omit the option for `edge_info.txt` and `edge_rings.txt` in the working directory. |
+| `--min-ring-samples N` | Require N consecutive detections to confirm closure and N consecutive misses to confirm opening. Default 2, minimum 1. |
 | `-r START STOP STEP`, `--range` | Select START, START + STEP, … through **inclusive** STOP. `-r 0,3,2` also works. |
 | `-t N`, `--threads N` | Set a positive worker count. Defaults to all available CPUs. Use `-t 1` to read serially. |
 | `-c R`, `--cutoff R` | Infer a C–C bond at a minimum-image distance strictly below R in Å. Default 1.85. |
@@ -28,13 +27,13 @@ Pass a single path or use `-i FILE...` (`--input`) for a list in chronological o
 
 Omitting `--range` processes all retained frames. Use `-r 25 25 1` for frame 25 alone or `-r 0 1000 10` for every tenth frame through frame 1000. The range requires `0 ≤ START ≤ STOP` and `STEP > 0`. A stop beyond the last frame is fine. An empty selection produces an error.
 
-The [compact table](output-formats.md#compact-table) records the rims at each selected timestep.
+Every analysis writes the [compact table](output-formats.md#compact-table) and the [closed periods for uncensored rings](output-formats.md#interface-ring-lifetimes). The prefix can include a directory. For example, `-o results/run1` writes `results/run1-edge_info.txt` and `results/run1-edge_rings.txt`. The directory must already exist.
 
 ## Tracking interface rings
 
 ```sh
-target/release/edge-analysis -i part1.dump part2.dump -o edges.txt --rings rings.txt
-target/release/edge-analysis -i growth.xyz --rings rings.txt --min-ring-samples 3 -r 0 1000 10
+target/release/edge-analysis -i part1.dump part2.dump -o combined
+target/release/edge-analysis -i growth.xyz --min-ring-samples 3 -r 0 1000 10
 ```
 
 In the second command, detections at frames 20, 30 and 40 confirm closure at frame 20. Misses at 50 and 60 followed by a detection at 70 leave the ring closed. A third consecutive miss at 70 would instead confirm opening at frame 50. Only selected frames count. An unresolved frame counts as a miss. See [the sampling rule](method.md#ring-tracking-and-sampling).
@@ -117,7 +116,7 @@ Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply le
 
 Counts and diagnostics go to standard error. A rejected rim or an unresolved frame has `valid=0` in the compact table. For individual rejection reasons, see the [Rust analysis results](output-formats.md#rust-analysis-results). Parsing and I/O errors, invalid arguments and empty selections return a nonzero exit status.
 
-For ordinary files, `-o` and `--rings` stage reports in their destination directories and replace each destination after successful analysis. Use distinct paths for the two outputs and keep both separate from the inputs. Standard output and streams can contain partial results if a later record fails.
+For ordinary files the CLI stages both reports in the destination directory and replaces each file after successful analysis. Use a different prefix for each run to keep earlier reports. Neither output may refer to an input file or to the other output.
 
 Large regular files can be processed in parallel. Reports retain input order. For validation of every atom row, run without `--range`. A bounded selection can stop before the rest of the input, and workers can skip decoding unselected LAMMPS rows.
 

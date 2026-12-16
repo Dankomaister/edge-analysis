@@ -32,11 +32,18 @@ fn outer_counts_match_the_compact_report() {
     let mut valid = 0;
     let mut decorated = 0;
     for frame in Frames::new(INPUT) {
-        let data = analyze(&frame.unwrap(), 1.85).unwrap();
+        let frame = frame.unwrap();
+        let data = analyze(&frame, 1.85).unwrap();
+        assert_eq!(data.tube_size(), frame.atoms.len() - 1); // Exclude Fe.
         for index in 0..data.rims.len() {
             let report = data.edge_report(index).unwrap();
+            assert_eq!(report.tube_size, data.tube_size());
+            assert_eq!(report.tube_size_clean, data.tube_size_clean());
             let counts = data.outer_edge_check(index);
             if !report.valid() {
+                // Both rejected rims in this fixture have a provisional word.
+                assert!(report.configuration.is_some());
+                assert_eq!(report.length(), 0);
                 assert!(counts.is_none());
                 assert!(data.rim_atoms(index).is_none());
                 continue;

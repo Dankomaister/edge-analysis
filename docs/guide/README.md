@@ -11,10 +11,16 @@
 | 12–16 | Atom labels, cyclic cuts and motifs |
 | 17–18 | Independent outer atom counts and Klein attachments |
 | 19–20 | Test coverage, Lean proofs and command-line options |
-| 21–22 | LAMMPS input, duplicates, continuous time and the compact report |
-| 23 | Ring identity, consecutive samples and lifetime output |
+| 21–22 | LAMMPS input, duplicates, continuous time, the edge table and both tube sizes |
+| 23 | Ring identity, consecutive samples and closed periods |
 
 The numbered MD frames illustrate a research trajectory. Its coordinates are not distributed. Run the command-line examples from the repository root with the [synthetic test structures](../../tests/fixtures/). For the illustrative timeline on page 23, substitute your own trajectory for `growth.dump`.
+
+Each analysis writes two files in the current directory by default. `edge_info.txt` contains the edge table and `edge_rings.txt` contains the ring periods.
+
+In the edge table, `tube_size` counts the connected tube including attached carbons. `tube_size_clean` counts the backbone alone, including fused caps and rings. Page 22 shows how their difference relates to the three attachments in frame 586.
+
+Use `-o PREFIX` or `--output PREFIX` to give both files a common prefix. For example, `-o sample` writes `sample-edge_info.txt` and `sample-edge_rings.txt`. Use `-o results/sample` to place both files in an existing `results/` directory.
 
 ## Rebuild the PDF
 

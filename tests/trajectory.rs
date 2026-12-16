@@ -1,23 +1,14 @@
 //! End-to-end contracts for both ends of a tube, including rejected rims.
+mod common;
+
 use edge_analysis::{Frames, Rim, analyze};
-use std::process::Command;
 
 fn report(args: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
-        .arg("tests/fixtures/rims.xyz")
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{args:?} {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).unwrap()
+    common::run(include_bytes!("fixtures/rims.xyz"), args, true).edges
 }
 
 #[test]
-fn compact_report_matches_the_original_analysis() {
+fn compact_report_marks_provisional_configurations_and_chiralities() {
     assert_eq!(report(&[]), include_str!("fixtures/rims.txt"));
 }
 
@@ -48,7 +39,7 @@ fn unresolved_frame_has_one_placeholder() {
     assert_eq!(
         fields,
         [
-            "100", "None", "None", "None", "0", "0", "0", "0", "0", "0", "0", "0", "0"
+            "100", "None", "None", "None", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"
         ]
     );
     assert_eq!(result.lines().count(), 2);

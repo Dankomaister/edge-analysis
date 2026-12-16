@@ -1,39 +1,13 @@
 //! Exercise the real CLI and compare every output byte and diagnostic.
-use std::io::Write;
-use std::process::{self, Command, Output};
+mod common;
+
+use std::process::Command;
 
 fn compare(data: &[u8], args: &[&str], success: bool) {
-    let path = std::env::temp_dir().join(format!(
-        "edge-parallel-{}-{}",
-        process::id(),
-        std::thread::current().name().unwrap()
-    ));
-    let mut file = std::fs::File::create_new(&path).unwrap();
-    file.write_all(data).unwrap();
-    drop(file);
-    let run = |n: &str| -> Output {
-        Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
-            .args(["--threads", n])
-            .args(args)
-            .arg(&path)
-            .output()
-            .unwrap()
-    };
+    let run = |n: &str| common::run(data, &[&["--threads", n][..], args].concat(), success);
     let serial = run("1");
     let parallel = run("4");
-    std::fs::remove_file(path).unwrap();
-    assert_eq!(
-        serial.status.success(),
-        success,
-        "{}",
-        String::from_utf8_lossy(&serial.stderr)
-    );
-    assert_eq!(parallel.status, serial.status);
-    assert_eq!(parallel.stderr, serial.stderr);
-    assert!(
-        parallel.stdout == serial.stdout,
-        "output differs for {args:?}"
-    );
+    assert!(parallel == serial, "output differs for {args:?}");
 }
 
 #[test]

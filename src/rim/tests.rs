@@ -4,25 +4,28 @@ use super::{
     boundary::boundaries,
     mesh::hexagons,
     trace::Trace,
-    tube::tube_size,
+    tube::tube_sizes,
 };
 use crate::Atom;
 
 #[test]
-fn tube_size_keeps_fused_pentagon_and_excludes_branched_chains() {
+fn tube_sizes_keep_the_fused_pentagon_and_count_the_whole_attached_branch() {
     let mut graph = vec![Neighbors::default(); 32];
     // A larger disconnected cycle without any hexagon is ineligible.
     for i in 0..11 {
         connect(&mut graph, i, (i + 1) % 11).unwrap();
     }
-    assert_eq!(tube_size(&graph, &hexagons(&graph, None)), 0);
+    assert_eq!(
+        tube_sizes(&graph, &hexagons(&graph, None)),
+        TubeSizes::default()
+    );
     for start in [11, 17] {
         for i in 0..6 {
             connect(&mut graph, start + i, start + (i + 1) % 6).unwrap();
         }
     }
     // Fused pentagon 17–23–24–25–18 shares an edge with the second
-    // hexagon. The other hexagon and the branched tail do not count.
+    // hexagon. The four atoms in its branched tail count only in the total.
     for (u, v) in [
         (17, 23),
         (23, 24),
@@ -35,18 +38,22 @@ fn tube_size_keeps_fused_pentagon_and_excludes_branched_chains() {
     ] {
         connect(&mut graph, u, v).unwrap();
     }
-    assert_eq!(tube_size(&graph, &hexagons(&graph, None)), 9);
-    // Even when reached from a hexagon, the 11-cycle is a separate
-    // block with no witness edge. Reverse a face traversal to put its
-    // witness on a DFS back edge instead of the first tree edge.
+    let expected = TubeSizes {
+        total: 13,
+        clean: 9,
+    };
+    assert_eq!(tube_sizes(&graph, &hexagons(&graph, None)), expected);
+    // The other component now has 17 atoms but a smaller backbone (6).
+    // Its branches must not be added to the selected tube. Reverse a face
+    // to put its witness on a DFS back edge instead of the first tree edge.
     connect(&mut graph, 0, 11).unwrap();
     let mut faces = hexagons(&graph, None);
     faces.last_mut().unwrap()[1..].reverse();
-    assert_eq!(tube_size(&graph, &faces), 9);
+    assert_eq!(tube_sizes(&graph, &faces), expected);
 }
 
 #[test]
-fn tube_size_excludes_pendant_rings_even_if_they_are_hexagons() {
+fn pendant_rings_count_only_in_the_total_even_if_they_are_hexagons() {
     let mut graph = vec![Neighbors::default(); 17];
     for start in [0, 11] {
         for i in 0..6 {
@@ -69,7 +76,30 @@ fn tube_size_excludes_pendant_rings_even_if_they_are_hexagons() {
     }
     let faces = hexagons(&graph, None);
     assert_eq!(faces.len(), 2);
-    assert_eq!(tube_size(&graph, &faces), 6);
+    assert_eq!(
+        tube_sizes(&graph, &faces),
+        TubeSizes {
+            total: 17,
+            clean: 6
+        }
+    );
+}
+
+#[test]
+fn equal_backbones_select_the_larger_component_in_either_order() {
+    let mut graph = vec![Neighbors::default(); 14];
+    for start in [0, 6] {
+        for i in 0..6 {
+            connect(&mut graph, start + i, start + (i + 1) % 6).unwrap();
+        }
+    }
+    connect(&mut graph, 6, 12).unwrap();
+    connect(&mut graph, 12, 13).unwrap();
+    let mut faces = hexagons(&graph, None);
+    let expected = TubeSizes { total: 8, clean: 6 };
+    assert_eq!(tube_sizes(&graph, &faces), expected);
+    faces.reverse();
+    assert_eq!(tube_sizes(&graph, &faces), expected);
 }
 
 #[test]
@@ -97,11 +127,12 @@ fn tube_size_tracks_nonmesh_bonds_in_the_cached_topology() {
         });
     }
     let mut analyzer = Analyzer::default();
-    for (species, expected) in [("Fe", 6), ("C", 8), ("C", 8), ("Fe", 6)] {
+    for (species, total, clean) in [("Fe", 7, 6), ("C", 8, 8), ("C", 8, 8), ("Fe", 7, 6)] {
         frame.atoms[7].species = species.into();
         let analysis = analyzer.analyze(&frame, 1.1).unwrap();
         assert_eq!(analysis.hexagons, 1);
-        assert_eq!(analysis.tube_size(), expected);
+        assert_eq!(analysis.tube_size(), total);
+        assert_eq!(analysis.tube_size_clean(), clean);
     }
 }
 
@@ -116,7 +147,10 @@ fn four_outer_groups_invalidate_the_whole_rim() {
     assert_eq!(groups, &[[2, 3, 4, 5], [10, 11, 12, 13]]);
     let analysis = Analysis {
         provisional: vec![(0, trace.provisional.unwrap())],
-        tube_size: 16,
+        tube: TubeSizes {
+            total: 16,
+            clean: 16,
+        },
         hexagons: 8,
         rims: vec![trace.rim],
         mesh_degrees: Vec::new(),
@@ -127,7 +161,8 @@ fn four_outer_groups_invalidate_the_whole_rim() {
     assert_eq!(report.string, None);
     assert_eq!(report.atoms, AtomCounts::default());
     assert_eq!(report.klein, AtomCounts::default());
-    assert_eq!(report.length(), 8);
+    assert_eq!(report.configuration.unwrap().labels().len(), 8);
+    assert_eq!(report.length(), 0);
     assert!(analysis.outer_edge_check(0).is_none());
     assert!(analysis.rim_atoms(0).is_none());
 }
@@ -136,7 +171,7 @@ fn four_outer_groups_invalidate_the_whole_rim() {
 fn outer_sum_checks_the_word_against_the_mesh() {
     let mut analysis = Analysis {
         provisional: Vec::new(),
-        tube_size: 8,
+        tube: TubeSizes { total: 8, clean: 8 },
         hexagons: 4,
         rims: vec![Rim::Valid {
             edge: Edge::from_labels(&[0, 1, 0, 1]).unwrap(),
@@ -230,11 +265,11 @@ fn local_search_matches_fresh_dfs_for_insertions_deletions_and_chords() {
         assert_eq!(faces, hexagons(&adj, None));
         let mut outside = adj.clone();
         let mesh = boundaries(&faces, &mut outside).unwrap();
-        let tube_size = tube_size(&adj, &faces);
+        let tube = tube_sizes(&adj, &faces);
         previous = Some(Topology {
             bonds: adj,
             faces,
-            tube_size,
+            tube,
             mesh,
             outside,
         });

@@ -144,11 +144,15 @@ fn check_one_defect(frame: &Frame, mut ring: Vec<usize>, mut bottom: Vec<usize>)
         let counts = analysis.outer_edge_check(i);
         let report = analysis.edge_report(i).unwrap();
         assert_eq!(report.valid(), matches!(rim, Rim::Valid { .. }));
-        assert_eq!(report.length(), 10);
+        assert_eq!(report.configuration.unwrap().labels().len(), 10);
         match rim {
-            Rim::Valid { .. } => assert_eq!(counts.unwrap().motif_sum(), 10),
+            Rim::Valid { .. } => {
+                assert_eq!(report.length(), 10);
+                assert_eq!(counts.unwrap().motif_sum(), 10);
+            }
             Rim::FourOuter { .. } => panic!("expected an interface defect"),
             Rim::InterfaceDefect { .. } => {
+                assert_eq!(report.length(), 0);
                 assert!(counts.is_none());
                 assert!(analysis.rim_atoms(i).is_none());
             }
@@ -195,6 +199,7 @@ fn klein_attaches_to_one_outer_atom_independently_of_chain_length() {
         let [x, y, z] = top.pos;
         let clean = analyze(&frame, 1.85).unwrap();
         assert_eq!(clean.rims.len(), 2);
+        assert_eq!(clean.tube_size(), frame.atoms.len());
         // Cutting the strip can already leave dangling carbons on the other rim.
         let baseline = (0..clean.rims.len())
             .map(|i| {
@@ -221,7 +226,8 @@ fn klein_attaches_to_one_outer_atom_independently_of_chain_length() {
             }
             let analysis = analyze(&frame, 1.85).unwrap();
             assert_eq!(analysis.rims.len(), clean.rims.len());
-            assert_eq!(analysis.tube_size(), clean.tube_size());
+            assert_eq!(analysis.tube_size(), frame.atoms.len() - 1); // Exclude Fe.
+            assert_eq!(analysis.tube_size_clean(), clean.tube_size_clean());
             let mut found = 0;
             let mut decorated = 0;
             for i in 0..analysis.rims.len() {
@@ -252,8 +258,43 @@ fn klein_attaches_to_one_outer_atom_independently_of_chain_length() {
 }
 
 #[test]
+fn disconnected_tubes_are_ranked_by_backbone_then_connected_size() {
+    let first = tube(10, 0);
+    let total = first.atoms.len();
+    let backbone = analyze(&first, 1.85).unwrap().tube_size_clean();
+    // Give the second tube three more carbons overall by extending a chain.
+    // It wins only when its backbone is as large as the first tube's.
+    for (n, expected) in [(9, total), (10, total + 3)] {
+        let mut frame = first.clone();
+        let mut other = tube(n, 0);
+        let mut tip = other
+            .atoms
+            .iter()
+            .max_by(|a, b| a.pos[2].total_cmp(&b.pos[2]))
+            .unwrap()
+            .clone();
+        while other.atoms.len() < total + 3 {
+            tip.pos[2] += 1.42;
+            other.atoms.push(tip.clone());
+        }
+        for atom in &mut other.atoms {
+            atom.pos[0] += 30.;
+        }
+        frame.atoms.extend(other.atoms);
+        for _ in 0..2 {
+            let analysis = analyze(&frame, 1.85).unwrap();
+            assert_eq!(analysis.rims.len(), 4);
+            assert_eq!(analysis.tube_size(), expected);
+            assert_eq!(analysis.tube_size_clean(), backbone);
+            frame.atoms.reverse();
+        }
+    }
+}
+
+#[test]
 fn two_direct_carbons_give_one_klein_site_across_a_periodic_face() {
     let mut frame = tube(10, 0);
+    let backbone = analyze(&frame, 1.85).unwrap().tube_size_clean();
     let [x, y, z] = frame.atoms[95].pos;
     let first = frame.atoms.len() + 1;
     for offset in [-1.2, 1.2] {
@@ -269,6 +310,8 @@ fn two_direct_carbons_give_one_klein_site_across_a_periodic_face() {
     }
     let analysis = analyze(&frame, 1.85).unwrap();
     assert_eq!(analysis.rims.len(), 2);
+    assert_eq!(analysis.tube_size(), frame.atoms.len());
+    assert_eq!(analysis.tube_size_clean(), backbone);
     for i in 0..analysis.rims.len() {
         let atoms = analysis.rim_atoms(i).unwrap();
         let marked: Vec<_> = atoms.iter().filter(|a| a.klein.is_some()).collect();

@@ -21,8 +21,10 @@ pub struct EdgeReport<'a> {
     pub configuration: Option<&'a Edge>,
     /// One Z, A or H per outer motif on an accepted rim, starting at the word cut.
     pub string: Option<String>,
-    /// Backbone carbon count for the entire frame, shared by both ends of a tube.
+    /// All carbons connected to the tube, including attached chains and branches.
     pub tube_size: usize,
+    /// Backbone carbon count excluding attachments. Both sizes are frame-wide.
+    pub tube_size_clean: usize,
     /// Counts of outer atoms including those with attachments.
     pub atoms: AtomCounts,
     /// Subset of the outer atoms with one or more directly attached carbons.
@@ -30,9 +32,14 @@ pub struct EdgeReport<'a> {
 }
 
 impl EdgeReport<'_> {
-    /// Number of outer atoms, including longer twofold runs.
+    /// Number of assigned outer edge atoms. Invalid rims report zero
+    /// even when the hexagonal mesh supplies a provisional word.
     pub fn length(&self) -> usize {
-        self.configuration.map_or(0, |edge| edge.labels().len())
+        if self.valid() {
+            self.atoms.armchair + self.atoms.zigzag + self.atoms.hexagon
+        } else {
+            0
+        }
     }
 
     /// False for provisional words, missing rims and unsuccessful analyses.
@@ -47,6 +54,7 @@ impl Analysis {
     pub fn edge_report(&self, rim_index: usize) -> Option<EdgeReport<'_>> {
         let mut report = EdgeReport {
             tube_size: self.tube_size(),
+            tube_size_clean: self.tube_size_clean(),
             ..EdgeReport::default()
         };
         let Rim::Valid { edge, runs, atoms } = self.rims.get(rim_index)? else {
