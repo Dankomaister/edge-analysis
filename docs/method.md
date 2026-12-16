@@ -112,9 +112,9 @@ The [edge report](output-formats.md#compact-table) counts assigned outer atoms i
 
 ## Optional trajectory alignment
 
-[`--align`](usage.md#aligned-trajectory) uses the [unwrapped mesh](../src/rim/alignment/mod.rs) only after the analyzer has classified each original frame. The fit is independent of whether the rim received a valid word.
+[`--align`](usage.md#aligned-trajectory) and [`--unwrap`](usage.md#unwrapped-trajectory) share the same [alignment](../src/rim/alignment/mod.rs) after the analyzer has classified each original frame. The fit is independent of whether the rim received a valid word.
 
-1. Select the connected patch with the most fused hexagons. Keep faces whose six vertices each belong to three hexagons. If fewer than three such faces remain or their normals fail to define an axis, try the whole patch. This allows short open tubes.
+1. Within the component counted by `tube_size`, select the connected patch with the most fused hexagons. Keep faces whose six vertices each belong to three hexagons. If fewer than three such faces remain or their normals fail to define an axis, try the whole patch. This allows short open tubes.
 2. Compute each face's unit area normal $u_i$ and form $M=\sum_i u_i u_i^T$. The unit eigenvector with smallest eigenvalue minimizes $\sum_i (u_i\cdot a)^2$ over unit directions $a$. Reversing any face leaves $M$ unchanged. To reject flat or nearly isotropic meshes, require the middle eigenvalue to be at least 5% of the trace and more than twice the smallest eigenvalue.
 3. Keep each bonded carbon component whole. In periodic frames, gather the compact Fe particle around its first atom and translate it and the other disconnected groups to their nearest images relative to the wall center. Choose the axis sign pointing away from the Fe centroid. Without this cue, choose an initial sign and test both signs against the reference on subsequent frames. Reversing the axis also reverses one transverse direction to preserve handedness.
 4. Rotate the wall upright, subtract its mean height and fit a circle to the projected wall atoms for the xy origin. The first usable selected frame defines the azimuth. For matched xy coordinates $(x_i,y_i)$ and reference positions $(X_i,Y_i)$, the [least-squares spin](../src/rim/alignment/spin.rs) is
@@ -124,6 +124,19 @@ $$
 $$
 
 The spin fit uses common atom IDs. For unlabeled trajectories, each wall atom has a sorted list of differences between its bonded neighbors' row numbers and its own. If the full sequence is unchanged, pair the wall atoms in order. Otherwise use only patterns unique in both frames. For these inferred matches, refit using the majority within 30° of the initial estimate. Require at least three matches and a resultant length of at least 80% of the sum of the individual lengths. If the match fails, transport the previous transverse direction to the new axis and mark the frame `axis_only`. The reference stays fixed across workers, rejected rims and file boundaries.
+
+## Unrolling the aligned tube
+
+The [component search](../src/rim/tube.rs) visits every atom of a connected component consecutively. Its discovery numbers identify the exact set counted by `tube_size`, including all branches. The export assigns these atoms consecutive rows in input order and translates their original neighbor lists into those row numbers.
+
+Let $R$ be the median distance from the fitted axis of the wall atoms in the first successfully aligned selected frame. Using the same $R$ throughout the trajectory keeps the sheet width fixed. For an aligned position $(x,y,z)$, the [projection](../src/pipeline/aligned.rs) is
+
+$$
+r=\sqrt{x^2+y^2},\qquad \theta=\operatorname{atan2}(y,x),\qquad
+(x',y',z')=(R\theta,\ R-r,\ z).
+$$
+
+The angular interval is $[-\pi,\pi)$ with the seam on the negative x side of the aligned cylinder. The sheet repeats along x with period $2\pi R$. At the axis the angle is undefined, so the export assigns zero to atoms within $10^{-12}R$ of it. Angles near the axis are sensitive to small displacements. The projection preserves radial and axial motion but can distort bond lengths away from the reference cylinder.
 
 ## Assumptions and limitations
 

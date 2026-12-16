@@ -15,6 +15,22 @@ struct Anchor {
 
 pub(super) struct Anchors(Vec<Anchor>);
 
+impl Alignment {
+    /// Median distance of the wall atoms from the fitted axis in ångströms.
+    /// The remaining spin rotation preserves all of these distances.
+    pub fn wall_radius(&self) -> f64 {
+        let mut radii: Vec<_> = self
+            .anchors
+            .0
+            .iter()
+            .map(|a| a.xy[0].hypot(a.xy[1]))
+            .collect();
+        radii.sort_unstable_by(f64::total_cmp);
+        let n = radii.len();
+        radii[(n - 1) / 2].midpoint(radii[n / 2])
+    }
+}
+
 impl Anchors {
     pub(super) fn new(frame: &Frame, bonds: &Graph, ids: &[usize], xyz: &[Point]) -> Self {
         // Relative offsets to bonded neighbors survive a uniform row shift,

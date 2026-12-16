@@ -20,6 +20,7 @@ use mesh::Topology;
 pub use report::{AtomCounts, EdgeReport};
 pub use sites::{KleinType, OuterEdgeCheck, RimAtom};
 use trace::trace;
+pub use tube::TubeAtom;
 use tube::TubeSizes;
 
 /// Classification of one boundary loop.
@@ -191,7 +192,7 @@ impl Analyzer {
         }
         let analysis = Analysis {
             provisional,
-            tube: topology.tube,
+            tube: topology.tube.sizes,
             hexagons: topology.faces.len(),
             rims,
             mesh_degrees: topology.mesh.mesh_degrees.clone(),

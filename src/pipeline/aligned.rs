@@ -1,72 +1,146 @@
-//! Write one nonperiodic extended XYZ snapshot per selected input frame.
-use edge_analysis::{Aligner, Alignment, Frame, RingTime};
+//! Share the ordered spin fit between both extended XYZ exports.
+use edge_analysis::{Aligner, Alignment, Analysis, AtomType, Frame, RingTime, TubeAtom};
+use std::f64::consts::{PI, TAU};
 use std::io::{self, BufWriter, Write};
 
-pub(super) struct Trajectory<'a> {
-    out: BufWriter<&'a mut dyn Write>,
+pub(super) struct Snapshot {
+    pub frame: Frame,
+    pub motifs: Vec<u8>,
+    pub wall: Option<Alignment>,
+    pub tube: Vec<TubeAtom>,
+}
+
+// Both exports use the original atom order for lookup, even when the
+// sheet contains only a subset. Only accepted rims have Z/A/H labels.
+pub(super) fn motif_codes(analysis: Option<&Analysis>, atom_count: usize) -> Vec<u8> {
+    let mut codes = vec![0; atom_count];
+    let Some(data) = analysis else {
+        return codes;
+    };
+    for i in 0..data.rims.len() {
+        let Some(atoms) = data.rim_atoms(i) else {
+            continue;
+        };
+        for atom in atoms {
+            codes[atom.atom_row - 1] = match atom.site.kind {
+                Some(AtomType::Zigzag) => 1,
+                Some(AtomType::Armchair) => 2,
+                Some(AtomType::Hexagon) => 3,
+                Some(AtomType::Other) | None => 0,
+            };
+        }
+    }
+    codes
+}
+
+struct SheetWriters<'a> {
+    xyz: BufWriter<&'a mut dyn Write>,
+    bonds: BufWriter<&'a mut dyn Write>,
+}
+
+pub(super) struct Trajectory<'a, 'b> {
+    aligned: Option<BufWriter<&'a mut dyn Write>>,
+    unwrapped: Option<SheetWriters<'b>>,
     precision: usize,
     aligner: Aligner,
+    radius: Option<f64>,
     unaligned: usize,
     axis_only: usize,
 }
 
-impl<'a> Trajectory<'a> {
-    pub(super) fn new(out: &'a mut dyn Write, precision: usize) -> Self {
-        Self {
-            out: BufWriter::with_capacity(256 * 1024, out),
+impl<'a, 'b> Trajectory<'a, 'b> {
+    pub(super) fn new(
+        aligned: Option<&'a mut dyn Write>,
+        unwrapped: Option<[&'b mut dyn Write; 2]>,
+        precision: usize,
+    ) -> Option<Self> {
+        if aligned.is_none() && unwrapped.is_none() {
+            return None;
+        }
+        fn buffer(out: &mut dyn Write) -> BufWriter<&mut dyn Write> {
+            BufWriter::with_capacity(256 * 1024, out)
+        }
+        Some(Self {
+            aligned: aligned.map(buffer),
+            unwrapped: unwrapped.map(|[xyz, bonds]| SheetWriters {
+                xyz: buffer(xyz),
+                bonds: buffer(bonds),
+            }),
             precision,
             aligner: Aligner::default(),
+            radius: None,
             unaligned: 0,
             axis_only: 0,
-        }
+        })
     }
 
-    pub(super) fn write(
-        &mut self,
-        time: RingTime,
-        frame: Frame,
-        wall: Option<Alignment>,
-    ) -> io::Result<()> {
-        let (coordinates, status) = match wall {
-            Some(wall) => {
-                let (xyz, locked) = self.aligner.align(wall);
-                self.axis_only += usize::from(!locked);
-                (Some(xyz), if locked { "aligned" } else { "axis_only" })
+    pub(super) fn write(&mut self, time: RingTime, snapshot: Snapshot) -> io::Result<()> {
+        let Snapshot {
+            frame,
+            motifs,
+            wall,
+            mut tube,
+        } = snapshot;
+        // Only this ordered stage sees the first usable wall of the entire
+        // selection. Keep the same radius even across restarts and gaps.
+        let (status, coordinates) = if let Some(wall) = wall {
+            if self.unwrapped.is_some() && self.radius.is_none() {
+                self.radius = Some(wall.wall_radius());
             }
-            None => {
-                self.unaligned += 1;
-                (None, "unaligned")
-            }
+            let (xyz, locked) = self.aligner.align(wall);
+            self.axis_only += usize::from(!locked);
+            (if locked { "aligned" } else { "axis_only" }, Some(xyz))
+        } else {
+            self.unaligned += 1;
+            ("unaligned", None)
         };
         let id = if frame.atom_ids.is_some() {
             ":id:I:1"
         } else {
             ""
         };
-        writeln!(self.out, "{}", frame.atoms.len())?;
-        writeln!(
-            self.out,
-            "Properties=species:S:1:pos:R:3{id} timestep={} frame={} pbc=\"F F F\" alignment={status}",
-            time.timestep, time.frame
-        )?;
+        let timestep = time.timestep;
+        let index = time.frame;
         let precision = self.precision;
-        for (i, atom) in frame.atoms.iter().enumerate() {
-            let [x, y, z] = coordinates.as_ref().map_or(atom.pos, |xyz| xyz[i]);
-            write!(
-                self.out,
-                "{} {x:.precision$} {y:.precision$} {z:.precision$}",
-                atom.species
+        if let Some(out) = &mut self.aligned {
+            writeln!(out, "{}", frame.atoms.len())?;
+            writeln!(
+                out,
+                "Properties=species:S:1:pos:R:3{id}:motif:I:1 timestep={timestep} frame={index} pbc=\"F F F\" alignment={status}"
             )?;
-            if let Some(ids) = &frame.atom_ids {
-                write!(self.out, " {}", ids[i])?;
+            for (i, atom) in frame.atoms.iter().enumerate() {
+                let pos = coordinates.as_ref().map_or(atom.pos, |xyz| xyz[i]);
+                write_atom(out, &frame, i, pos, precision)?;
+                writeln!(out, " {}", motifs[i])?;
             }
-            writeln!(self.out)?;
+        }
+        if let Some(SheetWriters { xyz: out, bonds }) = &mut self.unwrapped {
+            writeln!(out, "{}", tube.len())?;
+            write!(
+                out,
+                "Properties=species:S:1:pos:R:3{id}:source_row:I:1:neighbors:I:4:motif:I:1 timestep={timestep} frame={index} alignment={status} "
+            )?;
+            let cell = unroll(&mut tube, coordinates.as_deref().zip(self.radius));
+            cell.write_xyz(out)?;
+            write_bonds(bonds, timestep, &cell, &frame, &tube)?;
+            for atom in tube {
+                let i = atom.source_row - 1;
+                write_atom(out, &frame, i, atom.pos, precision)?;
+                let [a, b, c, d] = atom.neighbors;
+                writeln!(out, " {} {a} {b} {c} {d} {}", atom.source_row, motifs[i])?;
+            }
         }
         Ok(())
     }
 
     pub(super) fn finish(mut self) -> io::Result<()> {
-        self.out.flush()?;
+        if let Some(out) = &mut self.aligned {
+            out.flush()?;
+        }
+        if let Some(out) = &mut self.unwrapped {
+            out.xyz.flush()?;
+            out.bonds.flush()?;
+        }
         if self.unaligned > 0 {
             eprintln!(
                 "{} frame(s) written unaligned because the CNT axis was uncertain",
@@ -80,5 +154,141 @@ impl<'a> Trajectory<'a> {
             );
         }
         Ok(())
+    }
+}
+
+fn write_atom(
+    out: &mut impl Write,
+    frame: &Frame,
+    i: usize,
+    [x, y, z]: [f64; 3],
+    precision: usize,
+) -> io::Result<()> {
+    write!(
+        out,
+        "{} {x:.precision$} {y:.precision$} {z:.precision$}",
+        frame.atoms[i].species
+    )?;
+    if let Some(ids) = &frame.atom_ids {
+        write!(out, " {}", ids[i])?;
+    }
+    Ok(())
+}
+
+// The cut is the negative x half-plane of the aligned cylinder. Both
+// representations of the seam (+/- pi) belong to the same periodic image.
+fn project([x, y, z]: [f64; 3], radius: f64) -> [f64; 3] {
+    let r = x.hypot(y);
+    let angle = if r <= 1e-12 * radius {
+        // An atom on the axis has no unique angle.
+        0.
+    } else {
+        let theta = y.atan2(x);
+        if theta == PI { -PI } else { theta }
+    };
+    [radius * angle, radius - r, z]
+}
+
+struct Cell {
+    origin: [f64; 3],
+    lengths: [f64; 3],
+    radius: Option<f64>,
+}
+
+impl Cell {
+    fn write_xyz(&self, out: &mut impl Write) -> io::Result<()> {
+        let [lx, ly, lz] = self.lengths;
+        let [x, y, z] = self.origin;
+        write!(
+            out,
+            "Lattice=\"{lx} 0 0 0 {ly} 0 0 0 {lz}\" Origin=\"{x} {y} {z}\" "
+        )?;
+        match self.radius {
+            Some(r) => writeln!(out, "pbc=\"T F F\" radius={r}"),
+            None => writeln!(out, "pbc=\"F F F\""),
+        }
+    }
+}
+
+fn unroll(tube: &mut [TubeAtom], fit: Option<(&[[f64; 3]], f64)>) -> Cell {
+    const VACUUM: f64 = 10.;
+    if let Some((xyz, radius)) = fit {
+        let (mut depth, mut height) = (0_f64, 0_f64);
+        for atom in tube {
+            atom.pos = project(xyz[atom.source_row - 1], radius);
+            depth = depth.max(atom.pos[1].abs());
+            height = height.max(atom.pos[2].abs());
+        }
+        let lengths = [TAU * radius, 2. * (depth + VACUUM), 2. * (height + VACUUM)];
+        return Cell {
+            origin: lengths.map(|l| -l / 2.),
+            lengths,
+            radius: Some(radius),
+        };
+    }
+
+    // Without a fit keep the whole 3D component and pad all three axes.
+    let mut lo = tube.first().map_or([0.; 3], |atom| atom.pos);
+    let mut hi = lo;
+    for atom in tube {
+        for i in 0..3 {
+            lo[i] = lo[i].min(atom.pos[i]);
+            hi[i] = hi[i].max(atom.pos[i]);
+        }
+    }
+    Cell {
+        origin: lo.map(|x| x - VACUUM),
+        lengths: std::array::from_fn(|i| hi[i] - lo[i] + 2. * VACUUM),
+        radius: None,
+    }
+}
+
+// OVITO's XYZ reader treats neighbors as a particle property. Its Load
+// trajectory modifier reads the same graph as a LAMMPS dump local file.
+fn write_bonds(
+    out: &mut impl Write,
+    timestep: i128,
+    cell: &Cell,
+    frame: &Frame,
+    tube: &[TubeAtom],
+) -> io::Result<()> {
+    let pairs = tube.iter().enumerate().flat_map(|(i, atom)| {
+        atom.neighbors.into_iter().filter_map(move |j| {
+            // Each edge occurs at both endpoints. This also skips zero padding.
+            (j > i + 1).then_some((i + 1, j))
+        })
+    });
+    let count = pairs.clone().count();
+    writeln!(
+        out,
+        "ITEM: TIMESTEP\n{timestep}\nITEM: NUMBER OF BONDS\n{count}"
+    )?;
+    let x = if cell.radius.is_some() { "pp" } else { "ff" };
+    writeln!(out, "ITEM: BOX BOUNDS {x} ff ff")?;
+    for (lo, length) in cell.origin.into_iter().zip(cell.lengths) {
+        writeln!(out, "{lo} {}", lo + length)?;
+    }
+    writeln!(out, "ITEM: BONDS batom1 batom2")?;
+    // In the absence of an ID column OVITO uses the one-based XYZ rows.
+    let id = |row: usize| match &frame.atom_ids {
+        Some(ids) => ids[tube[row - 1].source_row - 1],
+        None => row as u64,
+    };
+    for (a, b) in pairs {
+        writeln!(out, "{} {}", id(a), id(b))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seam_and_axis_have_deterministic_coordinates() {
+        for y in [0., -0.] {
+            assert_eq!(project([-2., y, 4.], 2.), [-TAU, 0., 4.]);
+            assert_eq!(project([-0., y, 4.], 2.), [0., 2., 4.]);
+        }
     }
 }

@@ -20,6 +20,7 @@ Pass a single path or use `-i FILE...` (`--input`) for a list in chronological o
 |---|---|
 | `-o PREFIX`, `--output PREFIX` | Prepend `PREFIX-` to all output filenames. The default reports are `edge_info.txt` and `edge_rings.txt`. |
 | `--align` | Also write the selected frames to `aligned.xyz` with the CNT centered on the z-axis. |
+| `--unwrap` | Write the connected CNT as a sheet in `unwrapped.xyz` and its [bonds for OVITO](#viewing-bonds-in-ovito) in `unwrapped-bonds.dump`. Works alone or with `--align`. |
 | `-p N`, `--precision N` | Write XYZ coordinates with N decimal places. The default is 5. Use 0 for whole ångströms. |
 | `--min-ring-samples N` | Require N consecutive detections to confirm closure and N consecutive misses to confirm opening. Default 2, minimum 1. |
 | `-r START STOP STEP`, `--range` | Select START, START + STEP, … through **inclusive** STOP. `-r 0,3,2` also works. |
@@ -30,6 +31,19 @@ Pass a single path or use `-i FILE...` (`--input`) for a list in chronological o
 Omitting `--range` processes all retained frames. Use `-r 25 25 1` for frame 25 alone or `-r 0 1000 10` for every tenth frame through frame 1000. The range requires `0 ≤ START ≤ STOP` and `STEP > 0`. A stop beyond the last frame is fine. An empty selection produces an error.
 
 Every analysis writes the [compact table](output-formats.md#compact-table) and the [closed periods for uncensored rings](output-formats.md#interface-ring-lifetimes). The prefix can include a directory. For example, `-o results/run1` writes `results/run1-edge_info.txt` and `results/run1-edge_rings.txt`. The directory must already exist.
+
+## Motif labels in both XYZ exports
+
+The last column of both `aligned.xyz` and `unwrapped.xyz` is the integer property `motif:I:1`. The analyzer assigns it on the original structure for each frame, before alignment or projection.
+
+| `motif` | Atoms |
+|---|---|
+| 0 | All atoms without an assigned outer motif, including Fe, inner atoms and atoms on rejected rims |
+| 1 | Each zigzag site (Z) |
+| 2 | Both atoms of each armchair pair (A) |
+| 3 | All three exposed atoms of each protruding hexagon (H) |
+
+Every valid rim contributes labels. A rim atom with a carbon attachment keeps its own code. The attached carbon does not inherit that code. In OVITO, select `motif` as the input property for **Color coding** and set the range to 0–3 to keep the colors consistent across frames.
 
 ## Aligned trajectory
 
@@ -50,6 +64,52 @@ The extended XYZ file keeps atom order, species, positions and explicit IDs when
 With a compact Fe particle, the tube points away from Fe. The mean height of the selected wall atoms is zero. The same rigid transformation moves all atoms, including the particle. See [the alignment method](method.md#optional-trajectory-alignment) for periodic imaging and the choice of reference.
 
 **Use persistent atom IDs when available.** Without IDs, the spin fit estimates correspondences using the row offsets of bonded neighbors. This can handle some insertions and deletions. Arbitrary permutations and symmetric walls can make the spin ambiguous. This estimate is used only for the trajectory export. Ring tracking still requires stable rows if IDs are absent.
+
+## Unwrapped trajectory
+
+```sh
+target/release/edge-analysis -i growth.dump --unwrap -o run1
+target/release/edge-analysis -i growth.dump --align --unwrap --precision 8 -o run2
+```
+
+The first command writes `run1-unwrapped.xyz` and `run1-unwrapped-bonds.dump` alongside the two reports. The second writes the same outputs with the `run2-` prefix and adds `run2-aligned.xyz` from the same alignment. Both commands analyze the original structure and round the coordinates only when writing each file.
+
+Each selected frame contains **exactly `tube_size` carbons**, once each in input order. This includes the backbone, cap and every attached branch. Fe and disconnected carbon clusters are excluded. There is one snapshot per frame even when the report has two rims. A frame with `tube_size=0` has an empty atom list.
+
+View the sheet along the y-axis. The x direction follows the circumference, z preserves the aligned height and y measures displacement toward the axis from the reference cylinder. The [reference radius](method.md#unrolling-the-aligned-tube) stays fixed after the first successful fit. The header records the `radius`, `Lattice` and `Origin` in ångströms. Only x is periodic, so the two edges of the sheet meet without duplicating any atoms. Along y and z the cell extends 10 Å beyond the largest absolute coordinate on each side of the origin.
+
+The extended XYZ rows contain species, x, y, z, the original `id` if present, and three additional properties.
+
+| Property | Meaning |
+|---|---|
+| `source_row:I:1` | One-based atom row in the original frame, counting all species. |
+| `neighbors:I:4` | Up to four bonded neighbors given by one-based atom rows **in this unwrapped frame**. Zero pads unused slots. |
+| `motif:I:1` | The [motif code](#motif-labels-in-both-xyz-exports) of the atom at `source_row` in the aligned frame. |
+
+Use the neighbor columns to recover the original bonds. A distance cutoff on the sheet can change connectivity, especially on the cap and attached chains. Each bond appears at both endpoints. These row numbers are local to the frame. Use explicit IDs for tracking across frames.
+
+The [alignment status](#aligned-trajectory) applies to both exports. An `axis_only` frame still has a sheet, but the spin match was uncertain. For `alignment=unaligned`, the unwrapped file keeps the selected carbons together across periodic boundaries in 3D and marks the snapshot nonperiodic. Skip those frames when measuring sheet coordinates.
+
+### Viewing bonds in OVITO
+
+[OVITO's XYZ reader](https://www.ovito.org/docs/current/reference/file_formats/input/xyz.html#bond-generation) imports `neighbors` as a particle property. To display the original C–C bonds in **OVITO Basic or Pro**, use the matching [LAMMPS dump local](https://www.ovito.org/docs/current/reference/file_formats/input/lammps_dump_local.html) file.
+
+1. Open `run1-unwrapped.xyz` with **Generate bonds** off.
+2. Add the [Load trajectory](https://www.ovito.org/docs/current/reference/pipelines/modifiers/load_trajectory.html) modifier. In its panel, load `run1-unwrapped-bonds.dump`.
+3. If prompted for column mapping, map `batom1` to `Particle Identifiers.1` and `batom2` to `Particle Identifiers.2`. Inspect the result in the **Bonds** tab.
+
+The dump contains each bond once, using the original atom IDs when available and one-based rows in the unwrapped XYZ otherwise. Both files include the same frames in the same order, including empty frames. Keep the pair together because OVITO matches frames by order. The periodic x boundary lets OVITO draw bonds across the seam.
+
+**Using the XYZ alone.** In OVITO Pro, add a [Python script](https://www.ovito.org/docs/current/reference/pipelines/modifiers/python_script.html) modifier immediately after import and use [`tools/ovito_bonds.py`](../tools/ovito_bonds.py) as its code. It reads `neighbors` for each frame and sets the periodic image of each bond. You can also use it with the standalone OVITO Python module from the repository root.
+
+```python
+from ovito.io import import_file
+from tools.ovito_bonds import modify
+
+pipeline = import_file("run1-unwrapped.xyz")
+pipeline.modifiers.append(modify)
+data = pipeline.compute(0)
+```
 
 ## Tracking interface rings
 

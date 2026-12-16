@@ -1,5 +1,5 @@
 use edge_analysis::{
-    AtomType, KleinType, MotifType, Rim, analyze,
+    Aligner, Analyzer, AtomType, KleinType, MotifType, Rim, analyze,
     xyz::{Atom, Frame},
 };
 use std::f64::consts::TAU;
@@ -282,10 +282,22 @@ fn disconnected_tubes_are_ranked_by_backbone_then_connected_size() {
         }
         frame.atoms.extend(other.atoms);
         for _ in 0..2 {
-            let analysis = analyze(&frame, 1.85).unwrap();
+            let mut analyzer = Analyzer::default();
+            let (analysis, _, geometry) = analyzer.analyze_snapshot(&frame, 1.85).unwrap();
             assert_eq!(analysis.rims.len(), 4);
             assert_eq!(analysis.tube_size(), expected);
             assert_eq!(analysis.tube_size_clean(), backbone);
+            let atoms = geometry.tube_atoms();
+            assert_eq!(atoms.len(), expected);
+            let wall = geometry.prepare_alignment().unwrap();
+            let (xyz, _) = Aligner::default().align(wall);
+            for atom in atoms {
+                assert_eq!(atom.pos[0] > 15., n == 10);
+                // The wall fit must center the same tube, including on an
+                // equal-hexagon tie after reversing the input order.
+                let [x, y, _] = xyz[atom.source_row - 1];
+                assert!(x.hypot(y) < 5.);
+            }
             frame.atoms.reverse();
         }
     }

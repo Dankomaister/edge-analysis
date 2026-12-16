@@ -35,6 +35,9 @@ fn wall_faces(topology: &Topology) -> Vec<Hexagon> {
     let mut counts = Vec::new();
     let mut stack = Vec::new();
     for &[root, ..] in &topology.faces {
+        if topology.tube.rows[root] == 0 {
+            continue;
+        }
         if patch[root] == usize::MAX {
             let id = counts.len();
             counts.push(0);

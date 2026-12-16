@@ -46,7 +46,7 @@ pub use atoms::{AtomSite, AtomType, classify_atoms};
 pub use motifs::{Motif, MotifType, classify_motifs};
 pub use rim::{
     Aligner, Alignment, Analysis, Analyzer, AtomCounts, EdgeReport, Geometry, KleinType,
-    OuterEdgeCheck, Rim, RimAtom, analyze,
+    OuterEdgeCheck, Rim, RimAtom, TubeAtom, analyze,
 };
 pub use rings::{InterfaceRings, RingLifetime, RingTime, RingTracker};
 /// Compatibility path for callers that imported the original XYZ reader.

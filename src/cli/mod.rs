@@ -60,30 +60,50 @@ fn write_file(
     result
 }
 
-// The generated filenames are distinct, but existing links can alias.
-fn check_distinct(a: &Path, b: &Path) -> Result {
-    if a.try_exists()? && b.try_exists()? && same_file(a, b)? {
-        return Err(format!("{} and {} refer to the same file", a.display(), b.display()).into());
+fn write_aligned(opts: &Options, write: impl FnOnce(Option<&mut dyn Write>) -> Result) -> Result {
+    match &opts.aligned_output {
+        Some(path) => write_file(&opts.inputs, path, "aligned", |out| write(Some(out))),
+        None => write(None),
     }
-    Ok(())
+}
+
+fn write_unwrapped(
+    opts: &Options,
+    write: impl FnOnce(Option<[&mut dyn Write; 2]>) -> Result,
+) -> Result {
+    let Some([xyz, bonds]) = &opts.unwrapped_output else {
+        return write(None);
+    };
+    write_file(&opts.inputs, xyz, "unwrapped", |xyz| {
+        write_file(&opts.inputs, bonds, "bonds", |bonds| {
+            write(Some([xyz, bonds]))
+        })
+    })
 }
 
 pub(crate) fn run() -> Result {
     let opts = Options::parse();
-    check_distinct(&opts.edge_output, &opts.ring_output)?;
-    if let Some(path) = &opts.aligned_output {
-        check_distinct(path, &opts.edge_output)?;
-        check_distinct(path, &opts.ring_output)?;
-    }
-    write_file(&opts.inputs, &opts.edge_output, "edges", |edges| {
-        write_file(&opts.inputs, &opts.ring_output, "rings", |ring_report| {
-            if let Some(path) = &opts.aligned_output {
-                write_file(&opts.inputs, path, "aligned", |aligned| {
-                    pipeline::run(&opts, edges, ring_report, Some(aligned))
-                })
-            } else {
-                pipeline::run(&opts, edges, ring_report, None)
+    // The generated filenames are distinct, but existing links can alias.
+    let mut paths = vec![&opts.edge_output, &opts.ring_output];
+    paths.extend(&opts.aligned_output);
+    paths.extend(opts.unwrapped_output.iter().flatten());
+    for (i, a) in paths.iter().enumerate() {
+        for b in &paths[..i] {
+            if a.try_exists()? && b.try_exists()? && same_file(a, b)? {
+                return Err(
+                    format!("{} and {} refer to the same file", a.display(), b.display()).into(),
+                );
             }
+        }
+    }
+    let inputs = &opts.inputs;
+    write_file(inputs, &opts.edge_output, "edges", |edges| {
+        write_file(inputs, &opts.ring_output, "rings", |rings| {
+            write_aligned(&opts, |aligned| {
+                write_unwrapped(&opts, |unwrapped| {
+                    pipeline::run(&opts, edges, rings, aligned, unwrapped)
+                })
+            })
         })
     })
 }

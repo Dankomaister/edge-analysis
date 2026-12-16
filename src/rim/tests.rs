@@ -4,7 +4,7 @@ use super::{
     boundary::boundaries,
     mesh::hexagons,
     trace::Trace,
-    tube::tube_sizes,
+    tube::select_tube,
 };
 use crate::Atom;
 
@@ -16,7 +16,7 @@ fn tube_sizes_keep_the_fused_pentagon_and_count_the_whole_attached_branch() {
         connect(&mut graph, i, (i + 1) % 11).unwrap();
     }
     assert_eq!(
-        tube_sizes(&graph, &hexagons(&graph, None)),
+        select_tube(&graph, &hexagons(&graph, None)).sizes,
         TubeSizes::default()
     );
     for start in [11, 17] {
@@ -42,14 +42,17 @@ fn tube_sizes_keep_the_fused_pentagon_and_count_the_whole_attached_branch() {
         total: 13,
         clean: 9,
     };
-    assert_eq!(tube_sizes(&graph, &hexagons(&graph, None)), expected);
+    assert_eq!(select_tube(&graph, &hexagons(&graph, None)).sizes, expected);
     // The other component now has 17 atoms but a smaller backbone (6).
     // Its branches must not be added to the selected tube. Reverse a face
     // to put its witness on a DFS back edge instead of the first tree edge.
     connect(&mut graph, 0, 11).unwrap();
     let mut faces = hexagons(&graph, None);
     faces.last_mut().unwrap()[1..].reverse();
-    assert_eq!(tube_sizes(&graph, &faces), expected);
+    let tube = select_tube(&graph, &faces);
+    assert_eq!(tube.sizes, expected);
+    assert_eq!(tube.rows[17..30], (1..=13).collect::<Vec<_>>());
+    assert!(tube.rows[..17].iter().all(|&row| row == 0));
 }
 
 #[test]
@@ -77,7 +80,7 @@ fn pendant_rings_count_only_in_the_total_even_if_they_are_hexagons() {
     let faces = hexagons(&graph, None);
     assert_eq!(faces.len(), 2);
     assert_eq!(
-        tube_sizes(&graph, &faces),
+        select_tube(&graph, &faces).sizes,
         TubeSizes {
             total: 17,
             clean: 6
@@ -97,9 +100,11 @@ fn equal_backbones_select_the_larger_component_in_either_order() {
     connect(&mut graph, 12, 13).unwrap();
     let mut faces = hexagons(&graph, None);
     let expected = TubeSizes { total: 8, clean: 6 };
-    assert_eq!(tube_sizes(&graph, &faces), expected);
+    assert_eq!(select_tube(&graph, &faces).sizes, expected);
     faces.reverse();
-    assert_eq!(tube_sizes(&graph, &faces), expected);
+    let tube = select_tube(&graph, &faces);
+    assert_eq!(tube.sizes, expected);
+    assert_eq!(tube.rows, [0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
 }
 
 #[test]
@@ -265,7 +270,7 @@ fn local_search_matches_fresh_dfs_for_insertions_deletions_and_chords() {
         assert_eq!(faces, hexagons(&adj, None));
         let mut outside = adj.clone();
         let mesh = boundaries(&faces, &mut outside).unwrap();
-        let tube = tube_sizes(&adj, &faces);
+        let tube = select_tube(&adj, &faces);
         previous = Some(Topology {
             bonds: adj,
             faces,

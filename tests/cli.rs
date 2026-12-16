@@ -196,6 +196,24 @@ fn output_prefix_names_both_reports_and_leaves_defaults_untouched() {
     }
 }
 
+#[test]
+fn unwrap_names_both_outputs_and_respects_the_prefix() {
+    let case = Case::new();
+    fs::write(case.0.join("dump.xyz"), include_bytes!("fixtures/rims.xyz")).unwrap();
+    fs::create_dir(case.0.join("sub")).unwrap();
+    let files = ["unwrapped.xyz", "unwrapped-bonds.dump"];
+    case.run(&["--align"], true);
+    case.run(&["--unwrap", "-o", "sub/run"], true);
+    for path in files {
+        assert!(!case.0.join(path).exists());
+        assert!(!case.read(&format!("sub/run-{path}")).is_empty());
+    }
+    case.run(&["--align", "--unwrap"], true);
+    for path in files {
+        assert_eq!(case.read(path), case.read(&format!("sub/run-{path}")));
+    }
+}
+
 // Exercise the same safeguards with and without a filename prefix.
 const OUTPUTS: [(&[&str], &str, &str); 2] = [
     (&[], "edge_info.txt", "edge_rings.txt"),
@@ -236,20 +254,66 @@ fn ring_report_requires_a_separate_destination() {
 }
 
 #[test]
-fn aligned_trajectory_cannot_alias_input_or_reports() {
-    let case = Case::new();
-    let aligned = case.0.join("run-aligned.xyz");
-    for name in ["dump.xyz", "run-edge_info.txt", "run-edge_rings.txt"] {
-        let path = case.0.join(name);
-        if name != "dump.xyz" {
-            fs::write(&path, "previous").unwrap();
+fn trajectories_cannot_alias_input_or_reports() {
+    for (flag, filename) in [
+        ("--align", "run-aligned.xyz"),
+        ("--unwrap", "run-unwrapped.xyz"),
+        ("--unwrap", "run-unwrapped-bonds.dump"),
+    ] {
+        let case = Case::new();
+        let trajectory = case.0.join(filename);
+        for name in ["dump.xyz", "run-edge_info.txt", "run-edge_rings.txt"] {
+            let path = case.0.join(name);
+            if name != "dump.xyz" {
+                fs::write(&path, "previous").unwrap();
+            }
+            let original = case.read(name);
+            fs::hard_link(&path, &trajectory).unwrap();
+            case.run(&[flag, "-o", "run"], false);
+            assert_eq!(case.read(name), original);
+            assert_eq!(case.read(filename), original);
+            fs::remove_file(&trajectory).unwrap();
         }
-        let original = case.read(name);
-        fs::hard_link(&path, &aligned).unwrap();
-        case.run(&["--align", "-o", "run"], false);
-        assert_eq!(case.read(name), original);
-        assert_eq!(case.read("run-aligned.xyz"), original);
-        fs::remove_file(&aligned).unwrap();
+    }
+}
+
+#[test]
+fn trajectories_require_separate_destinations() {
+    for (a, b) in [
+        ("aligned.xyz", "unwrapped.xyz"),
+        ("aligned.xyz", "unwrapped-bonds.dump"),
+        ("unwrapped.xyz", "unwrapped-bonds.dump"),
+    ] {
+        let case = Case::new();
+        fs::write(case.0.join(a), "existing").unwrap();
+        fs::hard_link(case.0.join(a), case.0.join(b)).unwrap();
+        case.run(&["--align", "--unwrap"], false);
+        assert_eq!(case.read(a), "existing");
+        assert_eq!(case.read(b), "existing");
+        assert!(!case.0.join("edge_info.txt").exists());
+        assert!(!case.0.join("edge_rings.txt").exists());
+    }
+}
+
+#[test]
+fn blocked_unwrapped_trajectory_preserves_the_other_outputs() {
+    for (blocked, other) in [
+        ("unwrapped.xyz", "unwrapped-bonds.dump"),
+        ("unwrapped-bonds.dump", "unwrapped.xyz"),
+    ] {
+        let case = Case::new();
+        fs::create_dir(case.0.join(blocked)).unwrap();
+        let paths = ["edge_info.txt", "edge_rings.txt", "aligned.xyz", other];
+        for path in paths {
+            fs::write(case.0.join(path), format!("previous {path}")).unwrap();
+        }
+        let before = fs::read_dir(&case.0).unwrap().count();
+        case.run(&["--align", "--unwrap"], false);
+        for path in paths {
+            assert_eq!(case.read(path), format!("previous {path}"));
+        }
+        assert_eq!(fs::read_dir(&case.0).unwrap().count(), before);
+        case.run(&["--align"], true);
     }
 }
 
@@ -360,18 +424,24 @@ fn errors_in_later_files_preserve_existing_output() {
     for (args, edges, rings) in OUTPUTS {
         let case = Case::new();
         fs::write(case.0.join("bad"), "2\n\nC 0 0 0\n").unwrap();
-        for path in [edges, rings] {
+        let aligned = edges.replace("edge_info.txt", "aligned.xyz");
+        let unwrapped = edges.replace("edge_info.txt", "unwrapped.xyz");
+        let bonds = edges.replace("edge_info.txt", "unwrapped-bonds.dump");
+        let paths = [edges, rings, &aligned, &unwrapped, &bonds];
+        for path in paths {
             fs::write(case.0.join(path), format!("previous {path}")).unwrap();
         }
-        let aligned = edges.replace("edge_info.txt", "aligned.xyz");
-        fs::write(case.0.join(&aligned), "previous trajectory").unwrap();
         let before = fs::read_dir(&case.0).unwrap().count();
-        for extra in [&[][..], &["--align"]] {
+        for extra in [
+            &[][..],
+            &["--align"],
+            &["--unwrap"],
+            &["--align", "--unwrap"],
+        ] {
             case.run(&[args, extra, &["-i", "dump.xyz", "bad"]].concat(), false);
-            for path in [edges, rings] {
+            for path in paths {
                 assert_eq!(case.read(path), format!("previous {path}"));
             }
-            assert_eq!(case.read(&aligned), "previous trajectory");
             assert_eq!(fs::read_dir(&case.0).unwrap().count(), before);
         }
     }
@@ -428,7 +498,13 @@ fn removed_options_are_unknown_and_absent_from_help() {
     };
     let short = help("-h");
     let long = help("--help");
-    for path in ["edge_info.txt", "edge_rings.txt"] {
+    for path in [
+        "edge_info.txt",
+        "edge_rings.txt",
+        "aligned.xyz",
+        "unwrapped.xyz",
+        "unwrapped-bonds.dump",
+    ] {
         assert!(long.contains(path));
         assert!(!case.0.join(path).exists());
     }
@@ -437,6 +513,7 @@ fn removed_options_are_unknown_and_absent_from_help() {
         for flag in [
             "--input",
             "--align",
+            "--unwrap",
             "--precision <N>",
             "--output <PREFIX>",
             "--min-ring-samples",

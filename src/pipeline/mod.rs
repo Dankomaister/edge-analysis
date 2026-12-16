@@ -4,10 +4,8 @@ mod parallel;
 mod statistics;
 
 use crate::{cli::Options, output};
-use aligned::Trajectory;
-use edge_analysis::{
-    Alignment, Analyzer, Frame, Frames, InterfaceRings, RingTime, RingTracker, Timeline,
-};
+use aligned::{Snapshot, Trajectory};
+use edge_analysis::{Analyzer, Frame, Frames, InterfaceRings, RingTime, RingTracker, Timeline};
 use statistics::Stats;
 use std::error::Error;
 use std::fs::File;
@@ -17,21 +15,20 @@ use std::path::Path;
 struct Observation {
     time: RingTime,
     rings: InterfaceRings,
-    snapshot: Option<Box<(Frame, Option<Alignment>)>>,
+    snapshot: Option<Box<Snapshot>>,
 }
 
 // Both ring lifetimes and the spin reference span workers and input files.
-struct Series<'a> {
+struct Series<'a, 'b> {
     tracker: RingTracker,
-    trajectory: Option<Trajectory<'a>>,
+    trajectory: Option<Trajectory<'a, 'b>>,
 }
 
-impl Series<'_> {
+impl Series<'_, '_> {
     fn observe(&mut self, item: Observation) -> io::Result<()> {
         self.tracker.observe(item.time, item.rings);
         if let (Some(writer), Some(snapshot)) = (&mut self.trajectory, item.snapshot) {
-            let (frame, wall) = *snapshot;
-            writer.write(item.time, frame, wall)?;
+            writer.write(item.time, *snapshot)?;
         }
         Ok(())
     }
@@ -71,9 +68,24 @@ impl Worker {
             output::write_frame(out, index, timestep, analysis.as_ref())?;
             // Only after classification, ring extraction and report generation
             // can the optional export consume the frame and its unwrapped mesh.
-            let snapshot = if opts.aligned_output.is_some() {
+            let snapshot = if opts.aligned_output.is_some() || opts.unwrapped_output.is_some() {
+                let motifs = aligned::motif_codes(analysis.as_ref(), self.frame.atoms.len());
+                let mut tube = Vec::new();
+                if opts.unwrapped_output.is_some()
+                    && let Some(g) = &geometry
+                {
+                    tube = g.tube_atoms();
+                    if tube.len() != analysis.as_ref().map_or(0, |a| a.tube_size()) {
+                        return Err(format!("inconsistent tube size in frame {index}").into());
+                    }
+                }
                 let wall = geometry.and_then(|g| g.prepare_alignment());
-                Some(Box::new((std::mem::take(&mut self.frame), wall)))
+                Some(Box::new(Snapshot {
+                    frame: std::mem::take(&mut self.frame),
+                    motifs,
+                    wall,
+                    tube,
+                }))
             } else {
                 None
             };
@@ -124,13 +136,14 @@ pub(crate) fn run(
     writer: &mut dyn Write,
     rings: &mut dyn Write,
     aligned: Option<&mut dyn Write>,
+    unwrapped: Option<[&mut dyn Write; 2]>,
 ) -> Result<(), Box<dyn Error>> {
     let mut out = BufWriter::new(writer);
     writeln!(out, "{}", output::TABLE_HEADER)?;
     let mut stats = Stats::default();
     let mut series = Series {
         tracker: RingTracker::default(),
-        trajectory: aligned.map(|out| Trajectory::new(out, opts.precision)),
+        trajectory: Trajectory::new(aligned, unwrapped, opts.precision),
     };
     let mut timeline = Timeline::default();
     for path in &opts.inputs {

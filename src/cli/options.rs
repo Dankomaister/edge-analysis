@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 const EDGE_OUTPUT: &str = "edge_info.txt";
 const RING_OUTPUT: &str = "edge_rings.txt";
 const ALIGNED_OUTPUT: &str = "aligned.xyz";
+const UNWRAPPED_OUTPUTS: [&str; 2] = ["unwrapped.xyz", "unwrapped-bonds.dump"];
 
 pub(crate) struct Options {
     pub inputs: Vec<PathBuf>,
     pub(super) edge_output: PathBuf,
     pub(super) ring_output: PathBuf,
     pub aligned_output: Option<PathBuf>,
+    pub unwrapped_output: Option<[PathBuf; 2]>,
     pub precision: usize,
     pub min_ring_samples: NonZeroUsize,
     pub range: FrameRange,
@@ -63,11 +65,13 @@ Examples:
   edge-analysis -i growth.dump
   edge-analysis -i growth.dump -o run1 --min-ring-samples 3
   edge-analysis -i growth.dump -o run1 --align --precision 8
+  edge-analysis -i growth.dump -o run1 --unwrap
   edge-analysis -i part1.xyz part2.dump -r 0 10 2 -t 4 -c 1.85
   edge-analysis -i growth.dump -r 25 25 1
 
 With -o run1 the reports are run1-edge_info.txt and run1-edge_rings.txt.
-Adding --align also writes run1-aligned.xyz.
+Use --align for run1-aligned.xyz and --unwrap for run1-unwrapped.xyz
+and run1-unwrapped-bonds.dump. Either flag also works alone.
 Files form one trajectory in the order listed. Frame numbers start at zero
 after removal of duplicate restart snapshots.
 Both -r 0 10 2 and -r 0,10,2 select frames 0, 2, 4, 6, 8 and 10.";
@@ -84,6 +88,16 @@ LAMMPS dumps require orthogonal bounds, element and a complete coordinate set
 The first usable tube sets the spin reference. Persistent atom IDs improve
 the fit. Check alignment=axis_only or alignment=unaligned in the headers
 for frames without a reliable spin match or axis, respectively.
+
+--unwrap aligns the CNT internally and unrolls its tube_size carbons onto
+a sheet. The x direction is periodic around the circumference, y measures
+inward radial displacement and z is the height along the tube. The y and z
+faces have 10 Å of vacuum on each side. In OVITO, open the XYZ and add the
+bond dump with Load trajectory to display the original C-C connectivity.
+
+Both XYZ exports end each atom row with an integer motif code. Values are
+0 for unassigned atoms, 1 for zigzag, 2 for armchair and 3 for a protruding
+hexagon. Labels come from all valid rims in the original frame.
 
 tube_size counts all carbons connected to the tube through C-C bonds.
 tube_size_clean counts the backbone alone, including fused rings. Subtract
@@ -127,6 +141,7 @@ fn command() -> Command {
                 .value_parser(value_parser!(PathBuf)),
         )
         .arg(arg!(--align "After analysis, write selected frames with the CNT along +z to aligned.xyz"))
+        .arg(arg!(--unwrap "Write the unrolled CNT to unwrapped.xyz and its bonds to unwrapped-bonds.dump"))
         .arg(
             arg!(-p --precision <N> "Decimal places for XYZ output coordinates")
                 .value_parser(value_parser!(u16))
@@ -217,6 +232,9 @@ impl Options {
             aligned_output: args
                 .get_flag("align")
                 .then(|| report_path(prefix.as_deref(), ALIGNED_OUTPUT)),
+            unwrapped_output: args
+                .get_flag("unwrap")
+                .then(|| UNWRAPPED_OUTPUTS.map(|name| report_path(prefix.as_deref(), name))),
             precision: usize::from(*args.get_one::<u16>("precision").unwrap()),
             min_ring_samples: *args.get_one("min-ring-samples").unwrap(),
             range,

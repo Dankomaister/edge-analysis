@@ -88,16 +88,36 @@ fn alignment_preserves_reports_and_follows_ids_across_blocks_and_restarts() {
     run(&[]);
     assert!(!dir.join("aligned.xyz").exists());
     assert!(read("edge_rings.txt").lines().count() > 1);
-    run(&["--align", "--precision", "10", "-t", "4", "-o", "run"]);
+    run(&["--align", "--unwrap", "-p", "10", "-t", "4", "-o", "run"]);
     for name in ["edge_info.txt", "edge_rings.txt"] {
         assert_eq!(read(name), read(&format!("run-{name}")));
     }
     run(&["--align", "--precision", "10", "-t", "1"]);
     let xyz = read("aligned.xyz");
     assert_eq!(xyz, read("run-aligned.xyz"));
+    assert!(!dir.join("unwrapped.xyz").exists());
+    assert!(!dir.join("unwrapped-bonds.dump").exists());
+    run(&["--unwrap", "-p", "10", "-t", "1"]);
+    assert_eq!(read("unwrapped.xyz"), read("run-unwrapped.xyz"));
+    assert_eq!(
+        read("unwrapped-bonds.dump"),
+        read("run-unwrapped-bonds.dump")
+    );
     assert_eq!(xyz.matches("alignment=unaligned").count(), 2);
-    run(&["--align", "-r", "1,4,2"]);
-    let selected = read("aligned.xyz");
+    run(&["--align", "--unwrap", "-r", "1,4,2"]);
+    for file in ["aligned.xyz", "unwrapped.xyz"] {
+        let selected_times = Frames::new(read(file).as_bytes())
+            .map(|f| f.unwrap().timestep.unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(selected_times, [20, 35]);
+    }
+    let dump = read("unwrapped-bonds.dump");
+    let times: Vec<_> = dump
+        .split("ITEM: TIMESTEP\n")
+        .skip(1)
+        .map(|block| block.lines().next().unwrap())
+        .collect();
+    assert_eq!(times, ["20", "35"]);
     fs::remove_dir_all(dir).unwrap();
 
     let frames = Frames::new(xyz.as_bytes())
@@ -108,10 +128,6 @@ fn alignment_preserves_reports_and_follows_ids_across_blocks_and_restarts() {
         .map(|f| f.timestep.unwrap())
         .collect::<Vec<_>>();
     assert_eq!(times, [10, 20, 30, 35, 40]);
-    let selected_times = Frames::new(selected.as_bytes())
-        .map(|f| f.unwrap().timestep.unwrap())
-        .collect::<Vec<_>>();
-    assert_eq!(selected_times, [20, 35]);
     for gap in [&frames[0], &frames[4]] {
         assert_eq!(gap.atoms.len(), 1);
         assert_eq!(gap.atoms[0].pos, [1., 2., 3.]);
@@ -140,6 +156,58 @@ fn alignment_preserves_reports_and_follows_ids_across_blocks_and_restarts() {
 }
 
 #[test]
+fn both_exports_label_only_outer_atoms_of_valid_rims() {
+    let dir = directory();
+    fs::write(dir.join("dump.xyz"), include_bytes!("fixtures/rims.xyz")).unwrap();
+    run(&dir, &["--align", "--unwrap"]);
+    // One-based source rows by Z, A and H. Frames 1 and 2 have one
+    // rejected end. In frame 0, the H tip at 52 keeps its label even
+    // though its attached carbon at 54 has none.
+    let sites: [[&[usize]; 3]; 4] = [
+        [
+            &[7, 14, 16, 21, 23, 28, 30, 35, 37, 42, 44, 49],
+            &[],
+            &[51, 52, 53],
+        ],
+        [&[7, 14, 21, 28, 35, 42, 49], &[], &[]],
+        [&[], &[14, 15, 28, 29, 42, 43, 56, 57, 70, 71], &[]],
+        [
+            &[3, 12],
+            &[
+                14, 15, 24, 25, 26, 27, 36, 37, 38, 39, 48, 49, 50, 51, 60, 61, 62, 63, 72, 73,
+            ],
+            &[],
+        ],
+    ];
+    // Only the leading Fe is omitted from the sheet in these fixtures.
+    for (name, skipped, extras) in [
+        ("aligned.xyz", 0, ""),
+        ("unwrapped.xyz", 1, ":source_row:I:1:neighbors:I:4"),
+    ] {
+        let xyz = fs::read_to_string(dir.join(name)).unwrap();
+        let mut lines = xyz.lines();
+        let schema = format!("Properties=species:S:1:pos:R:3{extras}:motif:I:1");
+        for (size, groups) in [54, 52, 75, 73].into_iter().zip(sites) {
+            assert_eq!(lines.next().unwrap(), (size - skipped).to_string());
+            let header = lines.next().unwrap();
+            assert!(header.split_whitespace().any(|s| s == schema));
+            for source in skipped + 1..=size {
+                let fields: Vec<_> = lines.next().unwrap().split_whitespace().collect();
+                assert_eq!(fields.len(), if skipped == 1 { 10 } else { 5 });
+                if skipped == 1 {
+                    assert_eq!(fields[4], source.to_string());
+                }
+                let group = groups.iter().position(|g| g.contains(&source));
+                let expected = group.map_or(0, |i| i + 1).to_string();
+                assert_eq!(*fields.last().unwrap(), expected, "{name} row {source}");
+            }
+        }
+        assert!(lines.next().is_none());
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn precision_formats_only_xyz_coordinates_even_on_unaligned_frames() {
     let dir = directory();
     let gap = "1\ntimestep=10 Properties=id:I:1:species:S:1:pos:R:3\n9007199254740993 Fe -1.23456789 2.75 4\n";
@@ -154,15 +222,24 @@ fn precision_formats_only_xyz_coordinates_even_on_unaligned_frames() {
         let mut lines = xyz.lines();
         assert_eq!(
             lines.nth(2).unwrap(),
-            format!("Fe {expected} 9007199254740993")
+            format!("Fe {expected} 9007199254740993 0")
         );
-        assert!(lines.nth(1).unwrap().contains("alignment=aligned"));
+        let header = lines.nth(1).unwrap();
+        assert!(header.contains("alignment=aligned"));
+        assert!(header.contains("Properties=species:S:1:pos:R:3:id:I:1:motif:I:1"));
         for (i, row) in lines.enumerate() {
             let mut fields = row.split_whitespace().skip(1);
             for value in fields.by_ref().take(3) {
                 assert_eq!(value, format!("{:.digits$}", value.parse::<f64>().unwrap()));
             }
             assert_eq!(fields.next().unwrap(), (100 + i).to_string());
+            let motif = if matches!(i, 1..=8 | 121..=128) {
+                "1"
+            } else {
+                "0"
+            };
+            assert_eq!(fields.next(), Some(motif));
+            assert!(fields.next().is_none());
         }
     }
     fs::remove_dir_all(dir).unwrap();
@@ -248,4 +325,235 @@ fn bare_tube_uses_wall_atoms_for_the_axis_sign_and_survives_missing_matches() {
             }
         }
     }
+}
+
+fn numbers(s: &str) -> Vec<f64> {
+    s.split_whitespace().map(|v| v.parse().unwrap()).collect()
+}
+
+fn check_bonds(
+    lines: &mut std::str::Lines<'_>,
+    timestep: usize,
+    half_box: Option<[f64; 3]>,
+    mut expected: Vec<[usize; 2]>,
+) {
+    assert_eq!(lines.next(), Some("ITEM: TIMESTEP"));
+    assert_eq!(lines.next().unwrap(), timestep.to_string());
+    assert_eq!(lines.next(), Some("ITEM: NUMBER OF BONDS"));
+    assert_eq!(lines.next().unwrap(), expected.len().to_string());
+    let x = if half_box.is_some() { "pp" } else { "ff" };
+    assert_eq!(lines.next().unwrap(), format!("ITEM: BOX BOUNDS {x} ff ff"));
+    for axis in 0..3 {
+        let bounds = numbers(lines.next().unwrap());
+        assert_eq!(bounds.len(), 2);
+        assert!(bounds[0] < bounds[1]);
+        if let Some(half) = half_box {
+            assert!((bounds[0] + half[axis]).abs() < 1e-6);
+            assert!((bounds[1] - half[axis]).abs() < 1e-6);
+        }
+    }
+    assert_eq!(lines.next(), Some("ITEM: BONDS batom1 batom2"));
+    let mut actual = Vec::new();
+    for line in lines.take(expected.len()) {
+        let mut ids = line
+            .split_whitespace()
+            .map(|id| id.parse::<usize>().unwrap());
+        actual.push([ids.next().unwrap(), ids.next().unwrap()]);
+        assert!(ids.next().is_none());
+    }
+    // Order and endpoint orientation are immaterial. Multiplicity matters.
+    for graph in [&mut actual, &mut expected] {
+        for pair in graph.iter_mut() {
+            pair.sort_unstable();
+        }
+        graph.sort_unstable();
+    }
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
+    let dir = directory();
+    let mut atoms = tube();
+    let radius = atoms[1].1[0];
+    let mid = atoms.last().unwrap().1[2] / 2.;
+    // This chain bends inward. Its final bond appears longer than the
+    // cutoff after projection, so graph reconstruction on the sheet fails.
+    let inner = radius - 1.;
+    let (s, c) = 0.6_f64.sin_cos();
+    atoms.push(("C", [inner, 0., -1.]));
+    atoms.push(("C", [inner * c, inner * s, -2.]));
+    atoms.insert(40, ("C", [15., 15., 0.]));
+    let mut input = String::new();
+    let mut expected = Vec::new();
+    for (pose, scale) in [1., 1.04].into_iter().enumerate() {
+        writeln!(
+            input,
+            "{}\ntimestep={pose} Lattice=\"50 0 0 0 50 0 0 0 50\" Properties=species:S:1:pos:R:3:id:I:1",
+            atoms.len()
+        )
+        .unwrap();
+        let mut rows = Vec::new();
+        for row in 0..atoms.len() {
+            let i = (row + 23 * pose) % atoms.len();
+            let (species, [x, y, z]) = atoms[i];
+            // Offset the lattice slightly so no atom lies exactly on the seam.
+            let angle = y.atan2(x) + 0.13;
+            let r = scale * x.hypot(y);
+            let (s, c) = (angle + pose as f64).sin_cos();
+            let [a, b, d] = [r * c, r * s, z].map(|p| p.rem_euclid(50.));
+            writeln!(input, "{species} {a} {b} {d} {}", 100 + i).unwrap();
+            if i != 0 && i != 40 {
+                rows.push((
+                    row + 1,
+                    100 + i,
+                    [r * angle.cos(), r * angle.sin(), z - mid],
+                ));
+            }
+        }
+        expected.push(rows);
+    }
+    fs::write(dir.join("dump.xyz"), input).unwrap();
+    let read = |file: &str| fs::read_to_string(dir.join(file)).unwrap();
+    run(&dir, &["-o", "base"]);
+    assert!(!dir.join("base-unwrapped.xyz").exists());
+    run(&dir, &["--unwrap", "-p", "8"]);
+    assert!(!dir.join("aligned.xyz").exists());
+    run(&dir, &["--unwrap", "--align", "-p", "8", "-o", "both"]);
+    assert!(dir.join("both-aligned.xyz").is_file());
+    for name in ["edge_info.txt", "edge_rings.txt"] {
+        assert_eq!(read(name), read(&format!("base-{name}")));
+        assert_eq!(read(name), read(&format!("both-{name}")));
+    }
+    let xyz = read("unwrapped.xyz");
+    assert_eq!(xyz, read("both-unwrapped.xyz"));
+    let dump = read("unwrapped-bonds.dump");
+    assert_eq!(dump, read("both-unwrapped-bonds.dump"));
+    // Starting at the expanded frame must set a fresh reference radius.
+    run(&dir, &["--unwrap", "-r", "1,1,1"]);
+    let selected = Frames::new(read("unwrapped.xyz").as_bytes())
+        .next()
+        .unwrap()
+        .unwrap();
+    assert!((selected.cell[0].unwrap() - 1.04 * TAU * radius).abs() < 1e-6);
+    fs::remove_dir_all(dir).unwrap();
+
+    let mut lines = xyz.lines();
+    let mut bonds = dump.lines();
+    let mut frames = Frames::new(xyz.as_bytes());
+    for (pose, rows) in expected.iter().enumerate() {
+        let frame = frames.next().unwrap().unwrap();
+        assert_eq!(frame.timestep, Some(pose as i64));
+        assert_eq!(frame.atoms.len(), rows.len());
+        assert_eq!(frame.cell[1..], [None, None]);
+        assert!((frame.cell[0].unwrap() - TAU * radius).abs() < 1e-6);
+        let header = lines.nth(1).unwrap();
+        assert!(header.contains(
+            "Properties=species:S:1:pos:R:3:id:I:1:source_row:I:1:neighbors:I:4:motif:I:1"
+        ));
+        let field = |key| numbers(header.split_once(key).unwrap().1.split('"').next().unwrap());
+        let lattice = field("Lattice=\"");
+        let origin = field("Origin=\"");
+        let padded = |axis: usize| {
+            frame
+                .atoms
+                .iter()
+                .map(|a| a.pos[axis].abs())
+                .fold(0., f64::max)
+                + 10.
+        };
+        let half_box = [TAU * radius / 2., padded(1), padded(2)];
+        for (i, extent) in half_box.into_iter().enumerate() {
+            assert!((origin[i] + extent).abs() < 1e-6);
+            assert!((lattice[i * 4] - 2. * extent).abs() < 1e-6);
+        }
+        let mut pairs = Vec::new();
+        let mut seam = false;
+        for (i, &(source, id, [x, y, z])) in rows.iter().enumerate() {
+            let fields: Vec<_> = lines.next().unwrap().split_whitespace().collect();
+            assert_eq!(fields[0], "C");
+            assert_eq!(fields[4], id.to_string());
+            assert_eq!(fields[5], source.to_string());
+            for (p, value) in [radius * y.atan2(x), radius - x.hypot(y), z]
+                .into_iter()
+                .zip(&fields[1..4])
+            {
+                assert_eq!(value.split_once('.').unwrap().1.len(), 8);
+                assert!((p - value.parse::<f64>().unwrap()).abs() < 1e-7);
+            }
+            // Independently recover the 3D graph, including both chain bonds.
+            let mut neighbors = Vec::new();
+            for (j, &(_, _, [u, v, w])) in rows.iter().enumerate() {
+                if i != j && (x - u).hypot(y - v).hypot(z - w) < 1.85 {
+                    if i < j {
+                        pairs.push([id, rows[j].1]);
+                    }
+                    seam |=
+                        (frame.atoms[i].pos[0] - frame.atoms[j].pos[0]).abs() > radius * TAU / 2.;
+                    neighbors.push(j + 1);
+                }
+            }
+            // Both terminal rings remain zigzag sites, including the chain anchor.
+            let motif = if (z.abs() - mid).abs() < 1e-6 {
+                "1"
+            } else {
+                "0"
+            };
+            assert_eq!(fields[10..], [motif]);
+            let mut actual: Vec<_> = fields[6..10]
+                .iter()
+                .map(|n| n.parse::<usize>().unwrap())
+                .collect();
+            actual[..neighbors.len()].sort_unstable();
+            neighbors.resize(4, 0);
+            assert_eq!(actual, neighbors);
+        }
+        assert!(seam);
+        check_bonds(&mut bonds, pose, Some(half_box), pairs);
+    }
+    assert!(lines.next().is_none());
+    assert!(bonds.next().is_none());
+}
+
+#[test]
+fn unwrap_keeps_empty_frames_and_unfitted_tube_coordinates() {
+    let dir = directory();
+    let input = "1\ntimestep=10\nFe 1 2 3\n7\ntimestep=20\nFe 2 3 4\n\
+                 C 1.4 0 0\nC 0.7 1.2 0\nC -0.7 1.2 0\nC -1.4 0 0\nC -0.7 -1.2 0\nC 0.7 -1.2 0\n";
+    // The same unsupported ring split across the x faces of a periodic cell.
+    let split = "6\ntimestep=30 Lattice=\"10 0 0 0 10 0 0 0 10\" pbc=\"T F F\"\n\
+                 C 1.4 0 0\nC 0.7 1.2 0\nC 9.3 1.2 0\nC 8.6 0 0\nC 9.3 -1.2 0\nC 0.7 -1.2 0\n";
+    fs::write(dir.join("dump.xyz"), format!("{input}{split}")).unwrap();
+    run(&dir, &["--unwrap", "--align"]);
+    let xyz = fs::read_to_string(dir.join("unwrapped.xyz")).unwrap();
+    let dump = fs::read_to_string(dir.join("unwrapped-bonds.dump")).unwrap();
+    let aligned = fs::read(dir.join("aligned.xyz")).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    let mut bonds = dump.lines();
+    check_bonds(&mut bonds, 10, None, vec![]);
+    for time in [20, 30] {
+        let ring = (1..=6).map(|i| [i, i % 6 + 1]).collect();
+        check_bonds(&mut bonds, time, None, ring);
+    }
+    assert!(bonds.next().is_none());
+    assert!(xyz.starts_with("0\n"));
+    let header = xyz.lines().nth(3).unwrap();
+    assert!(header.contains("alignment=unaligned"));
+    assert!(
+        header.contains("Properties=species:S:1:pos:R:3:source_row:I:1:neighbors:I:4:motif:I:1")
+    );
+    let sheet = Frames::new(xyz.as_bytes()).nth(1).unwrap().unwrap();
+    let source = Frames::new(input.as_bytes()).nth(1).unwrap().unwrap();
+    assert_eq!(sheet.cell, [None; 3]);
+    assert_eq!(sheet.atoms, source.atoms[1..]);
+    let whole = Frames::new(xyz.as_bytes()).nth(2).unwrap().unwrap();
+    assert_eq!(whole.atoms, sheet.atoms);
+    let original = Frames::new(aligned.as_slice()).nth(2).unwrap().unwrap();
+    assert_eq!(original.atoms[3].pos[0], 8.6);
+    assert!(
+        xyz.lines()
+            .nth(4)
+            .unwrap()
+            .starts_with("C 1.40000 0.00000 0.00000 2 ")
+    );
 }

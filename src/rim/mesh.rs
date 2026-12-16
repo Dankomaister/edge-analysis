@@ -2,7 +2,7 @@
 use super::{
     bonds::Graph,
     boundary::{Boundaries, boundaries},
-    tube::{TubeSizes, tube_sizes},
+    tube::{Tube, select_tube},
 };
 
 pub(super) type Hexagon = [usize; 6];
@@ -10,7 +10,7 @@ pub(super) type Hexagon = [usize; 6];
 pub(super) struct Topology {
     pub(super) bonds: Graph,
     pub(super) faces: Vec<Hexagon>,
-    pub(super) tube: TubeSizes,
+    pub(super) tube: Tube,
     pub(super) mesh: Boundaries,
     pub(super) outside: Graph,
 }
@@ -20,7 +20,7 @@ impl Topology {
         let faces = hexagons(&bonds, previous);
         let mut outside = bonds.clone();
         let mesh = boundaries(&faces, &mut outside)?;
-        let tube = tube_sizes(&bonds, &faces);
+        let tube = select_tube(&bonds, &faces);
         Ok(Self {
             bonds,
             faces,

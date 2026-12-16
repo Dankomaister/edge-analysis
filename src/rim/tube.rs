@@ -1,5 +1,5 @@
 //! Tube backbone and its full connected carbon component. See EdgeReport.Tube.
-use super::{bonds::Graph, mesh::Hexagon};
+use super::{Geometry, bonds::Graph, mesh::Hexagon};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct TubeSizes {
@@ -7,11 +7,55 @@ pub(super) struct TubeSizes {
     pub clean: usize,
 }
 
+#[derive(Default)]
+pub(super) struct Tube {
+    pub sizes: TubeSizes,
+    // Indexed by input atom. Zero outside the component, otherwise the
+    // one-based row in the filtered trajectory, in original input order.
+    pub rows: Vec<usize>,
+}
+
+/// A carbon in the component counted by [crate::Analysis::tube_size].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TubeAtom {
+    /// One-based atom row in the original snapshot, including other species.
+    pub source_row: usize,
+    /// Cartesian position after joining the component across periodic faces.
+    pub pos: [f64; 3],
+    /// One-based rows in [Geometry::tube_atoms], padded on the right with zeros.
+    pub neighbors: [usize; 4],
+}
+
+impl Geometry<'_> {
+    /// Connected tube atoms in input order with their original C–C bonds.
+    /// Rows are local to this frame, even when the input supplies persistent IDs.
+    pub fn tube_atoms(&self) -> Vec<TubeAtom> {
+        let tube = &self.topology.tube;
+        let mut atoms = Vec::with_capacity(tube.sizes.total);
+        for (i, &row) in tube.rows.iter().enumerate() {
+            if row == 0 {
+                continue;
+            }
+            let mut neighbors = [0; 4];
+            for (slot, &j) in neighbors.iter_mut().zip(&self.topology.bonds[i]) {
+                *slot = tube.rows[j];
+                debug_assert_ne!(*slot, 0);
+            }
+            atoms.push(TubeAtom {
+                source_row: i + 1,
+                pos: self.xyz[i],
+                neighbors,
+            });
+        }
+        atoms
+    }
+}
+
 /// Count both sizes in the same traversal. The largest block containing
 /// a hexagon identifies the backbone, even among disconnected clusters.
-pub(super) fn tube_sizes(bonds: &Graph, faces: &[Hexagon]) -> TubeSizes {
+pub(super) fn select_tube(bonds: &Graph, faces: &[Hexagon]) -> Tube {
     if faces.is_empty() {
-        return TubeSizes::default();
+        return Tube::default();
     }
     // A cycle lies in a single block. Mark one edge per hexagon, in
     // both adjacency lists, so either direction of traversal detects it.
@@ -37,6 +81,7 @@ pub(super) fn tube_sizes(bonds: &Graph, faces: &[Hexagon]) -> TubeSizes {
     let mut clock = 0;
     let mut stack = Vec::with_capacity(bonds.len());
     let mut best = TubeSizes::default();
+    let mut start = 0;
     for &[root, ..] in faces {
         if order[root] != 0 {
             continue;
@@ -99,7 +144,23 @@ pub(super) fn tube_sizes(bonds: &Graph, faces: &[Hexagon]) -> TubeSizes {
         // Break equal backbone sizes by the size of their own component.
         if (clean, total) > (best.clean, best.total) {
             best = TubeSizes { total, clean };
+            start = before;
         }
     }
-    best
+    // Each connected component occupies one uninterrupted span of DFS
+    // numbers. Reuse that array so the export inherits the exact tie break.
+    let mut row = 0;
+    for visit in &mut order {
+        *visit = if *visit > start && *visit <= start + best.total {
+            row += 1;
+            row
+        } else {
+            0
+        };
+    }
+    debug_assert_eq!(row, best.total);
+    Tube {
+        sizes: best,
+        rows: order,
+    }
 }
