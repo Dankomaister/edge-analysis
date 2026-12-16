@@ -1,8 +1,8 @@
 import Std
 
-/-! Global frame selection in src/cli/options.rs and src/pipeline/.
-A batch starts at an arbitrary frame,
-including when a simulation restarts at a lower timestep. -/
+/-! Select frames by retained frame index across the input files.
+Here step is the selection stride. A simulation restart can reset the raw
+step while frame indices continue to increase. -/
 namespace SWCNT.Batches
 
 /-- Number of leading snapshots to skip to align with the global stride. -/
@@ -25,7 +25,7 @@ theorem minimal (first step n : Nat) (positive : 0 < step)
     Nat.mod_eq_of_lt (show first % step + n < step by omega)]
   omega
 
-/-- Subsequent steps stay on the file's stride, even across a batch cut. -/
+/-- Selected frame indices stay on the global stride across batch boundaries. -/
 theorem selected (first step k : Nat) (positive : 0 < step) :
     (first + offset first step + k * step) % step = 0 := by
   simp [Nat.add_mod, aligned first step positive]
@@ -59,8 +59,8 @@ theorem last_selected (start stop step : Nat) (bounds : start ≤ stop) :
   have := Nat.mod_add_div (i - start) step
   omega
 
-/-- At k = 0 this gives the first aligned index. Each loop iteration
-advances by a whole step. -/
+/-- At k = 0 this gives the first selected index at or after the batch
+start. Each iteration advances by one selection stride. -/
 theorem range_selected (first start step k : Nat) (positive : 0 < step) :
     OnStride start step (first + rangeOffset first start step + k * step) := by
   unfold rangeOffset OnStride

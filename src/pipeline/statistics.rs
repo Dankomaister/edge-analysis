@@ -7,7 +7,7 @@ pub(super) struct Stats {
     processed: usize,
     valid: usize,
     defective: usize,
-    four_outer: usize,
+    rims_with_dangling_hexagons: usize,
     unresolved_frames: usize,
 }
 
@@ -19,7 +19,7 @@ impl Stats {
             match rim {
                 Rim::Valid { .. } => self.valid += 1,
                 Rim::InterfaceDefect { .. } => self.defective += 1,
-                Rim::FourOuter { .. } => self.four_outer += 1,
+                Rim::FourOuter { .. } => self.rims_with_dangling_hexagons += 1,
             }
         }
     }
@@ -28,7 +28,7 @@ impl Stats {
         self.processed += batch.processed;
         self.valid += batch.valid;
         self.defective += batch.defective;
-        self.four_outer += batch.four_outer;
+        self.rims_with_dangling_hexagons += batch.rims_with_dangling_hexagons;
         self.unresolved_frames += batch.unresolved_frames;
     }
 
@@ -37,7 +37,7 @@ impl Stats {
             processed,
             valid,
             defective,
-            four_outer,
+            rims_with_dangling_hexagons,
             unresolved_frames,
         } = self;
         if processed == 0 {
@@ -49,8 +49,10 @@ impl Stats {
         if duplicates > 0 {
             eprintln!("{duplicates} duplicate restart frame(s) removed");
         }
-        if four_outer > 0 {
-            eprintln!("{four_outer} rim(s) with four consecutive outer atoms");
+        if rims_with_dangling_hexagons > 0 {
+            eprintln!(
+                "{rims_with_dangling_hexagons} rim(s) with dangling hexagons (four consecutive outer atoms)"
+            );
         }
         if unresolved_frames > 0 {
             eprintln!("{unresolved_frames} frame(s) without a resolved rim");

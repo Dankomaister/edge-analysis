@@ -83,56 +83,76 @@ after removal of duplicate restart snapshots.
 Both -r 0 10 2 and -r 0,10,2 select frames 0, 2, 4, 6, 8 and 10.";
 
 const DETAILS: &str = "\
-On repeated or decreasing timesteps, the reader skips a snapshot only if its
-atom IDs, species, coordinates and cell match the preceding frame. If either
-timestamp is missing, it checks for a match only at a file join.
-The space-separated table uses continuous timesteps across restarts.
+When the raw step repeats or decreases, the reader skips a snapshot only
+if its declared atom IDs, species, positions and periodic cell match the
+preceding frame, regardless of atom order. If either raw step is missing,
+it checks for a match only at a file join. The report step follows a
+continuous clock across restarts.
+
 LAMMPS dumps require orthogonal bounds, element and a complete coordinate set
 (x y z, xu yu zu, xs ys zs or xsu ysu zsu).
 
+For tracking, provide persistent atom IDs with id:I:1 in extended XYZ or id
+in LAMMPS. Without explicit IDs, the tracker uses one-based input positions,
+so keep all atoms in the same order across frames, including metal atoms.
+
 --align exports a nonperiodic extended XYZ copy after analyzing each frame.
-The first usable tube sets the spin reference. Persistent atom IDs improve
+The first usable wall sets the spin reference. Persistent atom IDs improve
 the fit. Check alignment=axis_only or alignment=unaligned in the headers
 for frames without a reliable spin match or axis, respectively.
 
---unwrap aligns the CNT internally and unrolls its tube_size carbons onto
+--unwrap aligns the tube internally and unrolls its tube_size carbons onto
 a sheet. The x direction is periodic around the circumference, y measures
-inward radial displacement and z is the height along the tube. X markers
-at y = -2 Å follow the carbons and show the reconstructed inner and outer
-rim atoms in boundary order. The cell includes the markers and adds 20 Å
-of vacuum on each side along y and z. The header lists the words in
-edge_words. In OVITO, open the XYZ and add the bond dump with Load
-trajectory to display the original C-C connectivity.
+inward radial displacement and z is the height along the tube. Accepted
+rims winding once around the tube get X markers at y = -2 Å. These follow
+the carbons and show the ideal inner and outer rim atoms in boundary order.
+The header field edge_words lists the corresponding edge configurations.
+The cell includes the markers and adds 20 Å of vacuum on each side along
+y and z. Frames without a reliable axis keep the tube in three dimensions.
 
-Both XYZ exports end each atom row with an integer motif code. Values are
-0 for unassigned atoms, 1 for zigzag, 2 for armchair and 3 for a protruding
-hexagon. Labels come from all valid rims in the original frame.
+On the sheet, source_row gives the one-based input position of each carbon
+and zero for markers. The neighbors field uses one-based sheet indices
+with zero padding. The bond dump uses explicit atom IDs when available
+and sheet indices otherwise. In OVITO, open the XYZ and add the bond dump
+with Load trajectory to display the original C-C bonds.
 
-tube_size counts all carbons connected to the tube through C-C bonds.
-tube_size_clean counts the backbone alone, including fused rings. Subtract
-it from tube_size to count attached carbons, including entire chains.
+Both XYZ exports end each atom record with an integer motif code. Values are
+1 for a zigzag site, 2 for an armchair pair, 3 for a protruding hexagon
+and 0 for all other sites. Labels come from accepted rims in the input frame.
 
-The canonical word and physical outer motifs share a starting point. Z, A and H
-denote zigzag, armchair and protruding hexagon motifs. A run of four outer
-atoms invalidates that rim.
-N_kA, N_kZ and N_kH count decorated atoms once each. Inner atoms are unlabeled.
-On valid rims, > marks the configuration and length counts outer edge atoms.
-Invalid rims have valid=0, string=None, length=0 and zero atom counts. A
-provisional mesh word and its chirality are marked *word and (n,m)*.
+The clean nanotube size (tube_size_clean) counts backbone carbons, including
+fused rings. The total nanotube size (tube_size) includes every attached
+carbon, even in chains.
 
-The tracker matches exposed hexagons and nonhexagonal interface rings by
-their atom IDs. Without IDs, keep atom rows in the same order across frames.
-By default two consecutive detections confirm closure and two consecutive
-misses confirm opening. Each change dates to the first of those frames.
+For each accepted rim, > precedes the edge configuration, a sequence of
+lattice vector labels. The chirality column gives the chiral indices (n,m).
+Inner edge atoms have mesh degree 3 and outer edge atoms have mesh degree 2.
+The string column gives one letter per outer motif.
+Z denotes a zigzag site, A an armchair pair and H a protruding hexagon.
+N_A, N_Z and N_H count the outer atoms in these motifs. Their sum gives
+the edge length. Inner atoms carry no motif letter.
+N_kA, N_kZ and N_kH count Klein sites. Each outer atom with at least one
+carbon bond outside the hexagon mesh counts once.
+
+An interface defect or a dangling hexagon with four consecutive outer atoms
+invalidates the rim. Rejected rims have valid=0, string=None, length=0 and
+zero motif and Klein counts. An asterisk precedes a provisional edge
+configuration and follows its chiral indices.
+
+The tracker matches exposed hexagons and interface defects by their sets
+of atom IDs. By default two consecutive detections confirm closure and two
+consecutive misses confirm opening. An unresolved frame counts as a miss.
+Each change dates to the first of those selected frames.
 Use --min-ring-samples 1 for immediate confirmation. If the filtered state
 is closed at the first or last selected frame, the report excludes every
-period of that ring ID. Each retained row describes one closed period.";
+period of that ring ID. Each retained row describes one closed period,
+from start_timestep up to but excluding end_timestep.";
 
 fn command() -> Command {
     Command::new("edge-analysis")
         .version(env!("CARGO_PKG_VERSION"))
         .about(format!(
-            "Analyze SWCNT rims in XYZ and LAMMPS trajectories.\n\
+            "Analyze single-walled carbon nanotube rims in XYZ and LAMMPS trajectories.\n\
              By default the reports are {EDGE_OUTPUT} and {RING_OUTPUT} in the working directory."
         ))
         .arg(
@@ -149,8 +169,8 @@ fn command() -> Command {
             arg!(-o --output <PREFIX> "Prepend PREFIX- to all output filenames")
                 .value_parser(value_parser!(PathBuf)),
         )
-        .arg(arg!(--align "After analysis, write selected frames with the CNT along +z to aligned.xyz"))
-        .arg(arg!(--unwrap "Write the unrolled CNT to unwrapped.xyz and its bonds to unwrapped-bonds.dump"))
+        .arg(arg!(--align "Write selected frames with the tube along +z to aligned.xyz"))
+        .arg(arg!(--unwrap "Write the unrolled tube to unwrapped.xyz and its bonds to unwrapped-bonds.dump"))
         .arg(
             arg!(-p --precision <N> "Decimal places for XYZ output coordinates")
                 .value_parser(value_parser!(u16))

@@ -1,4 +1,4 @@
-//! Count face incidences, then walk exposed sides into disjoint loops.
+//! Count hexagon owners of each carbon bond and trace the exposed sides into loops.
 use super::{bonds::Graph, mesh::Hexagon};
 
 #[derive(Clone, Copy)]
@@ -13,15 +13,15 @@ pub(super) struct Boundaries {
     pub(super) mesh_degrees: Vec<u8>,
 }
 
-/// Keep only C–C bonds incident on exactly one hexagon. The remaining graph
-/// must be a disjoint union of simple loops for the rim walk to be unambiguous.
-/// Remove all mesh bonds from `outside` for interface and Klein detection.
+/// Each exposed bond belongs to one hexagon. Each boundary atom must have
+/// exactly two exposed bonds for the walk to be unambiguous.
+/// Remove all mesh bonds from `outside` for the interface ring and Klein site tests.
 pub(super) fn boundaries(
     faces: &[Hexagon],
     outside: &mut Graph,
 ) -> Result<Boundaries, &'static str> {
     let size = outside.len();
-    // A bond is identified by its smaller endpoint and the neighbor's slot
+    // A bond is identified by its lower atom index and the neighbor's slot
     // there. Keep the graph intact until all face incidences are counted.
     const SHARED: usize = usize::MAX;
     let mut owners = vec![[0usize; 4]; size];
@@ -41,15 +41,15 @@ pub(super) fn boundaries(
         }
     }
 
-    // Visit larger endpoints first. The slots at each smaller endpoint
+    // Visit larger atom indices first. The slots at each smaller endpoint
     // are still in their original order when we inspect them.
-    let mut perimeter = vec![[(0usize, 0usize); 2]; size];
-    let mut degree = vec![0; size];
+    let mut exposed = vec![[(0usize, 0usize); 2]; size];
+    let mut mesh_degrees = vec![0; size];
     for u in (0..size).rev() {
         let mut count = 0;
-        let row = outside[u];
+        let neighbors = outside[u];
         outside[u].clear();
-        for (i, &v) in row.iter().enumerate() {
+        for (i, &v) in neighbors.iter().enumerate() {
             let owner = if u < v {
                 owners[u][i]
             } else {
@@ -60,35 +60,35 @@ pub(super) fn boundaries(
                 outside[u].push(v);
                 continue;
             }
-            degree[u] += 1;
+            mesh_degrees[u] += 1;
             if owner != SHARED {
                 if count == 2 {
                     return Err("nonmanifold_hexagons");
                 }
-                perimeter[u][count] = (v, owner);
+                exposed[u][count] = (v, owner);
                 count += 1;
             }
         }
-        if degree[u] > 3 || count == 1 {
+        if mesh_degrees[u] > 3 || count == 1 {
             return Err("nonmanifold_hexagons");
         }
-        // The first step follows the smaller neighbor, as in a sorted edge map.
-        if count == 2 && perimeter[u][0].0 > perimeter[u][1].0 {
-            perimeter[u].swap(0, 1);
+        // Begin each boundary walk with the neighbor of lower input index.
+        if count == 2 && exposed[u][0].0 > exposed[u][1].0 {
+            exposed[u].swap(0, 1);
         }
     }
 
     let mut loops = Vec::new();
     let mut seen = vec![false; size];
     for start in 0..size {
-        if seen[start] || perimeter[start][0].1 == 0 {
+        if seen[start] || exposed[start][0].1 == 0 {
             continue;
         }
         let mut sides = Vec::new();
         let (mut prev, mut from) = (start, start);
         loop {
             seen[from] = true;
-            let v = &perimeter[from];
+            let v = &exposed[from];
             let (to, owner) = v[usize::from(v[0].0 == prev)];
             let owner = owner - 1;
             sides.push(Side { from, to, owner });
@@ -101,6 +101,6 @@ pub(super) fn boundaries(
     }
     Ok(Boundaries {
         loops,
-        mesh_degrees: degree,
+        mesh_degrees,
     })
 }

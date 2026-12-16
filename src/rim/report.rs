@@ -1,9 +1,9 @@
-//! Compact trajectory records. The defect flag is independent of whether
-//! the remaining hexagonal mesh supplies a provisional lattice word.
+//! Edge reports for accepted and rejected rims. A rejected rim can still
+//! supply a provisional edge configuration from the hexagon mesh.
 use super::{Analysis, Rim};
 use crate::{MotifType, lattice::Edge};
 
-/// Numbers of individual outer atoms, including any decorated members.
+/// Counts of individual outer atoms by motif type.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AtomCounts {
     /// Individual members of armchair pairs.
@@ -14,26 +14,27 @@ pub struct AtomCounts {
     pub hexagon: usize,
 }
 
-/// One rim at one timestep. A word with no motif string is provisional.
+/// One rim in one frame. An edge configuration without an outer motif
+/// string is provisional.
 #[derive(Debug, Default)]
 pub struct EdgeReport<'a> {
-    /// Oriented word when available. It is provisional unless [Self::valid] returns true.
+    /// Edge configuration when available. It is provisional unless [Self::valid] returns true.
     pub configuration: Option<&'a Edge>,
-    /// One Z, A or H per outer motif on an accepted rim, starting at the word cut.
+    /// One Z, A or H per outer motif on an accepted rim, starting at the canonical cut.
     pub string: Option<String>,
-    /// All carbons connected to the tube, including attached chains and branches.
+    /// Total nanotube size, including all attached chains and branches.
     pub tube_size: usize,
-    /// Backbone carbon count excluding attachments. Both sizes are frame-wide.
+    /// Clean nanotube size, the backbone carbon count. Both sizes apply to the whole frame.
     pub tube_size_clean: usize,
     /// Counts of outer atoms including those with attachments.
     pub atoms: AtomCounts,
-    /// Subset of the outer atoms with one or more directly attached carbons.
+    /// Klein sites, the subset of outer atoms with at least one directly attached carbon.
     pub klein: AtomCounts,
 }
 
 impl EdgeReport<'_> {
-    /// Number of assigned outer edge atoms. Invalid rims report zero
-    /// even when the hexagonal mesh supplies a provisional word.
+    /// Edge length counts the outer edge atoms of an accepted rim.
+    /// A rejected rim reports zero even with a provisional edge configuration.
     pub fn length(&self) -> usize {
         if self.valid() {
             self.atoms.armchair + self.atoms.zigzag + self.atoms.hexagon
@@ -42,15 +43,16 @@ impl EdgeReport<'_> {
         }
     }
 
-    /// False for provisional words, missing rims and unsuccessful analyses.
+    /// True for an accepted rim with an outer motif string.
     pub fn valid(&self) -> bool {
         self.string.is_some()
     }
 }
 
 impl Analysis {
-    /// One letter per physical outer motif in the order of the canonical
-    /// lattice word. Invalid rims retain only diagnostic mesh information.
+    /// Report the edge configuration and one letter per outer motif in
+    /// rim order. Rejected rims retain the nanotube sizes and any provisional
+    /// configuration, with zero atom counts and no motif string.
     /// Returns `None` for a missing rim or an inconsistent trace.
     pub fn edge_report(&self, rim_index: usize) -> Option<EdgeReport<'_>> {
         let mut report = EdgeReport {
@@ -63,20 +65,20 @@ impl Analysis {
                 .provisional
                 .iter()
                 .find(|(i, _)| *i == rim_index)
-                .map(|(_, word)| word);
+                .map(|(_, configuration)| configuration);
             return Some(report);
         };
         // Each run starts with one inner atom. The k-1 remaining atoms
         // form one maximal outer motif for k > 1, even at the cyclic cut.
-        // This is the outer half of Edge::motifs without per-motif arrays.
+        // This counts outer motifs directly without building Edge::motifs.
         if !edge.matches_trace(runs, atoms.len()) {
             return None;
         }
-        let mut string = String::with_capacity(runs.len());
-        let mut rows = atoms.as_slice();
+        let mut motif_string = String::with_capacity(runs.len());
+        let mut remaining = atoms.as_slice();
         for &k in runs {
-            let (run, rest) = rows.split_at_checked(k)?;
-            rows = rest;
+            let (run, rest) = remaining.split_at_checked(k)?;
+            remaining = rest;
             let (inner, outer) = run.split_first()?;
             if self.mesh_degrees.get(inner.checked_sub(1)?)? != &3 {
                 return None;
@@ -84,17 +86,17 @@ impl Analysis {
             if outer.is_empty() {
                 continue;
             }
-            let mut decorated = 0;
-            for row in outer {
-                let idx = row.checked_sub(1)?;
+            let mut klein_sites = 0;
+            for position in outer {
+                let idx = position.checked_sub(1)?;
                 if *self.mesh_degrees.get(idx)? != 2 {
                     return None;
                 }
                 // A Klein site counts once regardless of the number of
                 // neighbors or the length of the chain behind each bond.
-                decorated += usize::from(!self.outside.get(idx)?.is_empty());
+                klein_sites += usize::from(!self.outside.get(idx)?.is_empty());
             }
-            let (letter, atoms, klein) = match MotifType::for_block(2, outer.len()) {
+            let (letter, atoms, klein) = match MotifType::for_group(2, outer.len()) {
                 MotifType::ZigzagSite => ('Z', &mut report.atoms.zigzag, &mut report.klein.zigzag),
                 MotifType::ArmchairPair => {
                     ('A', &mut report.atoms.armchair, &mut report.klein.armchair)
@@ -104,13 +106,13 @@ impl Analysis {
                 }
                 _ => unreachable!("a checked trace has only Z, A and H outer motifs"),
             };
-            string.push(letter);
+            motif_string.push(letter);
             *atoms += outer.len();
-            *klein += decorated;
+            *klein += klein_sites;
         }
-        debug_assert!(rows.is_empty());
+        debug_assert!(remaining.is_empty());
         report.configuration = Some(edge);
-        report.string = Some(string);
+        report.string = Some(motif_string);
         Some(report)
     }
 }

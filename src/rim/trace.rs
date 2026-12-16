@@ -1,4 +1,4 @@
-//! Orient a boundary in 3D and encode its hexagon-to-hexagon steps.
+//! Orient a boundary loop in 3D and derive its edge configuration.
 use super::{
     Rim,
     bonds::{Graph, Point, sub},
@@ -8,8 +8,10 @@ use super::{
 };
 use crate::lattice::Edge;
 
-pub(super) fn centroid(points: &[Point], ids: &[usize]) -> Point {
-    std::array::from_fn(|i| ids.iter().map(|&v| points[v][i]).sum::<f64>() / ids.len() as f64)
+pub(super) fn centroid(points: &[Point], indices: &[usize]) -> Point {
+    std::array::from_fn(|i| {
+        indices.iter().map(|&v| points[v][i]).sum::<f64>() / indices.len() as f64
+    })
 }
 
 fn triple([x, y, z]: Point, [a, b, c]: Point, [u, v, w]: Point) -> f64 {
@@ -22,10 +24,11 @@ pub(super) struct Trace {
 }
 
 impl Trace {
-    /// The cut is at a face change, so even a run crossing the original
+    /// The canonical cut is at a change of face, so a run crossing the original
     /// start of the loop is contiguous here. A k-side run starts at an
     /// inner atom, followed by k-1 outer atoms (see EdgeReport.lean).
     pub(super) fn from_mesh(edge: Edge, runs: Vec<usize>, atoms: Vec<usize>) -> Self {
+        // Each dangling hexagon exposes five sides with four outer atoms.
         if runs.contains(&5) {
             let mut groups = Vec::new();
             let mut start = 0;
@@ -55,21 +58,21 @@ pub(super) fn trace(
     atom_ids: Option<&[u64]>,
 ) -> Result<Option<Trace>, &'static str> {
     let n = sides.len();
-    let changes = |s: &[Side]| {
+    let face_changes = |s: &[Side]| {
         (0..n)
             .filter(|&i| s[i].owner != s[(i + n - 1) % n].owner)
             .collect::<Vec<_>>()
     };
-    // Zero total turn: each change of owner corresponds to one lattice step.
-    let mut starts = changes(&sides);
+    // Each change of face gives one lattice step. A balanced loop has B = 2L.
+    let mut starts = face_changes(&sides);
     if n != 2 * starts.len() {
         return Ok(None);
     }
 
     let rings = interface_rings(&sides, outside, atom_ids);
-    // A nonhexagonal interface always disqualifies this rim. Its exposed
-    // mesh can still provide a provisional word for the trajectory table.
-    let defective = !rings.is_empty();
+    // A nonhexagonal interface ring disqualifies the rim. The hexagon mesh
+    // can still give a provisional edge configuration for the report.
+    let has_interface_defect = !rings.is_empty();
     let defect = |provisional| {
         Some(Trace {
             rim: Rim::InterfaceDefect { rings },
@@ -92,7 +95,7 @@ pub(super) fn trace(
         magnitude += t.abs();
     }
     if !score.is_finite() || score.abs() <= 1e-8 * magnitude {
-        if defective {
+        if has_interface_defect {
             return Ok(defect(None));
         }
         return Err("ambiguous_orientation");
@@ -102,14 +105,14 @@ pub(super) fn trace(
         for side in &mut sides {
             std::mem::swap(&mut side.from, &mut side.to);
         }
-        starts = changes(&sides);
+        starts = face_changes(&sides);
     }
 
     // End the last run at the next periodic copy of the first change.
     starts.push(starts[0] + n);
     let mut runs: Vec<_> = starts.windows(2).map(|w| w[1] - w[0]).collect();
     let candidate = Edge::from_runs(&runs);
-    if defective {
+    if has_interface_defect {
         return Ok(defect(candidate.map(|(edge, _)| edge)));
     }
     let Some((edge, offset)) = candidate else {

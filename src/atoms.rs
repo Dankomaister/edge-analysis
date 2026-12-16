@@ -1,19 +1,18 @@
-//! Decode the oriented vector word into the atoms on the hexagon perimeter.
-//! See Atoms.lean, AtomTypes.lean and Motifs.lean. Coordinates and non-mesh
-//! bonds play no role.
+//! Recover rim atoms and mesh degrees from an edge configuration alone.
+//! See Atoms.lean, AtomTypes.lean and Motifs.lean.
 use crate::{lattice::Edge, motifs::partition};
 use std::fmt;
 
-/// Assignment of one twofold perimeter atom, based on the length of its motif.
+/// Label of one outer atom, determined by the size of its outer motif.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AtomType {
     /// Z, a zigzag site.
     Zigzag,
     /// A, a member of an armchair pair.
     Armchair,
-    /// H, one of the three exposed atoms of a protruding hexagon.
+    /// H, one of the three outer atoms of a protruding hexagon.
     Hexagon,
-    /// A member of a longer twofold run, with no Z/A/H assignment.
+    /// One of the four outer atoms of a dangling hexagon, outside Z, A and H.
     Other,
 }
 
@@ -28,47 +27,52 @@ impl fmt::Display for AtomType {
     }
 }
 
-/// One perimeter position decoded from a lattice word, before mapping it to input rows.
+/// One rim position decoded from an edge configuration. [crate::RimAtom]
+/// connects this position to the original input atom.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AtomSite {
-    /// Zero-based index of the incoming lattice vector for this run.
+    /// Zero-based step index in [Edge::labels]. The label at this index
+    /// gives the incoming lattice vector for the run.
     pub step: usize,
-    /// Number of incident bonds in the hexagon mesh, ignoring attached chains.
+    /// Number of bonds belonging to at least one hexagon at this atom.
+    /// Outer atoms have degree 2 and inner atoms have degree 3.
     pub mesh_degree: u8,
     /// Outer edge atom label. Inner edge atoms have no label but still have a motif.
     pub kind: Option<AtomType>,
-    /// Zero-based index of this atom's sole group in [Edge::motifs].
+    /// Zero-based index of this atom's motif in [Edge::motifs].
     pub motif: usize,
-    /// Zero-based positions of same-degree neighbors, previous then next.
-    /// An atom can have two such bonds within a single [crate::Motif].
+    /// Zero-based positions of neighbors in the same [crate::Motif],
+    /// previous then next. A missing partner is `None`.
     pub partners: [Option<usize>; 2],
 }
 
-/// Classify a sequence at its supplied cut, without canonicalizing it.
-/// The first position is the start of the first vector's exposed run.
-/// See [Edge::atom_sites] for the assumptions on the sequence.
+/// Classify rim atoms from lattice vector labels at the supplied cut.
+/// The first position is the inner atom at the start of the first run.
+/// See [Edge::atom_sites] for the conditions on the edge configuration.
 pub fn classify_atoms(labels: &[u8]) -> Option<Vec<AtomSite>> {
     Edge::in_given_order(labels)?.atom_sites()
 }
 
 impl Edge {
-    /// One site per boundary atom in order, starting at the first owner change.
-    /// For an analyzed rim these positions index the associated `atoms` list.
-    /// A general lattice word need not describe an exposed perimeter. Require
-    /// a nonzero translation, 1..=5 exposed sides per run and zero net turn.
+    /// One site per rim atom in order, starting at the first change of face.
+    /// For an accepted rim these positions index the associated `atoms` list.
+    /// Returns `None` unless the chiral vector is nonzero, every run has
+    /// one to five exposed sides and the net turn is zero. A run of five
+    /// sides yields four [AtomType::Other] sites. The analyzer rejects
+    /// a rim with this dangling hexagon.
     pub fn atom_sites(&self) -> Option<Vec<AtomSite>> {
-        let degrees = self.perimeter_degrees()?;
-        let groups = partition(&degrees)?;
+        let degrees = self.rim_degrees()?;
+        let motifs = partition(&degrees)?;
         let mut sites = Vec::with_capacity(degrees.len());
-        for (motif, group) in groups.iter().enumerate() {
-            let kind = group.kind.atom_type();
-            let positions = &group.positions;
+        for (motif_index, motif) in motifs.iter().enumerate() {
+            let kind = motif.kind.atom_type();
+            let positions = &motif.positions;
             for (i, &p) in positions.iter().enumerate() {
                 sites.push(AtomSite {
                     step: degrees[p].0,
-                    mesh_degree: group.mesh_degree,
+                    mesh_degree: motif.mesh_degree,
                     kind,
-                    motif,
+                    motif: motif_index,
                     partners: [
                         i.checked_sub(1).map(|j| positions[j]),
                         positions.get(i + 1).copied(),
@@ -76,15 +80,15 @@ impl Edge {
                 });
             }
         }
-        // Groups start at a degree change. Restore the supplied atom order
-        // when position zero was in the middle or at the end of a group.
-        sites.rotate_right(groups[0].positions[0]);
+        // Motifs start at a change of mesh degree. Restore the supplied
+        // atom order when a motif spans the cut.
+        sites.rotate_right(motifs[0].positions[0]);
         Some(sites)
     }
 
     /// Common input to the separate atom and motif classifications.
     /// Each pair gives the incoming step index and the mesh degree.
-    pub(crate) fn perimeter_degrees(&self) -> Option<Vec<(usize, u8)>> {
+    pub(crate) fn rim_degrees(&self) -> Option<Vec<(usize, u8)>> {
         if self.chirality() == (0, 0) {
             return None;
         }

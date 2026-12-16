@@ -71,7 +71,7 @@ mod tests {
     use crate::trajectory::{Atom, Frame};
 
     #[test]
-    fn compact_matches_periodic_search_and_lift() {
+    fn compact_matches_periodic_bonds_and_joined_coordinates() {
         // Interleave non-carbons, scramble the spatial order and vary the
         // carbon count to cover every possible last-block length.
         let mut frame = Frame {
@@ -111,20 +111,20 @@ mod tests {
 
     #[test]
     fn strict_cutoff_padding_and_fifth_neighbor() {
-        // Padded zeros in the last block lie within the cutoff of row one.
+        // Padded zeros in the last block lie within the cutoff of the first carbon.
         let mut xyz = vec![[0.0; 3]; 9];
         for (i, p) in xyz.iter_mut().enumerate() {
             p[0] = i as f64;
         }
-        let rows: Vec<_> = (0..xyz.len()).collect();
+        let carbons: Vec<_> = (0..xyz.len()).collect();
         for search in [bonds, pairs] {
-            let graph = search(&xyz, &rows, 1.0).unwrap();
+            let graph = search(&xyz, &carbons, 1.0).unwrap();
             assert!(graph.iter().all(|n| n.is_empty()));
-            let graph = search(&xyz, &rows, 1.0_f64.next_up()).unwrap();
+            let graph = search(&xyz, &carbons, 1.0_f64.next_up()).unwrap();
             assert_eq!(&*graph[7], &[6, 8]);
             assert_eq!(&*graph[8], &[7]);
             assert_eq!(
-                search(&xyz, &rows, 36.0).unwrap_err(),
+                search(&xyz, &carbons, 36.0).unwrap_err(),
                 "overcoordinated_carbon"
             );
         }

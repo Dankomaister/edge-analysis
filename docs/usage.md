@@ -14,13 +14,13 @@ The first range selects both ends of frames 0 and 2 and writes `edge_info.txt` a
 
 ## Inputs and options
 
-Pass a single path or use `-i FILE...` (`--input`) for a list in chronological order. Repeating `-i` appends to the list. With no path, the program opens `dump.xyz`. Each file has one format, detected from its first nonempty line. You can combine XYZ and LAMMPS files in one run.
+Pass a single path or use `-i FILE...` (`--input`) for a list in chronological order. Repeating `-i` appends to the list. With no path, the analyzer opens `dump.xyz`. Each file has one format, detected from its first nonempty line. You can combine XYZ and LAMMPS files in one run.
 
 | Option | Effect |
 |---|---|
 | `-o PREFIX`, `--output PREFIX` | Prepend `PREFIX-` to all output filenames. The default reports are `edge_info.txt` and `edge_rings.txt`. |
-| `--align` | Also write the selected frames to `aligned.xyz` with the CNT centered on the z-axis. |
-| `--unwrap` | Write the connected CNT as a sheet in `unwrapped.xyz` and its [bonds for OVITO](#viewing-bonds-in-ovito) in `unwrapped-bonds.dump`. Works alone or with `--align`. |
+| `--align` | Also write the selected frames to `aligned.xyz` with the nanotube centered on the z-axis. |
+| `--unwrap` | Unroll the nanotube into a sheet in `unwrapped.xyz` and its [bonds for OVITO](#viewing-bonds-in-ovito) in `unwrapped-bonds.dump`. Works alone or with `--align`. |
 | `-p N`, `--precision N` | Write XYZ coordinates with N decimal places. Accepts 0 through 65535. The default is 5. Use 0 for whole ångströms. |
 | `--min-ring-samples N` | Require N consecutive detections to confirm closure and N consecutive misses to confirm opening. Default 2, minimum 1. |
 | `-r START STOP STEP`, `--range` | Select START, START + STEP, … through **inclusive** STOP. `-r 0,3,2` also works. |
@@ -30,7 +30,7 @@ Pass a single path or use `-i FILE...` (`--input`) for a list in chronological o
 
 Omitting `--range` processes all retained frames. Use `-r 25 25 1` for frame 25 alone or `-r 0 1000 10` for every tenth frame through frame 1000. The range requires `0 ≤ START ≤ STOP` and `STEP > 0`. A stop beyond the last frame is fine. An empty selection produces an error.
 
-Every analysis writes the [compact table](output-formats.md#compact-table) and the [closed periods for uncensored rings](output-formats.md#interface-ring-lifetimes). The prefix can include a directory. For example, `-o results/run1` writes `results/run1-edge_info.txt` and `results/run1-edge_rings.txt`. The directory must already exist.
+Every analysis writes the [edge report](output-formats.md#edge-report) and the [ring report](output-formats.md#interface-ring-lifetimes). The prefix can include a directory. For example, `-o results/run1` writes `results/run1-edge_info.txt` and `results/run1-edge_rings.txt`. The directory must already exist.
 
 ## Motif labels in both XYZ exports
 
@@ -38,12 +38,12 @@ The last column of both `aligned.xyz` and `unwrapped.xyz` is the integer propert
 
 | `motif` | Atoms |
 |---|---|
-| 0 | All atoms without an assigned outer motif, including Fe, inner atoms and atoms on rejected rims |
+| 0 | Sites without a Z, A or H label, including metal atoms, inner atoms, attached carbons, atoms on rejected rims and ideal rim markers |
 | 1 | Each zigzag site (Z) |
 | 2 | Both atoms of each armchair pair (A) |
-| 3 | All three exposed atoms of each protruding hexagon (H) |
+| 3 | All three outer atoms of each protruding hexagon (H) |
 
-Every valid rim contributes labels in the aligned file. The unwrapped file includes only the selected tube and its markers. A rim atom with a carbon attachment keeps its own code. The attached carbon does not inherit that code. In OVITO, select `motif` as the input property for **Color coding** and set the range to 0–3 to keep the colors consistent across frames.
+Each accepted rim contributes labels in the aligned file. The unwrapped file includes only the selected tube and its markers. A Klein site keeps its outer motif code. The attached carbon does not inherit that code. In OVITO, select `motif` as the input property for **Color coding** and set the range to 0–3 to keep the colors consistent across frames.
 
 ## Aligned trajectory
 
@@ -51,19 +51,19 @@ Every valid rim contributes labels in the aligned file. The unwrapped file inclu
 target/release/edge-analysis -i growth.dump --align --precision 8 -o run1
 ```
 
-This writes `run1-aligned.xyz` with eight decimal places alongside the two reports. The writer rounds only the exported x, y and z coordinates. Analysis and alignment use full precision. Each selected snapshot contributes one frame, even when it has multiple rims or a rejected rim. The analyzer computes all rim and ring observations from the original structure before alignment. The export uses the same range, restart filtering and continuous time as the reports.
+This writes `run1-aligned.xyz` with eight decimal places alongside the two reports. The writer rounds only the exported x, y and z coordinates. Analysis and alignment use full precision. Each selected snapshot contributes one frame, even when it has multiple rims or a rejected rim. The analyzer computes all rim and ring observations from the original structure before alignment. The export uses the same range, restart filtering and continuous clock as the reports.
 
-The extended XYZ file keeps atom order, species, positions and explicit IDs when available. It omits auxiliary input columns such as velocities and per-atom energies. The header records the global `frame` index, continuous `timestep` and an `alignment` status. The export is nonperiodic because rotating the structure relative to the original box can change periodic contacts.
+The extended XYZ file keeps atom order, species, positions and explicit IDs when available. It omits auxiliary input columns such as velocities and per-atom energies. The header records the frame index (`frame`), report step (`timestep`) and `alignment` status. The export is nonperiodic because rotating the structure relative to the original box can change periodic contacts.
 
 | Status | Meaning |
 |---|---|
-| `aligned` | The CNT points along +z. This frame establishes the spin reference or matches it. |
-| `axis_only` | The axis is aligned. Too few reliable wall atoms matched the reference to remove spin. |
+| `aligned` | The nanotube points along +z. This frame establishes the spin reference or matches it. |
+| `axis_only` | The axis is aligned, but the spin fit was unreliable. |
 | `unaligned` | The analyzer could not obtain a reliable wall axis. The writer uses the input coordinates at the requested precision. |
 
-With a compact Fe particle, the tube points away from Fe. The mean height of the selected wall atoms is zero. After periodic imaging, the same rigid transformation moves all atoms, including the particle. See [the alignment method](method.md#optional-trajectory-alignment) for periodic imaging and the choice of reference.
+With a compact iron particle, the nanotube points away from the iron centroid. The mean height of the selected wall atoms is zero. After periodic imaging, the same rigid transformation moves all atoms, including the particle. See [the alignment method](method.md#optional-trajectory-alignment) for periodic imaging and the choice of reference.
 
-**Use persistent atom IDs when available.** Without IDs, the spin fit estimates correspondences using the row offsets of bonded neighbors. This can handle some insertions and deletions. Arbitrary permutations and symmetric walls can make the spin ambiguous. This estimate is used only for the trajectory export. Ring tracking still requires stable rows if IDs are absent.
+**Use persistent atom IDs when available.** Without explicit IDs, the spin fit estimates matches by comparing how far apart bonded neighbors appear in the input order. This can handle some insertions and deletions. Reordering atoms or a symmetric wall can make the spin ambiguous. These estimates affect only the trajectory views. Ring tracking still needs stable atom order when IDs are absent.
 
 ## Unwrapped trajectory
 
@@ -74,27 +74,35 @@ target/release/edge-analysis -i growth.dump --align --unwrap --precision 8 -o ru
 
 The first command writes `run1-unwrapped.xyz` and `run1-unwrapped-bonds.dump` alongside the two reports. The second writes the same outputs with the `run2-` prefix and adds `run2-aligned.xyz` from the same alignment. Both commands analyze the original structure and round the coordinates only when writing each file.
 
-Each selected frame begins with **exactly `tube_size` carbons**, once each in input order. This includes the backbone, cap and every attached branch. Fe and disconnected carbon clusters are excluded. The XYZ count also includes the [`X` markers](#reconstructed-edge-markers) following the carbons. There is one snapshot per frame even when the report has two rims. A frame with `tube_size=0` has an empty atom list.
+Each selected frame begins with **exactly `tube_size` carbons**, once each in input order. This includes the backbone, cap and every attached branch. Metal atoms and disconnected carbon clusters are excluded. The XYZ count also includes the [ideal rim markers](#ideal-rim-markers) (`X`) following the carbons. There is one snapshot per frame even when the report has two rims. A frame with `tube_size=0` has an empty atom list.
 
-View the sheet along the y-axis. The x direction follows the circumference, z preserves the aligned height and y measures displacement toward the axis from the reference cylinder. The [reference radius](method.md#unrolling-the-aligned-tube) stays fixed after the first successful fit. The header records the `radius`, `Lattice` and `Origin` in ångströms. Only x is periodic, so the two edges of the sheet meet without duplicating any atoms. The y and z bounds are symmetric about zero. They leave at least 20 Å of vacuum on each side of the carbons and `X` markers before coordinate rounding.
+The unwrapped XYZ file stores the sheet coordinates $(x',y',z')$ in the usual x, y and z columns. View the sheet along $y'$. Moving along $x'$ follows the circumference, $z'$ preserves the aligned height and positive $y'$ means the atom lies inside the reference cylinder.
 
-The extended XYZ rows contain species, x, y, z, the original `id` if present, and three additional properties.
+The [reference radius](method.md#unrolling-the-aligned-tube) $R$ stays fixed after the first successful fit. The header records the `radius`, `Lattice` and `Origin` in ångströms. Only $x'$ is periodic, with period $W=2\pi R$. The two edges meet at the seam without duplicating any atoms. The $y'$ and $z'$ bounds are symmetric about zero. They leave at least 20 Å of vacuum on each side of the carbons and `X` markers before coordinate rounding.
+
+Each carbon has a species, three coordinates, the original `id` if present and three additional properties.
 
 | Property | Meaning |
 |---|---|
-| `source_row:I:1` | One-based atom row in the original frame, counting all species. |
-| `neighbors:I:4` | Up to four bonded neighbors given by one-based atom rows **in this unwrapped frame**. Zero pads unused slots. |
+| `source_row:I:1` | One-based input position in the original frame, counting all species. |
+| `neighbors:I:4` | One-based **sheet indices** of up to four bonded neighbors in this frame. Zero pads unused slots. |
 | `motif:I:1` | The [motif code](#motif-labels-in-both-xyz-exports) of the atom at `source_row` in the aligned frame. |
 
-Use the neighbor columns to recover the original bonds. A distance cutoff on the sheet can change connectivity, especially on the cap and attached chains. Each bond appears at both endpoints. These row numbers are local to the frame. Use explicit IDs for tracking across frames.
+Use `neighbors` to recover the original bonds. A distance cutoff on the sheet can change connectivity, especially on the cap and attached chains. Each bond appears at both endpoints. Sheet indices are local to the frame. Use explicit atom IDs for tracking across frames.
+
+In [frame 586 of the guide](guide/SWCNT-edge-analysis.pdf), sheet indices 17 and 19 identify the bond between atoms 199 and 204. This input has no explicit IDs, so the values of `source_row` double as atom IDs. For a trajectory with explicit IDs, read the `id` field to identify the atom.
 
 The [alignment status](#aligned-trajectory) applies to both exports. An `axis_only` frame still has a sheet, but the spin match was uncertain. For `alignment=unaligned`, the unwrapped file keeps the selected carbons together across periodic boundaries in 3D and marks the snapshot nonperiodic. Skip those frames when measuring sheet coordinates.
 
-### Reconstructed edge markers
+### Ideal rim markers
 
-View the sheet along y and give particle type `X` a contrasting color and a smaller radius in OVITO. Each `X` marks the [reconstructed position](method.md#reconstructing-the-edge-word) of one perimeter carbon in the plane y = −2 Å. The markers follow the exposed bonds in boundary order. For each word, the last marker is one ideal C–C bond from a periodic image of the first before rounding.
+In OVITO, view the sheet along $y'$ and give particle type `X` a contrasting color and a smaller radius. Each `X` shows the [ideal position](method.md#placing-the-ideal-rim-on-the-sheet) of one rim atom in the plane $y'=-2$ Å. The markers follow the exposed bonds in boundary order. Before rounding, the last marker is one ideal C–C bond length from a periodic copy of the first.
 
-The header lists the reconstructed words in report order. A word of length $L$ yields $L$ inner and $L$ outer atoms. For example, `tube_size=252 edge_words=">0010100111001101"` means 252 carbon rows followed by 32 markers, for 284 XYZ rows in total. With two rims, `edge_words=">00000051 >0000000"` gives a group of 16 markers followed by a group of 14. Only valid rims that wind once around the selected tube are drawn. A frame with no such rim or no alignment has `edge_words=""`.
+The XYZ header field `edge_words` lists the **edge configurations** with markers, in report order. Each configuration of $L$ lattice vectors gives $L$ inner and $L$ outer markers.
+
+- In frame 586, `tube_size=246 edge_words=">00100101010021101"` gives 246 carbons and 34 markers, for 280 sites in all.
+- For two rims, `edge_words=">00000051 >0000000"` gives 16 markers followed by 14.
+- Only accepted rims winding once around the selected nanotube get markers. A frame without such a rim or without a reliable axis has `edge_words=""`.
 
 Markers have zero in `source_row`, every `neighbors` slot and `motif`. If the input has atom IDs, markers get unique IDs within each frame. Numbering starts above the largest input ID and wraps to unused positive IDs at the signed 64-bit limit. These IDs do not track physical atoms over time. The bond dump and Python modifier preserve only the C–C bonds. Filter on `source_row > 0` to keep just the carbons.
 
@@ -108,7 +116,7 @@ The analyzer preserves unsigned 64-bit IDs. OVITO uses signed 64-bit particle id
 2. Add the [Load trajectory](https://www.ovito.org/docs/current/reference/pipelines/modifiers/load_trajectory.html) modifier. In its panel, load `run1-unwrapped-bonds.dump`.
 3. If prompted for column mapping, map `batom1` to `Particle Identifiers.1` and `batom2` to `Particle Identifiers.2`. Inspect the result in the **Bonds** tab.
 
-The dump contains each bond once, using the original atom IDs when available and one-based rows in the unwrapped XYZ otherwise. Both files include the same frames in the same order, including empty frames. Keep the pair together because OVITO matches frames by order. The periodic x boundary lets OVITO draw bonds across the seam.
+The dump contains each bond once, using the explicit atom IDs when available and one-based sheet indices otherwise. Both files include the same frames in the same order, including empty frames. Keep the pair together because OVITO matches frames by order. The periodic $x'$ boundary lets OVITO draw bonds across the seam.
 
 **Using the XYZ alone.** In OVITO Pro, add a [Python script](https://www.ovito.org/docs/current/reference/pipelines/modifiers/python_script.html) modifier immediately after import and use [`tools/ovito_bonds.py`](../tools/ovito_bonds.py) as its code. It reads `neighbors` for each frame and sets the periodic image of each bond. You can also use it with the standalone OVITO Python module from the repository root.
 
@@ -132,23 +140,25 @@ In the second command, detections at frames 20, 30 and 40 confirm closure at fra
 
 The tracker excludes an entire ring ID if its filtered state is closed at either end of the selection. Starting the range at frame 20 would exclude this ring even if it later opens and closes again. Stopping at frame 60 would also exclude it because two misses cannot confirm opening at this threshold. The selection spans all input files, so the tracker applies this check only at the two ends of the combined selection.
 
-Use the LAMMPS `id` column or an extended XYZ `id:I:1` property to track atoms across row permutations. IDs must be unique unsigned 64-bit integers within a frame. Without declared IDs the tracker uses one-based row numbers, including non-carbon rows. Keep this order stable and use consistent numbering across files. If you mix labeled and unlabeled frames, the explicit IDs must agree with the corresponding row numbers in the unlabeled frames for identities to carry across.
+Use the LAMMPS `id` column or an extended XYZ `id:I:1` property to track atoms even when their input order changes. Atom IDs must be unique unsigned 64-bit integers within a frame. Without explicit IDs the analyzer uses one-based input positions, counting all species. Keep atom order fixed and use consistent numbering across files. If only some frames supply IDs, those IDs must agree with the corresponding input positions in the other frames for identities to carry across.
 
 ## Frames and restarts
 
+The **frame index** counts retained snapshots from zero. The **raw step** comes from the simulation. The **report step** advances on a continuous clock across restarts. Both reports and both XYZ exports use the report step.
+
 **Duplicate detection runs before selection.** A restart copy consumes no frame index. The clock still observes retained frames skipped by the range.
 
-1. When both adjacent snapshots have timestamps, compare their geometry only if the new raw timestep is equal to or smaller than the preceding one. This applies within a file and at file boundaries. Identical snapshots at increasing times are retained.
+1. When both adjacent snapshots have timestamps, compare their geometry only if the new raw step is equal to or smaller than the preceding one. This applies within a file and at file boundaries. Identical snapshots at increasing times are retained.
 2. When either timestamp is absent, compare only at a file join. Identical untimed frames within one file remain separate observations.
-3. Drop the new snapshot only for an exact match of the periodic cell and the full collection of declared IDs, species and parsed Cartesian coordinates, including multiplicities. Row order and auxiliary data may change. Adding or removing ID declarations, moving an ID to a different position or moving even one non-carbon atom counts as a change. The comparison uses no tolerance or periodic rewrapping.
+3. Drop the new snapshot only for an exact match of the periodic cell and the full collection of declared IDs, species and parsed Cartesian coordinates, including multiplicities. Atom order and auxiliary data may change. Adding or removing ID declarations, moving an ID to a different position or moving even one non-carbon atom counts as a change. The comparison uses no tolerance or periodic rewrapping.
 
-The report uses **continuous timesteps**. A first dated snapshot starts at its raw timestep. An untimed first snapshot starts at zero. The reader adds an offset to subsequent raw times. If that would fail to advance the clock, it advances by the previous positive interval (initially one) and adjusts the offset. An untimed snapshot also advances by that interval. A dropped copy with a timestamp anchors its raw time to the last retained instant, so the sampling interval after a restart can change.
+The first report step equals the first raw step, or zero for an untimed first snapshot. The reader adds an offset to subsequent raw steps. If that would fail to advance the clock, it advances by the previous positive interval (initially one) and adjusts the offset. An untimed snapshot also advances by that interval. A dropped copy with a timestamp anchors its raw step to the last retained instant, so the sampling interval after a restart can change.
 
-The continuous clock uses signed 128-bit integers. All reports and exports keep that value exactly. If restart offsets take an exported timestep outside the signed 64-bit input range, the CLI warns that the XYZ reader cannot read it back.
+The continuous clock uses signed 128-bit integers. All reports and exports keep that value exactly. When `--align` or `--unwrap` writes a report step outside the signed 64-bit input range, the CLI warns that the XYZ reader cannot read it back.
 
 For a fixed geometry, the [timeline test](../tests/timeline.rs) gives the following sequence.
 
-| Raw timestep | Retained frame | Continuous timestep | What happened |
+| Raw step | Frame index | Report step | What happened |
 |---:|---:|---:|---|
 | 100 | 0 | 100 | First snapshot |
 | 105 | 1 | 105 | Interval of 5 |
@@ -158,11 +168,11 @@ For a fixed geometry, the [timeline test](../tests/timeline.rs) gives the follow
 | 3 | — | — | Repeated snapshot |
 | 7 | 4 | 124 | Interval of 4 |
 
-For this input, `-r 0 4 2` selects frames 0, 2 and 4. The compact table shows times 100, 117 and 124. The corresponding raw times in `Frame::timestep` are 100, 117 and 7. These are simulation steps. Conversion to physical time depends on the integration timestep used in the simulation.
+For this input, `-r 0 4 2` selects frames 0, 2 and 4. The edge report gives steps 100, 117 and 124. The corresponding raw steps in `Frame::timestep` are 100, 117 and 7. These are simulation steps. Conversion to physical time depends on the integration timestep used in the simulation.
 
 ## XYZ and extended XYZ
 
-Each snapshot starts with an atom count and a required comment line, which can be blank. Plain XYZ uses `species x y z` followed by any ignored columns. Use finite Cartesian coordinates in Å. Only the exact species `C` enters the bond graph. Row numbers include **all** species.
+Each snapshot starts with an atom count and a required comment line, which can be blank. Plain XYZ uses `species x y z` followed by any ignored columns. Use finite Cartesian coordinates in Å. Only the exact species `C` enters the bond graph. Input positions count **all** species from one.
 
 The reader recognizes `timestep`, `Properties`, `Lattice` and `pbc` once each per frame. Repeating any of these fields is an error. For example, a supported extended XYZ comment is
 
@@ -171,13 +181,13 @@ Properties=species:S:1:pos:R:3 timestep=100 Lattice="50 0 0 0 50 0 0 0 80" pbc="
 ```
 
 - `timestep` is an optional signed 64-bit integer.
-- `Properties`, if present, must include `species:S:1` and `pos:R:3`. Properties can appear in any order. For example, `Properties=id:I:1:species:S:1:pos:R:3` declares rows like `42 C 1.0 2.0 3.0`.
+- `Properties`, if present, must include `species:S:1` and `pos:R:3`. Properties can appear in any order. For example, `Properties=id:I:1:species:S:1:pos:R:3` describes atom records such as `42 C 1.0 2.0 3.0`.
 - `Lattice` must give nine values for a diagonal cell. Its presence enables all three periodic axes by default. Without it, the default is an open box.
 - `pbc` takes one flag for all axes or three in x, y, z order. Use `T`, `1` or `true` and `F`, `0` or `false`. Every periodic axis needs a positive length from `Lattice`.
 
 ## LAMMPS text dumps
 
-Supply the standard `ITEM: TIMESTEP`, `ITEM: NUMBER OF ATOMS`, `ITEM: BOX BOUNDS` and `ITEM: ATOMS` sections in order. A snapshot with two rows might begin and end as follows.
+Supply the standard `ITEM: TIMESTEP`, `ITEM: NUMBER OF ATOMS`, `ITEM: BOX BOUNDS` and `ITEM: ATOMS` sections in order. A snapshot with two atoms might begin and end as follows.
 
 ```text
 ITEM: TIMESTEP
@@ -204,14 +214,14 @@ The `element` column is required. Numeric atom types alone do not identify carbo
 | `xs ys zs` | Scaled coordinates |
 | `xsu ysu zsu` | Scaled unwrapped coordinates |
 
-Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply lengths in Å. Atom rows must match the declared column count. The reader preserves the optional `id` column and ignores velocities and other unused columns. In Rust, `Frame::atom_id(row)` maps a one-based input row to its ID or the row fallback.
+Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply lengths in Å. Each atom record must match the declared column count. The reader preserves the optional `id` column and ignores velocities and other unused columns. The library method `Frame::atom_id(position)` returns the explicit atom ID or, when absent, the one-based input position.
 
 ## Diagnostics and file handling
 
-Counts and diagnostics go to standard error. A rejected rim or an unresolved frame has `valid=0` in the compact table. For individual rejection reasons, see the [Rust analysis results](output-formats.md#rust-analysis-results). Parsing and I/O errors, invalid arguments and empty selections return a nonzero exit status.
+Counts and diagnostics go to standard error. A rejected rim or an unresolved frame has `valid=0` in the edge report. For individual rejection reasons, see the [Rust analysis results](output-formats.md#rust-analysis-results). Parsing and I/O errors, invalid arguments and empty selections return a nonzero exit status.
 
 For ordinary files the CLI stages all requested outputs in the destination directory and replaces each file after successful analysis. Use a different prefix for each run to keep earlier results. Each output must be distinct from the inputs and the other outputs.
 
-Large regular files can be processed in parallel. Reports retain input order. Serial and parallel readers validate atom rows in skipped frames on the way to each selection. A bounded range can stop at its last selected frame, even when STOP falls between strides. Run without `--range` to validate the entire input.
+Large regular files can be processed in parallel. Reports retain input order. Serial and parallel readers validate atom records in skipped frames on the way to each selection. A bounded range can stop at its last selected frame, even when STOP falls between strides. Run without `--range` to validate the entire input.
 
-Rust callers can chain files by passing `frames.timeline()` from the previous reader to `Frames::new(reader).with_timeline(...)`. Read `Frame::timestep` for raw time and `frames.timeline().last()` for continuous time. See the [library documentation](../src/lib.rs) for a complete analysis loop.
+Rust callers can chain files by passing `frames.timeline()` from the previous reader to `Frames::new(reader).with_timeline(...)`. Read `Frame::timestep` for the raw step and `frames.timeline().last()` for the latest report step. See the [library documentation](../src/lib.rs) for a complete analysis loop.

@@ -1,10 +1,10 @@
 import Std
 
 /-!
-Interface ring test. The graph here contains rim bonds and bonds incident
-on no hexagonal face. Interior mesh bonds are absent. Chordlessness and
-distances are assertions in this graph. We reason about a shortest walk
-as returned by an unweighted shortest-path search.
+To test for an interface defect, keep the current boundary loop and all
+carbon bonds with no hexagon owner. Set aside the tested bond and find
+a shortest return path in this graph. Distances count bonds in the path.
+Chordlessness refers to this same graph.
 -/
 
 namespace SWCNT.Interface
@@ -142,11 +142,11 @@ theorem cycle_iff (e : G.adj u v) :
     obtain ⟨p, n, hs⟩ := shortest_exists h
     exact ⟨p, n, (shortest_cycle e hs).1⟩
 
-/-- Count the closing edge as well as the bonds in the return walk. -/
+/-- A return path of d bonds gives a ring of size d+1 on restoring the bond. -/
 def ringSize (distance : Nat) := distance + 1
 
-/-- Semantic test in the graph *before* deletion. It is the size of the
-smallest cycle through this bond that matters, not every longer detour. -/
+/-- The tested bond identifies an interface defect if the shortest
+ring containing it in the original graph has size different from six. -/
 def Nonhex (G : Graph V) (u v : V) : Prop :=
   ∃ p n, Cycle G u v p n ∧ ringSize n ≠ 6 ∧
     ∀ q m, Cycle G u v q m → ringSize n ≤ ringSize m
@@ -230,8 +230,9 @@ theorem flag_iff {d : Option Nat} (e : G.adj u v) (hd : Search G u v d) :
     · rintro ⟨q, m, c, hm, least⟩
       exact (Nat.le_antisymm (shortest_size h c) (least p n hc)).symm ▸ hm
 
-/-- For one candidate rim, test its incident non-mesh bonds. Only the
-edge field is gated here. Diagnostic records can still be emitted. -/
+/-- Test the bonds touching a candidate rim that have no hexagon owner.
+An interface defect excludes the rim from valid assignments. The edge
+report can still include a provisional edge configuration. -/
 def output {α : Type} (tested : List (V × V)) (distance : V × V → Option Nat)
     (edge : α) : Option α :=
   if tested.any (fun b => flag (distance b)) then none else some edge

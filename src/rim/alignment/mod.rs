@@ -1,5 +1,5 @@
-//! Alignment is a postprocessing step. The per-frame fit uses only the
-//! unwrapped mesh. Only the final spin fit needs trajectory order.
+//! Align the nanotube after classifying the rim. Fit each wall after joining
+//! periodic images. Only the final spin fit needs trajectory order.
 mod geometry;
 mod spin;
 
@@ -35,7 +35,7 @@ fn wall_faces(topology: &Topology) -> Vec<Hexagon> {
     let mut counts = Vec::new();
     let mut stack = Vec::new();
     for &[root, ..] in &topology.faces {
-        if topology.tube.rows[root] == 0 {
+        if topology.tube.sheet_indices[root] == 0 {
             continue;
         }
         if patch[root] == usize::MAX {
@@ -65,7 +65,7 @@ fn wall_faces(topology: &Topology) -> Vec<Hexagon> {
         .collect()
 }
 
-// The bond search already unwrapped each carbon component. Translate
+// The bond search already joined each carbon component. Translate
 // components as units, so a tube longer than half a box is never split.
 fn image_near(p: Point, origin: Point, cell: [Option<f64>; 3]) -> Point {
     std::array::from_fn(|i| match cell[i] {
@@ -89,15 +89,15 @@ fn place_images(
         .collect();
     if frame.cell.iter().any(Option::is_some) {
         let mut seen = vec![false; xyz.len()];
-        // The Fe nanoparticle is compact, and has no edges in the C-C graph.
+        // The iron particle is compact and lies outside the carbon bond network.
         for &i in &iron {
             xyz[i] = image_near(xyz[i], xyz[iron[0]], frame.cell);
             seen[i] = true;
         }
-        let shift = |xyz: &mut [Point], ids: &[usize]| {
-            let c = centroid(xyz, ids);
+        let shift = |xyz: &mut [Point], indices: &[usize]| {
+            let c = centroid(xyz, indices);
             let d = sub(c, image_near(c, center, frame.cell));
-            for &i in ids {
+            for &i in indices {
                 xyz[i] = sub(xyz[i], d);
             }
         };
@@ -131,9 +131,10 @@ fn place_images(
 }
 
 impl Geometry<'_> {
-    /// Estimate the axis from sidewall face normals and center the projected
-    /// tube by a circle fit. Returns None if no reliable axis can be found.
-    /// This does not change the analyzed frame or its periodic cell.
+    /// Estimate the axis from hexagon face normals and center the projected
+    /// wall with a circle fit. The axis points away from the iron centroid
+    /// when its projection resolves the sign. Returns `None` if the fit fails.
+    /// The analyzed frame and its periodic cell stay unchanged.
     pub fn prepare_alignment(self) -> Option<Alignment> {
         let Self {
             frame,
@@ -155,11 +156,11 @@ impl Geometry<'_> {
             Some(z) => (&interior, z),
             None => (&faces, axis(&xyz, &faces)?),
         };
-        let mut ids: Vec<_> = faces.iter().flatten().copied().collect();
-        ids.sort_unstable();
-        ids.dedup();
-        let center = centroid(&xyz, &ids);
-        let iron = place_images(frame, &mut xyz, &topology.bonds, center, ids[0]);
+        let mut indices: Vec<_> = faces.iter().flatten().copied().collect();
+        indices.sort_unstable();
+        indices.dedup();
+        let center = centroid(&xyz, &indices);
+        let iron = place_images(frame, &mut xyz, &topology.bonds, center, indices[0]);
         let projection = iron.map_or(0., |c| dot(z, sub(center, c)));
         let oriented = projection.abs() > 1e-8;
         // For a bare tube pick a reproducible initial sign. Corresponding
@@ -183,7 +184,7 @@ impl Geometry<'_> {
             let d = sub(*p, center);
             *p = basis.map(|v| dot(v, d));
         }
-        let [cx, cy] = circle_center(&xyz, &ids)?;
+        let [cx, cy] = circle_center(&xyz, &indices)?;
         for p in &mut xyz {
             p[0] -= cx;
             p[1] -= cy;
@@ -191,7 +192,7 @@ impl Geometry<'_> {
                 return None;
             }
         }
-        let anchors = Anchors::new(frame, &topology.bonds, &ids, &xyz);
+        let anchors = Anchors::new(frame, &topology.bonds, &indices, &xyz);
         Some(Alignment {
             xyz,
             basis,

@@ -1,4 +1,4 @@
-//! Parse plain and extended XYZ metadata and atom rows.
+//! Parse plain and extended XYZ metadata and atom records.
 use super::{Atom, Frame, Frames, decimal, invalid, number};
 use std::io::{self, BufRead};
 
@@ -77,7 +77,7 @@ pub(super) fn header(mut text: &str) -> io::Result<Header> {
     let mut columns = None;
     let mut lengths = None;
     let mut periodic = None;
-    // Skip ordinary comment words and unneeded key/value pairs.
+    // Skip free text and unneeded key/value pairs.
     while !text.is_empty() {
         let end = text
             .find(|c: char| c == '=' || c.is_whitespace())

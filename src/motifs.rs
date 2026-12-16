@@ -1,32 +1,31 @@
-//! Disjoint groups of rim positions. See Motifs.lean for the partition.
-//! A motif names the shape in a single frame, without assigning a growth history.
+//! Inner and outer motifs of a rim in one frame. See Motifs.lean for the partition.
 use crate::{AtomType, lattice::Edge};
 use std::fmt;
 
-/// The shape of a whole group. Only twofold groups give members an [AtomType].
+/// Shape of a motif. Only outer motifs give their members an [AtomType].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MotifType {
-    /// One exposed twofold atom between two threefold atoms.
+    /// One outer atom between two inner atoms.
     ZigzagSite,
-    /// Exactly two consecutive twofold atoms between threefold atoms.
+    /// Two consecutive outer atoms between inner atoms.
     ArmchairPair,
-    /// Three twofold carbons on one hexagon with four exposed sides.
+    /// Three outer atoms on one hexagon with four exposed sides.
     ProtrudingHexagon,
-    /// A longer twofold block, kept intact.
+    /// Four or more consecutive outer atoms. A dangling hexagon has four.
     TwofoldRun,
-    /// One isolated threefold atom between two twofold atoms.
+    /// One inner atom between two outer atoms.
     AntiZigzagSite,
-    /// Exactly two consecutive threefold atoms between twofold atoms.
+    /// Two consecutive inner atoms between outer atoms.
     AntiArmchairPair,
-    /// Three consecutive threefold atoms between twofold atoms.
+    /// Three consecutive inner atoms between outer atoms.
     RecessedHexagon,
-    /// A longer threefold block, kept intact.
+    /// Four or more consecutive inner atoms.
     ThreefoldRun,
 }
 
 impl MotifType {
-    pub(crate) fn for_block(degree: u8, size: usize) -> Self {
-        match (degree, size) {
+    pub(crate) fn for_group(mesh_degree: u8, size: usize) -> Self {
+        match (mesh_degree, size) {
             (2, 1) => Self::ZigzagSite,
             (2, 2) => Self::ArmchairPair,
             (2, 3) => Self::ProtrudingHexagon,
@@ -35,11 +34,11 @@ impl MotifType {
             (3, 2) => Self::AntiArmchairPair,
             (3, 3) => Self::RecessedHexagon,
             (3, 4..) => Self::ThreefoldRun,
-            _ => unreachable!("a motif is a nonempty block of twos or threes"),
+            _ => unreachable!("a motif has at least one atom and mesh degree 2 or 3"),
         }
     }
 
-    /// The optional label of a member. Every threefold motif is unlabeled.
+    /// Label of each atom in this motif. Inner motifs return `None`.
     pub fn atom_type(self) -> Option<AtomType> {
         match self {
             Self::ZigzagSite => Some(AtomType::Zigzag),
@@ -76,20 +75,21 @@ pub struct Motif {
     pub kind: MotifType,
     /// Two for outer atoms and three for inner atoms.
     pub mesh_degree: u8,
-    /// Zero-based indices into the boundary, in cyclic order. Each position
-    /// contributes to exactly one motif. A block can span the last/first cut.
+    /// Zero-based positions in the rim, in cyclic order. Each position
+    /// contributes to exactly one motif. A motif can span the cut.
     pub positions: Vec<usize>,
 }
 
-/// Group a vector word without changing its cut, as in [crate::classify_atoms].
-/// A protrusion contains three H atoms in one motif.
+/// Group rim atoms into motifs from the supplied lattice vector labels,
+/// preserving the cut as in [crate::classify_atoms].
+/// A protruding hexagon contains three H atoms in one motif.
 ///
 /// ```
 /// use edge_analysis::{classify_atoms, classify_motifs, AtomType, MotifType};
 ///
-/// let word = [0, 0, 0, 0, 0, 0, 0, 0, 5, 1];
-/// let atoms = classify_atoms(&word).unwrap();
-/// let motifs = classify_motifs(&word).unwrap();
+/// let labels = [0, 0, 0, 0, 0, 0, 0, 0, 5, 1];
+/// let atoms = classify_atoms(&labels).unwrap();
+/// let motifs = classify_motifs(&labels).unwrap();
 /// let tip = motifs.iter().find(|m| m.kind == MotifType::ProtrudingHexagon).unwrap();
 /// assert_eq!(tip.positions, [16, 17, 18]);
 /// assert!(tip.positions.iter().all(|&p| atoms[p].kind == Some(AtomType::Hexagon)));
@@ -102,20 +102,20 @@ pub fn classify_motifs(labels: &[u8]) -> Option<Vec<Motif>> {
 }
 
 impl Edge {
-    /// Partition the same perimeter as [Edge::atom_sites] into maximal blocks
-    /// of equal mesh degree, ordered by the first position of each block.
-    /// Degree 2 motifs cover outer edge atoms. Degree 3 motifs cover inner edge atoms.
+    /// Group the rim atoms from [Edge::atom_sites] into maximal motifs of
+    /// equal mesh degree, ordered by the first position of each motif.
+    /// Outer motifs have degree 2 and inner motifs have degree 3.
     pub fn motifs(&self) -> Option<Vec<Motif>> {
-        partition(&self.perimeter_degrees()?)
+        partition(&self.rim_degrees()?)
     }
 }
 
-/// Shared by the atom and motif tables so both use identical membership and IDs.
+/// Share motif membership and indices between the atom and motif tables.
 pub(crate) fn partition(degrees: &[(usize, u8)]) -> Option<Vec<Motif>> {
     let n = degrees.len();
     let degree = |p: usize| degrees[p % n].1;
     // Start after an actual change so a motif crossing position zero
-    // is emitted whole. A nonempty balanced perimeter has both degrees.
+    // is emitted whole. A nonempty balanced loop has both degrees.
     let first = (0..n).find(|&p| degree(p + n - 1) != degree(p))?;
     let mut motifs = Vec::new();
     let mut start = first;
@@ -123,7 +123,7 @@ pub(crate) fn partition(degrees: &[(usize, u8)]) -> Option<Vec<Motif>> {
         let mesh_degree = degree(start);
         if degree(stop) != mesh_degree {
             motifs.push(Motif {
-                kind: MotifType::for_block(mesh_degree, stop - start),
+                kind: MotifType::for_group(mesh_degree, stop - start),
                 mesh_degree,
                 positions: (start..stop).map(|p| p % n).collect(),
             });

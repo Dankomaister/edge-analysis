@@ -19,7 +19,7 @@ struct Observation {
     snapshot: Option<Box<Snapshot>>,
 }
 
-// Both ring lifetimes and the spin reference span workers and input files.
+// Both ring histories and the spin reference span workers and input files.
 struct Series<'a, 'b> {
     tracker: RingTracker,
     trajectory: Option<Trajectory<'a, 'b>>,
@@ -56,17 +56,17 @@ impl Worker {
         };
         let mut skip = index - first;
         while frames.read_after_into(&mut self.frame, skip)? {
-            let timestep = frames
+            let report_step = frames
                 .timeline()
                 .last()
-                .expect("a parsed frame has a continuous time");
+                .expect("a retained frame has a report step");
             let (analysis, rings, geometry) = self
                 .analyzer
                 .analyze_snapshot(&self.frame, opts.cutoff)
                 .map(|(data, rings, geometry)| (Some(data), rings, Some(geometry)))
                 .unwrap_or_default();
             stats.observe(analysis.as_ref().map_or(&[], |data| &data.rims));
-            output::write_frame(out, index, timestep, analysis.as_ref())?;
+            output::write_frame(out, index, report_step, analysis.as_ref())?;
             // Only after classification, ring extraction and report generation
             // can the optional export consume the frame and its unwrapped mesh.
             let snapshot = if opts.aligned_output.is_some() || opts.unwrapped_output.is_some() {
@@ -78,7 +78,9 @@ impl Worker {
                 {
                     tube = g.tube_atoms();
                     if tube.len() != data.tube_size() {
-                        return Err(format!("inconsistent tube size in frame {index}").into());
+                        return Err(
+                            format!("inconsistent total nanotube size in frame {index}").into()
+                        );
                     }
                     rims = data.rims;
                 }
@@ -96,7 +98,7 @@ impl Worker {
             observe(Observation {
                 time: RingTime {
                     frame: index,
-                    timestep,
+                    timestep: report_step,
                 },
                 rings,
                 snapshot,

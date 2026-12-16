@@ -8,16 +8,18 @@ def modify(frame, data):
     if particles.count == 0:
         return
 
-    # X markers have no source row. Recover the order of the carbon rows
-    # only, even when OVITO sorted particles by ID.
-    source = np.asarray(particles["source_row"])
-    carbons = np.flatnonzero(source > 0)
-    rows = carbons[np.argsort(source[carbons])]
-    neighbors = np.asarray(particles["neighbors"])[rows] - 1
+    # source_row is the one-based input position across all species, or zero
+    # for X markers. Sorting carbons by it restores the original sheet order
+    # even when OVITO has reordered particles by explicit atom ID.
+    input_positions = np.asarray(particles["source_row"])
+    carbons = np.flatnonzero(input_positions > 0)
+    sheet_to_particle = carbons[np.argsort(input_positions[carbons])]
+    # Convert one-based sheet indices to zero-based indices for NumPy.
+    neighbors = np.asarray(particles["neighbors"])[sheet_to_particle] - 1
     # Keep one copy of each bond and skip the zero padding (now -1).
-    i, slot = np.nonzero(neighbors > np.arange(len(rows))[:, None])
-    a = rows[i]
-    b = rows[neighbors[i, slot]]
+    i, slot = np.nonzero(neighbors > np.arange(len(sheet_to_particle))[:, None])
+    a = sheet_to_particle[i]
+    b = sheet_to_particle[neighbors[i, slot]]
 
     bonds = particles.create_bonds(count=len(a))
     bonds.create_property("Topology", data=np.column_stack((a, b)))

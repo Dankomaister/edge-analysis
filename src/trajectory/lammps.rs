@@ -141,8 +141,8 @@ impl<R: BufRead> Frames<R> {
         frame.cell = std::array::from_fn(|i| periodic[i].then_some(lengths[i]));
         frame.timestep = Some(timestep);
         let columns = Columns::parse(self.required_line()?)?;
-        // A restart comparison can fail on a skipped row. Workers must
-        // still validate it and report the same error as a serial reader.
+        // A restart comparison can fail on an unselected frame. Workers
+        // must still validate its atoms and report the same error as a serial reader.
         self.read_atoms(
             frame,
             count,

@@ -1,10 +1,10 @@
 import Motifs
 
 /-!
-Klein classification is per rim atom. Carbon and mesh are neighbor lists
-indexed by XYZ row in a single frame. A mesh bond is one that belongs to
-a hexagonal face. Keep the rim and its base assignments fixed when comparing
-different attachments.
+An outer atom with a Z, A or H label is a Klein site when it has a
+carbon bond outside the hexagon mesh. The carbon and mesh neighbor lists
+use the same input positions within one frame. Keep the rim and atom
+labels fixed when comparing attachments.
 -/
 
 namespace SWCNT.Klein
@@ -54,8 +54,8 @@ private theorem name_iff (x : Option Atoms.Kind) (k : Kind) :
   | none | some .zigzag | some .armchair | some .hexagon | some .other =>
     cases k <;> decide
 
-/-- Each named class corresponds exactly to the indicated outer atom
-with at least one incident carbon bond outside the hexagon mesh. -/
+/-- A Klein site retains its original outer atom label and has at least
+one direct carbon attachment. -/
 theorem named_iff (carbon mesh : Neighbors) (u : Nat) (k : Kind)
     {xs ys : List Atom} {a : Assignment} (ha : a ∈ restored xs ys) :
     classify carbon mesh u a = some k ↔
@@ -84,39 +84,48 @@ theorem local_rule (c m c' m' : Neighbors) (u : Nat) (a : Assignment)
   unfold classify
   split <;> split <;> grind
 
-/-- Original atom index to XYZ row, with the same lookup as Motifs.row_once. -/
-def row (rows : List Nat) (a : Assignment) : Nat := rows[a.atom.2]?.getD 0
+/-- Look up the input position at a zero-based rim position. As in
+`Motifs.input_position_once`, the numbering in `rows` is arbitrary. The
+analyzer exposes one-based input positions and uses zero-based indices
+internally. Explicit atom IDs are unnecessary for this lookup. -/
+def atomIndex (rows : List Nat) (a : Assignment) : Nat := rows[a.atom.2]?.getD 0
 
-def namedRows (carbon mesh : Neighbors) (rows : List Nat) (sites : List Assignment) :=
-  (sites.filter fun a => (classify carbon mesh (row rows a) a).isSome).map (row rows)
+def siteIndices (carbon mesh : Neighbors) (rows : List Nat) (sites : List Assignment) :=
+  (sites.filter fun a => (classify carbon mesh (atomIndex rows a) a).isSome).map (atomIndex rows)
 
-/-- A site contributes once if it qualifies, regardless of how many
-neighbors witness the attachment. The supplied rim rows are distinct. -/
+/-- Each Klein site counts once regardless of how many attachments
+it carries. The rim atoms have distinct input indices. -/
 theorem site_once (carbon mesh : Neighbors) {ds rows : List Nat} {xs ys : List Atom}
     (cut : ds.zipIdx = xs ++ ys) (hlen : ds.length = rows.length)
     (distinct : rows.Nodup) (u : Nat) :
     let sites := restored xs ys
-    let n := (namedRows carbon mesh rows sites).count u
-    n ≤ 1 ∧ (n = 1 ↔ ∃ a ∈ sites, row rows a = u ∧ a.atom.1 = 2 ∧
+    let n := (siteIndices carbon mesh rows sites).count u
+    n ≤ 1 ∧ (n = 1 ↔ ∃ a ∈ sites, atomIndex rows a = u ∧ a.atom.1 = 2 ∧
         (∃ k, a.kind = some (base k)) ∧ Attached carbon mesh u) := by
   dsimp only
-  have all : ((restored xs ys).map (row rows)).Nodup := by
+  have all : ((restored xs ys).map (atomIndex rows)).Nodup := by
     apply List.nodup_iff_count.mpr
     intro i
-    unfold row
-    rw [row_once cut hlen distinct]
+    unfold atomIndex
+    rw [input_position_once cut hlen distinct]
     split <;> decide
-  have unique : (namedRows carbon mesh rows (restored xs ys)).Nodup :=
-    (List.filter_sublist.map (row rows)).nodup all
+  have unique : (siteIndices carbon mesh rows (restored xs ys)).Nodup :=
+    (List.filter_sublist.map (atomIndex rows)).nodup all
   refine ⟨List.nodup_iff_count.mp unique u, ?_⟩
   have one {n : Nat} (h : n ≤ 1) : n = 1 ↔ 0 < n := by omega
   rw [one (List.nodup_iff_count.mp unique u), List.count_pos_iff]
-  simp only [namedRows, List.mem_map, List.mem_filter, Option.isSome_iff_exists]
+  simp only [siteIndices, List.mem_map, List.mem_filter, Option.isSome_iff_exists]
   constructor
   · rintro ⟨a, ⟨ha, k, hk⟩, rfl⟩
     obtain ⟨hd, hb, h⟩ := (named_iff _ _ _ _ ha).mp hk
     exact ⟨a, ha, rfl, hd, ⟨k, hb⟩, h⟩
   · rintro ⟨a, ha, rfl, hd, ⟨k, hb⟩, h⟩
     exact ⟨a, ⟨ha, k, (named_iff _ _ _ _ ha).mpr ⟨hd, hb, h⟩⟩, rfl⟩
+
+-- Earlier names used the input file's row numbering.
+run_cmd Lean.modifyEnv fun env =>
+  env
+    |> fun e => Lean.addAlias e `SWCNT.Klein.row ``atomIndex
+    |> fun e => Lean.addAlias e `SWCNT.Klein.namedRows ``siteIndices
 
 end SWCNT.Klein

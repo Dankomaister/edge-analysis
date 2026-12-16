@@ -32,13 +32,13 @@ impl Alignment {
 }
 
 impl Anchors {
-    pub(super) fn new(frame: &Frame, bonds: &Graph, ids: &[usize], xyz: &[Point]) -> Self {
-        // Relative offsets to bonded neighbors survive a uniform row shift,
+    pub(super) fn new(frame: &Frame, bonds: &Graph, indices: &[usize], xyz: &[Point]) -> Self {
+        // Offsets to bonded neighbors survive a uniform shift in input positions,
         // such as deleting a dissolved carbon before a block of wall atoms.
-        let mut points = Vec::with_capacity(ids.len());
-        for (rank, &i) in ids.iter().enumerate() {
-            let key = if let Some(labels) = &frame.atom_ids {
-                Key::Id(labels[i])
+        let mut points = Vec::with_capacity(indices.len());
+        for (rank, &i) in indices.iter().enumerate() {
+            let key = if let Some(atom_ids) = &frame.atom_ids {
+                Key::Id(atom_ids[i])
             } else {
                 let mut offsets = [0; 4];
                 for (slot, &j) in offsets.iter_mut().zip(&bonds[i]) {
@@ -60,7 +60,7 @@ impl Anchors {
 
     fn correspondences(&self, current: &Self) -> Vec<([f64; 2], [f64; 2])> {
         // Use repeated offsets only if the entire sequence of wall patterns
-        // is preserved. Matching repeated keys at absolute row numbers can
+        // is preserved. Matching repeated keys by input position can
         // introduce an artificial rotation by a whole lattice period.
         let sequence = |a: &Anchor| (a.key, a.rank);
         let same = self
@@ -117,8 +117,8 @@ impl Anchors {
         let flip = !oriented && length(sums[1]) > length(sums[0]);
         let [c, s] = sums[usize::from(flip)];
         let initial = Rotation::new(c, s, flip)?;
-        // A neighbor pattern can coincide by accident. Refit unlabeled
-        // data to the majority within 30 degrees of the common spin.
+        // A neighbor pattern can coincide by accident. For frames without atom IDs,
+        // refit to the majority within 30 degrees of the common spin.
         let inferred = matches!(self.0.first()?.key, Key::Neighbors(_));
         let (mut cos, mut sin, mut weight, mut count) = (0., 0., 0., 0);
         for &([u, v], [x, y]) in &pairs {

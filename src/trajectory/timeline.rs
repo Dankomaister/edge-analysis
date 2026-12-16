@@ -5,7 +5,7 @@ use std::io;
 use std::sync::Arc;
 
 impl Frame {
-    /// Compare the full geometry and declared atom IDs, disregarding row
+    /// Compare the full geometry and declared atom IDs, disregarding atom
     /// order and auxiliary columns. Input coordinates are finite.
     fn same_geometry(&self, other: &Frame) -> bool {
         // Even a zero-atom frame can add or remove the ID declaration.
@@ -18,10 +18,10 @@ impl Frame {
         if self.atoms == other.atoms && self.atom_ids == other.atom_ids {
             return true;
         }
-        // LAMMPS may reorder rows at a restart. Preserve multiplicities and
-        // sort references only, leaving the original atom indices intact.
+        // A restart may reorder atoms. Compare the same multiset even when
+        // IDs are absent, preserving the original input order in both frames.
         fn sorted(frame: &Frame) -> Vec<(Option<u64>, &str, [f64; 3])> {
-            let mut rows: Vec<_> = frame
+            let mut atoms: Vec<_> = frame
                 .atoms
                 .iter()
                 .enumerate()
@@ -33,8 +33,8 @@ impl Frame {
                     )
                 })
                 .collect();
-            rows.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
-            rows
+            atoms.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
+            atoms
         }
         sorted(self) == sorted(other)
     }
@@ -64,8 +64,8 @@ impl Previous {
     }
 }
 
-/// State immediately before a frame. Raw frame timestamps stay unchanged.
-/// Using i128 keeps restart offsets and differences of i64 stamps exact.
+/// Continuous clock immediately before a frame. Raw steps stay unchanged.
+/// Using i128 keeps restart offsets and differences of i64 steps exact.
 #[derive(Clone, Debug, Default)]
 pub struct Timeline {
     frames: usize,
@@ -93,7 +93,7 @@ impl Timeline {
         self.duplicates
     }
 
-    /// Last time on the continuous trajectory, including skipped frames.
+    /// Latest report step on the continuous clock, including frames skipped by the selection.
     pub fn last(&self) -> Option<i128> {
         self.last
     }
@@ -242,7 +242,7 @@ impl Timeline {
     }
 
     /// Copy the clock without its last snapshot for a worker that already
-    /// knows which physical indices to skip.
+    /// knows which source frame indices to skip.
     pub fn clock(&self) -> Self {
         Self {
             previous: None,

@@ -8,7 +8,7 @@ fn report(args: &[&str]) -> String {
 }
 
 #[test]
-fn compact_report_marks_provisional_configurations_and_chiralities() {
+fn edge_report_marks_provisional_configurations_and_chiral_indices() {
     assert_eq!(report(&[]), include_str!("fixtures/rims.txt"));
 }
 
@@ -46,14 +46,14 @@ fn unresolved_frame_has_one_placeholder() {
 }
 
 #[test]
-fn four_outer_atoms_invalidate_only_their_own_rim() {
+fn a_dangling_hexagon_invalidates_only_its_own_rim() {
     let frame = Frames::new(include_bytes!("fixtures/rims.xyz").as_slice())
         .next_after(2)
         .unwrap()
         .unwrap();
     let data = analyze(&frame, 1.85).unwrap();
     let [Rim::FourOuter { groups }, Rim::Valid { .. }] = data.rims.as_slice() else {
-        panic!("expected four outer atoms and an intact opposite end");
+        panic!("expected a dangling hexagon and an intact opposite end");
     };
     assert_eq!(groups, &[[72, 73, 74, 75]]);
     assert!(!data.edge_report(0).unwrap().valid());

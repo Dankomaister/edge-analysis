@@ -53,8 +53,8 @@ fn snapshot(time: i32, pose: usize) -> String {
         "{}\ntimestep={time} Lattice=\"50 0 0 0 50 0 0 0 50\" Properties=id:I:1:species:S:1:pos:R:3\n",
         atoms.len()
     );
-    for row in 0..atoms.len() {
-        let i = (row + pose * 23) % atoms.len();
+    for input_index in 0..atoms.len() {
+        let i = (input_index + pose * 23) % atoms.len();
         let (species, [x, y, z]) = atoms[i];
         // Tilt, spin by a quarter turn, then point directly down -z.
         let tilt = |u, v| [0.6 * u + 0.8 * z, v, 0.6 * z - 0.8 * u];
@@ -142,14 +142,18 @@ fn alignment_preserves_reports_and_follows_ids_across_blocks_and_restarts() {
     for (pose, frame) in frames[1..4].iter().enumerate() {
         assert_eq!(frame.cell, [None; 3]);
         assert_eq!(frame.atoms.len(), atoms.len());
-        for (row, atom) in frame.atoms.iter().enumerate() {
-            let i = (row + pose * 23) % atoms.len();
-            assert_eq!(frame.atom_id(row + 1), (100 + i) as u64);
+        for (input_index, atom) in frame.atoms.iter().enumerate() {
+            let i = (input_index + pose * 23) % atoms.len();
+            assert_eq!(frame.atom_id(input_index + 1), (100 + i) as u64);
             let (species, [x, y, z]) = atoms[i];
             assert_eq!(atom.species, species);
             let expected = [c * x - s * y, s * x + c * y, z0 + z];
             for (p, q) in atom.pos.into_iter().zip(expected) {
-                assert!((p - q).abs() < 1e-6, "pose {pose} row {row}: {p} vs {q}");
+                assert!(
+                    (p - q).abs() < 1e-6,
+                    "pose {pose}, atom ID {} gave {p} vs {q}",
+                    100 + i
+                );
             }
         }
     }
@@ -161,9 +165,9 @@ fn both_exports_label_only_outer_atoms_of_valid_rims() {
     let input = include_bytes!("fixtures/rims.xyz");
     fs::write(dir.join("dump.xyz"), input).unwrap();
     run(&dir, &["--align", "--unwrap"]);
-    // One-based source rows by Z, A and H. Frames 1 and 2 have one
-    // rejected end. In frame 0, the H tip at 52 keeps its label even
-    // though its attached carbon at 54 has none.
+    // One-based input positions by Z, A and H serve as atom IDs here.
+    // Frames 1 and 2 have one rejected rim. In frame 0, atom 52 keeps
+    // its H label even though the attached carbon, atom 54, has none.
     let sites: [[&[usize]; 3]; 4] = [
         [
             &[7, 14, 16, 21, 23, 28, 30, 35, 37, 42, 44, 49],
@@ -180,8 +184,8 @@ fn both_exports_label_only_outer_atoms_of_valid_rims() {
             &[],
         ],
     ];
-    // The sheet omits the leading Fe and appends two sites per valid step.
-    let words = [
+    // The sheet omits the leading Fe and appends two markers per lattice vector.
+    let configurations = [
         ">00000051 >0000000",
         ">0000000",
         ">0101010101",
@@ -205,22 +209,26 @@ fn both_exports_label_only_outer_atoms_of_valid_rims() {
             assert!(header.split_whitespace().any(|s| s == schema));
             if skipped == 1 {
                 assert!(header.contains(&format!("tube_size={}", size - 1)));
-                assert!(header.contains(&format!("edge_words=\"{}\"", words[frame])));
+                assert!(header.contains(&format!("edge_words=\"{}\"", configurations[frame])));
             }
-            for source in skipped + 1..=size {
+            for input_position in skipped + 1..=size {
                 let fields: Vec<_> = lines.next().unwrap().split_whitespace().collect();
                 assert_eq!(fields.len(), if skipped == 1 { 10 } else { 5 });
                 if skipped == 1 {
-                    assert_eq!(fields[4], source.to_string());
+                    assert_eq!(fields[4], input_position.to_string());
                 }
-                let group = groups.iter().position(|g| g.contains(&source));
+                let group = groups.iter().position(|g| g.contains(&input_position));
                 let expected = group.map_or(0, |i| i + 1).to_string();
-                assert_eq!(*fields.last().unwrap(), expected, "{name} row {source}");
+                assert_eq!(
+                    *fields.last().unwrap(),
+                    expected,
+                    "{name} input position {input_position}"
+                );
             }
             if skipped == 1 {
                 let original = originals.next().unwrap().unwrap();
                 let width = box_field(header, "Lattice=\"")[0];
-                let points = perimeter_sites(&mut lines, &original, width, 5);
+                let points = ideal_rim_sites(&mut lines, &original, width, 5);
                 if frame == 0 {
                     // The tip of the protruding hexagon is the highest site.
                     let tip = points
@@ -236,9 +244,9 @@ fn both_exports_label_only_outer_atoms_of_valid_rims() {
     fs::remove_dir_all(dir).unwrap();
 }
 
-// Match the ideal sites to the original boundary order. Every edge,
-// including the closing edge through the seam, is one C–C bond long.
-fn perimeter_sites(
+// Match the ideal rim markers to the original boundary order. Consecutive
+// markers are one C–C bond apart, including across the seam.
+fn ideal_rim_sites(
     lines: &mut std::str::Lines<'_>,
     input: &Frame,
     width: f64,
@@ -257,7 +265,7 @@ fn perimeter_sites(
             .map(|_| marker(lines.next().unwrap(), digits, input.atom_ids.is_some()))
             .collect();
         let wrap = |dx: f64| (dx + width / 2.).rem_euclid(width) - width / 2.;
-        let labels = edge.atom_sites().unwrap();
+        let rim_sites = edge.atom_sites().unwrap();
         for (i, &[x, z]) in points.iter().enumerate() {
             let [a, b] = points[(i + points.len() - 1) % points.len()];
             let [u, v] = points[(i + 1) % points.len()];
@@ -265,7 +273,7 @@ fn perimeter_sites(
             assert!((dx.hypot(v - z) - bond).abs() < 2e-5);
             // Each run turns left at its inner site, then right at each outer one.
             let turn = wrap(x - a) * (v - z) - (z - b) * dx;
-            assert_eq!(turn > 0., labels[i].mesh_degree == 3);
+            assert_eq!(turn > 0., rim_sites[i].mesh_degree == 3);
         }
         sites.extend(atoms.into_iter().zip(points));
     }
@@ -303,8 +311,8 @@ fn precision_formats_only_xyz_coordinates_even_on_unaligned_frames() {
         let header = lines.nth(1).unwrap();
         assert!(header.contains("alignment=aligned"));
         assert!(header.contains("Properties=species:S:1:pos:R:3:id:I:1:motif:I:1"));
-        for (i, row) in lines.enumerate() {
-            let mut fields = row.split_whitespace().skip(1);
+        for (i, line) in lines.enumerate() {
+            let mut fields = line.split_whitespace().skip(1);
             for value in fields.by_ref().take(3) {
                 assert_eq!(value, format!("{:.digits$}", value.parse::<f64>().unwrap()));
             }
@@ -322,12 +330,12 @@ fn precision_formats_only_xyz_coordinates_even_on_unaligned_frames() {
 }
 
 #[test]
-fn unlabeled_wall_tracks_spin_when_an_inserted_carbon_shifts_rows() {
+fn spin_fit_without_explicit_ids_survives_an_inserted_carbon() {
     let mut order = (0..tube().len()).collect::<Vec<_>>();
-    // Natural ordering has repeated neighbor patterns. A one-row shift
-    // must not introduce a spurious 45 degree spin.
+    // Natural ordering has repeated neighbor patterns. Shifting all input
+    // positions by one must not introduce a spurious 45 degree spin.
     check_inserted_carbon(&order, 0);
-    // Split the wall rows so only a subset of unique patterns survives.
+    // Reorder the wall atoms so only a subset of unique patterns survives.
     order.sort_by_key(|i| (i * i * 73) % 257);
     check_inserted_carbon(&order, 30);
 }
@@ -338,8 +346,8 @@ fn check_inserted_carbon(order: &[usize], insert: usize) {
     let mut xyz = String::new();
     for pose in 0..2 {
         writeln!(xyz, "{}\ntimestep={pose}", atoms.len() + pose).unwrap();
-        for (row, &i) in order.iter().enumerate() {
-            if pose == 1 && row == insert {
+        for (input_index, &i) in order.iter().enumerate() {
+            if pose == 1 && input_index == insert {
                 xyz.push_str("C 20 20 20\n");
             }
             let (species, [x, y, z]) = atoms[i];
@@ -473,9 +481,9 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
             atoms.len()
         )
         .unwrap();
-        let mut rows = Vec::new();
-        for row in 0..atoms.len() {
-            let i = (row + 23 * pose) % atoms.len();
+        let mut carbons = Vec::new();
+        for input_index in 0..atoms.len() {
+            let i = (input_index + 23 * pose) % atoms.len();
             let (species, [x, y, z]) = atoms[i];
             // Offset the lattice slightly so no atom lies exactly on the seam.
             let angle = y.atan2(x) + 0.13;
@@ -484,14 +492,14 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
             let [a, b, d] = [r * c, r * s, z].map(|p| p.rem_euclid(50.));
             writeln!(input, "{species} {a} {b} {d} {}", 100 + i).unwrap();
             if i != 0 && i != 40 {
-                rows.push((
-                    row + 1,
+                carbons.push((
+                    input_index + 1,
                     100 + i,
                     [r * angle.cos(), r * angle.sin(), z - mid],
                 ));
             }
         }
-        expected.push(rows);
+        expected.push(carbons);
     }
     fs::write(dir.join("dump.xyz"), &input).unwrap();
     let read = |file: &str| fs::read_to_string(dir.join(file)).unwrap();
@@ -522,11 +530,11 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
     let mut bonds = dump.lines();
     let mut frames = Frames::new(xyz.as_bytes());
     let mut originals = Frames::new(input.as_bytes());
-    for (pose, rows) in expected.iter().enumerate() {
+    for (pose, carbons) in expected.iter().enumerate() {
         let frame = frames.next().unwrap().unwrap();
         assert_eq!(frame.timestep, Some(pose as i64));
-        // The XYZ reader also rejects duplicate IDs, including site IDs.
-        assert_eq!(frame.atoms.len(), rows.len() + 32);
+        // The XYZ reader also rejects duplicate IDs, including marker IDs.
+        assert_eq!(frame.atoms.len(), carbons.len() + 32);
         assert_eq!(frame.cell[1..], [None, None]);
         assert!((frame.cell[0].unwrap() - TAU * radius).abs() < 1e-6);
         let header = lines.nth(1).unwrap();
@@ -550,11 +558,11 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
         }
         let mut pairs = Vec::new();
         let mut seam = false;
-        for (i, &(source, id, [x, y, z])) in rows.iter().enumerate() {
+        for (i, &(input_position, id, [x, y, z])) in carbons.iter().enumerate() {
             let fields: Vec<_> = lines.next().unwrap().split_whitespace().collect();
             assert_eq!(fields[0], "C");
             assert_eq!(fields[4], id.to_string());
-            assert_eq!(fields[5], source.to_string());
+            assert_eq!(fields[5], input_position.to_string());
             for (p, value) in [radius * y.atan2(x), radius - x.hypot(y), z]
                 .into_iter()
                 .zip(&fields[1..4])
@@ -562,19 +570,20 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
                 assert_eq!(value.split_once('.').unwrap().1.len(), 8);
                 assert!((p - value.parse::<f64>().unwrap()).abs() < 1e-7);
             }
-            // Independently recover the 3D graph, including both chain bonds.
+            // Recover the 3D graph, including both chain bonds. The bond dump
+            // uses atom IDs while the neighbors field uses one-based sheet indices.
             let mut neighbors = Vec::new();
-            for (j, &(_, _, [u, v, w])) in rows.iter().enumerate() {
+            for (j, &(_, _, [u, v, w])) in carbons.iter().enumerate() {
                 if i != j && (x - u).hypot(y - v).hypot(z - w) < 1.85 {
                     if i < j {
-                        pairs.push([id, rows[j].1]);
+                        pairs.push([id, carbons[j].1]);
                     }
                     seam |=
                         (frame.atoms[i].pos[0] - frame.atoms[j].pos[0]).abs() > radius * TAU / 2.;
                     neighbors.push(j + 1);
                 }
             }
-            // Both terminal rings remain zigzag sites, including the chain anchor.
+            // All outer atoms on both rims remain zigzag sites, including the chain anchor.
             let motif = if (z.abs() - mid).abs() < 1e-6 {
                 "1"
             } else {
@@ -590,11 +599,11 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
             assert_eq!(actual, neighbors);
         }
         assert!(seam);
-        // Every ideal zigzag site coincides with its projected wall atom
-        // in x and z, even when row permutations reverse the rim order.
+        // Every marker on the two zigzag rims matches its projected atom
+        // in x and z, even when reordering the input reverses the rim order.
         let original = originals.next().unwrap().unwrap();
-        for (source, [x, z]) in perimeter_sites(&mut lines, &original, TAU * radius, 8) {
-            let (_, _, [a, b, height]) = rows.iter().find(|r| r.0 == source).unwrap();
+        for (input_position, [x, z]) in ideal_rim_sites(&mut lines, &original, TAU * radius, 8) {
+            let (_, _, [a, b, height]) = carbons.iter().find(|r| r.0 == input_position).unwrap();
             assert!((x - radius * b.atan2(*a)).abs() < 1e-7);
             assert!((z - height).abs() < 1e-7);
         }
@@ -605,7 +614,7 @@ fn unwrap_uses_a_fixed_radius_and_the_original_bonds_across_the_seam() {
 }
 
 #[test]
-fn marker_ids_wrap_without_colliding_with_source_rows() {
+fn marker_ids_wrap_without_colliding_with_explicit_atom_ids() {
     let dir = directory();
     // Reserve ID 1 for the omitted iron and 2 for a wall atom. Only one
     // marker fits above the input IDs in the signed 64-bit range.
@@ -652,9 +661,9 @@ fn unwrap_keeps_empty_frames_and_unfitted_tube_coordinates() {
         header.contains("Properties=species:S:1:pos:R:3:source_row:I:1:neighbors:I:4:motif:I:1")
     );
     let sheet = Frames::new(xyz.as_bytes()).nth(1).unwrap().unwrap();
-    let source = Frames::new(input.as_bytes()).nth(1).unwrap().unwrap();
+    let original = Frames::new(input.as_bytes()).nth(1).unwrap().unwrap();
     assert_eq!(sheet.cell, [None; 3]);
-    assert_eq!(sheet.atoms, source.atoms[1..]);
+    assert_eq!(sheet.atoms, original.atoms[1..]);
     let whole = Frames::new(xyz.as_bytes()).nth(2).unwrap().unwrap();
     assert_eq!(whole.atoms, sheet.atoms);
     let original = Frames::new(aligned.as_slice()).nth(2).unwrap().unwrap();

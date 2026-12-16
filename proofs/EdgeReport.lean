@@ -1,18 +1,20 @@
 import Klein
 
 /-!
-The space-separated report prints one letter per physical outer motif
-on valid rims. Its count columns measure atoms in the same cyclic groups.
-The general word calculations retain a diagnostic X for an outer group
-of four. The trajectory report rejects any rim containing such a group.
-Rejected rows have zero length, even when a provisional edge is available.
+The edge report gives an edge configuration of lattice vector labels
+and, for a valid rim, a motif string with one letter per outer motif.
+The count columns measure atoms in those motifs. The proofs use X as a
+diagnostic for a longer outer motif. The analyzer rejects a dangling
+hexagon and reports zero edge length. The X markers in an unwrapped XYZ
+file serve a separate purpose, marking ideal rim positions.
 -/
 
 namespace SWCNT.EdgeReport
 
 open Motifs Motifs.Motif Atoms
 
-/-! The three named outer classes and their per-atom Klein counts. -/
+/-! Zigzag sites, armchair pairs and protruding hexagons. Each outer
+atom contributes to its base count, including atoms at Klein sites. -/
 
 def motif : Klein.Kind → Motif
   | .zigzag => zigzagSite
@@ -27,11 +29,13 @@ def size : Klein.Kind → Nat
 def atoms (k : Klein.Kind) (sites : List Assignment) :=
   (sites.map Assignment.kind).count (some (Klein.base k))
 
-def decorated (k : Klein.Kind) (carbon mesh : Klein.Neighbors) (rows : List Nat)
+/-- Count Klein sites by outer motif. The list `rows` maps rim positions to
+input positions, using the same numbering as the two neighbor lists. -/
+def kleinSites (k : Klein.Kind) (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (sites : List Assignment) :=
-  (sites.map fun a => Klein.classify carbon mesh (Klein.row rows a) a).count (some k)
+  (sites.map fun a => Klein.classify carbon mesh (Klein.atomIndex rows a) a).count (some k)
 
-private theorem one_group (k : Klein.Kind) (g : Group) :
+private theorem one_motif_count (k : Klein.Kind) (g : Group) :
     atoms k (assignGroup g) =
       if forBlock g.degree g.ids.length = some (motif k) then size k else 0 := by
   simp only [atoms, assignGroup, List.map_map, Function.comp_def, List.map_const',
@@ -42,8 +46,8 @@ private theorem one_group (k : Klein.Kind) (g : Group) :
     match g.ids.length with
     | 0 | 1 | 2 | 3 | _+4 => cases k <;> rfl
 
-/-- Count the restored records, including the partners of an armchair
-or protrusion. An inner group contributes no named outer atoms. -/
+/-- Count both atoms in an armchair pair and all three in a protruding
+hexagon. Inner motifs contribute zero to these outer atom counts. -/
 theorem atom_count (k : Klein.Kind) (xs ys : List Atom) :
     atoms k (restored xs ys) = size k * motifCount (motif k) (groups (ys ++ xs)) := by
   unfold atoms
@@ -52,7 +56,7 @@ theorem atom_count (k : Klein.Kind) (xs ys : List Atom) :
   induction gs with
   | nil => simp [motifCount]
   | cons g gs ih =>
-    have h := one_group k g
+    have h := one_motif_count k g
     simp only [atoms] at h
     rw [List.flatMap_cons, List.map_append, List.count_append, ih, h]
     simp only [motifCount, List.map_cons, List.count_cons, beq_iff_eq]
@@ -61,28 +65,28 @@ theorem atom_count (k : Klein.Kind) (xs ys : List Atom) :
 def namedLength (sites : List Assignment) :=
   atoms .zigzag sites + atoms .armchair sites + atoms .protrudingHexagon sites
 
-/-- L equals the three named outer atom counts exactly when all outer
-motifs are named. This places no restriction on the inner motifs. -/
+/-- The sum N_A + N_Z + N_H equals L exactly when all outer motifs are
+Z, A or H. This places no restriction on inner motifs. -/
 theorem named_length_iff (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys) :
     namedLength (restored xs ys) = s.length ↔
       motifCount twofoldRun (groups (ys ++ xs)) = 0 := by
   simp only [namedLength, atom_count, size, motif, Nat.one_mul]
   exact three_outer_iff s hl hb cut
 
-/-- Decorations select a subset of each class. The test only asks if
-the site has at least one incident carbon bond outside the mesh. -/
+/-- Klein sites form a subset of each outer atom class. A single carbon
+bond outside the hexagon mesh suffices for the attachment test. -/
 theorem klein_count (k : Klein.Kind) (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (xs ys : List Atom) :
     let sites := restored xs ys
-    let attached := fun a => !(Klein.outside carbon mesh (Klein.row rows a)).isEmpty
-    decorated k carbon mesh rows sites = atoms k (sites.filter attached) ∧
-    decorated k carbon mesh rows sites ≤ atoms k sites := by
+    let attached := fun a => !(Klein.outside carbon mesh (Klein.atomIndex rows a)).isEmpty
+    kleinSites k carbon mesh rows sites = atoms k (sites.filter attached) ∧
+    kleinSites k carbon mesh rows sites ≤ atoms k sites := by
   dsimp only
-  have eq : decorated k carbon mesh rows (restored xs ys) =
+  have eq : kleinSites k carbon mesh rows (restored xs ys) =
       atoms k ((restored xs ys).filter fun a =>
-        !(Klein.outside carbon mesh (Klein.row rows a)).isEmpty) := by
-    simp only [decorated, atoms, List.count_eq_countP, List.countP_map, List.countP_filter]
+        !(Klein.outside carbon mesh (Klein.atomIndex rows a)).isEmpty) := by
+    simp only [kleinSites, atoms, List.count_eq_countP, List.countP_map, List.countP_filter]
     apply List.countP_congr
     intro a ha
     simp only [Function.comp_def, beq_iff_eq, Klein.named_iff _ _ _ _ ha,
@@ -104,13 +108,13 @@ def code : Klein.Kind → Char
   | .armchair => 'A'
   | .protrudingHexagon => 'H'
 
-def word (gs : List Group) :=
+def motifString (gs : List Group) :=
   gs.filterMap fun g => letter (forBlock g.degree g.ids.length)
 
-/-- Each named outer group contributes one letter in rim order. -/
+/-- Each named outer motif contributes one letter in rim order. -/
 theorem letter_count (k : Klein.Kind) (gs : List Group) :
-    (word gs).count (code k) = motifCount (motif k) gs := by
-  rw [word, List.count_filterMap, motifCount, List.count_eq_countP, List.countP_map]
+    (motifString gs).count (code k) = motifCount (motif k) gs := by
+  rw [motifString, List.count_filterMap, motifCount, List.count_eq_countP, List.countP_map]
   apply List.countP_congr
   intro g _
   simp only [Function.comp_def, beq_iff_eq]
@@ -118,16 +122,16 @@ theorem letter_count (k : Klein.Kind) (gs : List Group) :
   | none => cases k <;> decide
   | some m => cases m <;> cases k <;> decide
 
-/-- All members of Z, A and H motifs are counted, including any
-Klein-decorated members. Thus each A contributes two atoms and each H three. -/
-theorem word_atoms (k : Klein.Kind) (xs ys : List Atom) :
-    atoms k (restored xs ys) = size k * (word (groups (ys ++ xs))).count (code k) := by
+/-- Each A in the motif string accounts for two atoms and each H for three.
+These counts include Klein sites. -/
+theorem motif_atom_count (k : Klein.Kind) (xs ys : List Atom) :
+    atoms k (restored xs ys) = size k * (motifString (groups (ys ++ xs))).count (code k) := by
   rw [letter_count, atom_count]
 
-/-- Every longer outer group gives a single diagnostic X. -/
+/-- Each longer outer motif gives one diagnostic X. -/
 theorem other_count (gs : List Group) :
-    (word gs).count 'X' = motifCount twofoldRun gs := by
-  rw [word, List.count_filterMap, motifCount, List.count_eq_countP, List.countP_map]
+    (motifString gs).count 'X' = motifCount twofoldRun gs := by
+  rw [motifString, List.count_filterMap, motifCount, List.count_eq_countP, List.countP_map]
   apply List.countP_congr
   intro g _
   simp only [Function.comp_def, beq_iff_eq]
@@ -135,74 +139,75 @@ theorem other_count (gs : List Group) :
   | none => decide
   | some m => cases m <;> decide
 
-/-- The raw word length includes X groups at their actual size. -/
+/-- Counting every outer atom, including those in longer motifs, gives
+the number L of lattice steps in the edge configuration. -/
 theorem full_length (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys) :
     namedLength (restored xs ys) + longOuterAtoms (groups (ys ++ xs)) = s.length := by
   simp only [namedLength, atom_count, size, motif, Nat.one_mul]
   exact weighted_outer_rim s hl hb cut
 
-/-- The raw word visits each exposed run once. A run of length one
-contains only an inner atom and yields no letter. -/
-def runWord (ks : List Nat) :=
+/-- Build the motif string directly from the run lengths kⱼ. A run of
+one exposed bond contains only an inner atom and contributes no letter. -/
+def runMotifString (ks : List Nat) :=
   ks.filterMap fun k => letter (forBlock 2 (k-1))
 
-private def startsInner (gs : List Group) : Prop :=
+private def startsWithInnerAtom (gs : List Group) : Prop :=
   gs = [] ∨ ∃ ids rest, gs = ⟨3,ids⟩ :: rest
 
-private theorem add_run (k i : Nat) (hk : 1 ≤ k ∧ k ≤ 5) {gs : List Group}
-    (hi : startsInner gs) :
+private theorem prepend_run (k i : Nat) (hk : 1 ≤ k ∧ k ≤ 5) {gs : List Group}
+    (hi : startsWithInnerAtom gs) :
     let more := ((block k).zipIdx i).foldr prepend gs
-    startsInner more ∧ word more = runWord [k] ++ word gs := by
-  have hide (n : Nat) : letter (forBlock 3 n) = none := by
+    startsWithInnerAtom more ∧ motifString more = runMotifString [k] ++ motifString gs := by
+  have inner_no_letter (n : Nat) : letter (forBlock 3 n) = none := by
     match n with
     | 0 | 1 | 2 | 3 | _+4 => rfl
   have values : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
   rcases hi with rfl | ⟨ids,rest,rfl⟩ <;>
     rcases values with rfl | rfl | rfl | rfl | rfl <;>
-    simp [block, List.replicate_succ, prepend, startsInner, word, runWord, hide, List.filterMap_cons] <;> rfl
+    simp [block, List.replicate_succ, prepend, startsWithInnerAtom, motifString,
+      runMotifString, inner_no_letter, List.filterMap_cons] <;> rfl
 
-/-- Starting at a direction always starts at an inner atom. The first
-and last groups can merge across the seam only if both are inner, which
-does not change the outer word. The direct scan agrees in order and size
-with the outer projection of the indexed perimeter partition. -/
+/-- Each run starts at an inner atom. Only inner motifs can cross the
+canonical cut. Scanning the runs therefore gives the same motif string
+as grouping the rim atoms by mesh degree. -/
 theorem run_order (ks : List Nat) (hl : Legal ks) :
-    word (groups (degrees ks).zipIdx) = runWord ks := by
+    motifString (groups (degrees ks).zipIdx) = runMotifString ks := by
   have aux (i : Nat) :
       let gs := groups ((degrees ks).zipIdx i)
-      startsInner gs ∧ word gs = runWord ks := by
+      startsWithInnerAtom gs ∧ motifString gs = runMotifString ks := by
     induction ks generalizing i with
     | nil => exact ⟨.inl rfl, rfl⟩
     | cons k ks ih =>
       obtain ⟨hk, ht⟩ := List.forall_mem_cons.mp hl
       have tail := ih ht (i + (block k).length)
-      have step := add_run k i hk tail.1
+      have step := prepend_run k i hk tail.1
       rw [show degrees (k :: ks) = block k ++ degrees ks from rfl, List.zipIdx_append]
       simp only [groups, List.foldr_append] at step ⊢
       refine ⟨step.1, step.2.trans ?_⟩
-      change runWord [k] ++ word (groups ((degrees ks).zipIdx _)) = _
+      change runMotifString [k] ++ motifString (groups ((degrees ks).zipIdx _)) = _
       rw [tail.2]
       exact (List.filterMap_append (l := [k]) (l' := ks)).symm
   exact (aux 0).2
 
-/-- Every X on a legal rim has exactly four atoms, since the maximum
-exposed run length is five. The atom length is recoverable from the text. -/
+/-- Recover the number of outer atoms from the motif string. The maximum
+run length is five, so each diagnostic X stands for four outer atoms. -/
 def width (text : List Char) :=
   text.count 'Z' + 2 * text.count 'A' + 3 * text.count 'H' + 4 * text.count 'X'
 
-theorem word_length (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0) :
-    width (runWord (decode s)) = s.length := by
+theorem motif_width (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0) :
+    width (runMotifString (decode s)) = s.length := by
   have count (ks : List Nat) (legal : Legal ks) :
-      width (runWord ks) + ks.length = ks.sum := by
+      width (runMotifString ks) + ks.length = ks.sum := by
     induction ks with
     | nil => rfl
     | cons k ks ih =>
       obtain ⟨hk, ht⟩ := List.forall_mem_cons.mp legal
-      have one : width (runWord [k]) + 1 = k := by
+      have one : width (runMotifString [k]) + 1 = k := by
         have values : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
         rcases values with rfl | rfl | rfl | rfl | rfl <;> decide
       have tail := ih ht
-      rw [show runWord (k :: ks) = runWord [k] ++ runWord ks from
+      rw [show runMotifString (k :: ks) = runMotifString [k] ++ runMotifString ks from
         List.filterMap_append (l := [k]) (l' := ks)]
       simp only [width, List.count_append, List.length_cons, List.sum_cons] at one tail ⊢
       omega
@@ -211,28 +216,29 @@ theorem word_length (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode
   have := decode_length s
   omega
 
-/-! Trajectory reporting admits only exposed runs of length at most
-four. Raw diagnostic words can still record X for a longer outer motif. -/
+/-! A dangling hexagon has five consecutive exposed sides. The analyzer
+rejects this rim even when it can recover the edge configuration. -/
 
-/-- The fifth exposed side completes a single four-atom outer group,
+/-- The fifth exposed side completes a single motif of four outer atoms
 bounded at both ends by inner atoms. -/
-theorem five_outer :
+theorem dangling_hexagon_motif :
     block 5 ++ [3] = [3,2,2,2,2,3] ∧ forBlock 2 4 = some twofoldRun ∧
     classify 2 4 = some .other := by decide
 
-/-- The scan advances by the sum of preceding run lengths. It should
-take the four rows just after the inner start. The trailing 3 stands
-for the initial inner atom when this is the last run. -/
-theorem four_positions (pre post : List Nat) (hl : Legal pre) :
+/-- Sum the preceding run lengths to locate the inner atom at the start
+of the dangling hexagon. The next four atoms are outer atoms. For the
+final run, the trailing 3 represents the first inner atom in the circuit. -/
+theorem dangling_hexagon_positions (pre post : List Nat) (hl : Legal pre) :
     ((degrees (pre ++ 5 :: post) ++ [3]).drop pre.sum).take 6 = [3,2,2,2,2,3] := by
   rw [← (degree_totals pre hl).1, show degrees (pre ++ 5 :: post) =
     degrees pre ++ (block 5 ++ degrees post) by simp [degrees],
     List.append_assoc, List.drop_left]
   cases post <;> rfl
 
-theorem five_count (ks : List Nat) (hl : Legal ks) :
-    (runWord ks).count 'X' = ks.count 5 := by
-  rw [runWord, List.count_filterMap, List.count_eq_countP]
+/-- Each diagnostic X corresponds to one run of five exposed sides. -/
+theorem dangling_hexagon_count (ks : List Nat) (hl : Legal ks) :
+    (runMotifString ks).count 'X' = ks.count 5 := by
+  rw [runMotifString, List.count_filterMap, List.count_eq_countP]
   apply List.countP_congr
   intro k hk
   have := hl k hk
@@ -251,24 +257,25 @@ theorem supported_iff (ks : List Nat) (hl : Legal ks) : Supported ks ↔ 5 ∉ k
     have : k ≠ 5 := fun eq => h (eq ▸ hk)
     omega
 
-/-- On a raw balanced word the shortfall in named outer atoms is
-exactly four for each five-side run. Long inner groups have no effect. -/
+/-- On a balanced rim each dangling hexagon leaves four outer atoms
+outside the Z, A and H counts. Longer inner motifs have no effect. -/
 theorem raw_accounting (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0) :
-    namedLength (restored [] (wordDegrees s).zipIdx) + 4 * (decode s).count 5 = s.length := by
-  have h := word_length s hl hb
-  rw [width, five_count _ hl] at h
-  simp only [namedLength, word_atoms, List.append_nil, wordDegrees, run_order _ hl, size, code,
+    namedLength (restored [] (rimDegrees s).zipIdx) + 4 * (decode s).count 5 = s.length := by
+  have h := motif_width s hl hb
+  rw [width, dangling_hexagon_count _ hl] at h
+  simp only [namedLength, motif_atom_count, List.append_nil, rimDegrees, run_order _ hl, size, code,
     Nat.one_mul]
   exact h
 
 theorem supported_length (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0) :
-    namedLength (restored [] (wordDegrees s).zipIdx) = s.length ↔ Supported (decode s) := by
+    namedLength (restored [] (rimDegrees s).zipIdx) = s.length ↔ Supported (decode s) := by
   rw [supported_iff _ hl, ← List.count_eq_zero]
   have := raw_accounting s hl hb
   omega
 
-/-! A provisional vector word can be available when an interface
-defect or a four-atom outer group invalidates a trajectory rim. -/
+/-! An interface defect or dangling hexagon can invalidate a rim while
+leaving a provisional edge configuration available. Row.edge holds the
+configuration and Row.text holds the motif string. -/
 
 structure Row where
   valid : Nat
@@ -287,12 +294,13 @@ def report (carbon mesh : Klein.Neighbors) (rows : List Nat)
   | some s, some (xs, ys) =>
       if 5 ∈ decode s then rejected (some s)
       else
-        ⟨1, some s, s.length, some (word (groups (ys ++ xs))), (atoms · (restored xs ys)),
-          (decorated · carbon mesh rows (restored xs ys))⟩
+        ⟨1, some s, s.length, some (motifString (groups (ys ++ xs))), (atoms · (restored xs ys)),
+          (kleinSites · carbon mesh rows (restored xs ys))⟩
   | _, _ => rejected edge
 
-/-- The marker precedes the configuration and the optional suffix
-follows the chiral indices. A missing field prints as None. -/
+/-- A valid edge configuration starts with >. For a provisional result,
+an asterisk precedes the configuration and follows the chiral indices.
+A missing field prints as None. -/
 def Row.fields (r : Row) (tubeSize tubeSizeClean : Nat) :
     Option (Char × Edge) × Option (Vec × Option Char) × Nat × Nat :=
   match r.edge with
@@ -301,9 +309,9 @@ def Row.fields (r : Row) (tubeSize tubeSizeClean : Nat) :
     if r.valid = 1 then (some ('>', s), some (chiral s, none), tubeSize, tubeSizeClean)
     else (some ('*', s), some (chiral s, some '*'), tubeSize, tubeSizeClean)
 
-/-- Rejecting a rim preserves its available word, chirality and the
-frame's connected and clean tube sizes. The length column counts only
-an accepted edge. Missing words also preserve both sizes. -/
+/-- A rejected rim retains any available edge configuration and chiral
+indices. The edge length is zero. The total and clean nanotube sizes
+remain available even when the configuration is missing. -/
 theorem reported_fields (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (edge : Option Edge) (sites : Option (List Atom × List Atom)) (tubeSize tubeSizeClean : Nat) :
     let r := report carbon mesh rows edge sites
@@ -318,12 +326,11 @@ theorem reported_fields (carbon mesh : Klein.Neighbors) (rows : List Nat)
   cases edge <;> cases sites <;> simp [report, rejected, Row.fields]
   split <;> simp
 
-/-- On a legal balanced perimeter, the length reported for an accepted
-rim is the number of degree-two atoms, independently of the cyclic cut.
-A rejected rim contributes zero even for the same underlying perimeter. -/
+/-- For an accepted balanced rim, the edge length counts outer atoms
+independently of the cyclic cut. A rejected rim contributes zero. -/
 theorem reported_length (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys)
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys)
     (sites : Option (List Atom × List Atom)) :
     let r := report carbon mesh rows (some s) sites
     r.length = if r.valid = 1 then total 2 (groups (ys ++ xs)) else 0 := by
@@ -338,17 +345,17 @@ theorem invalid_row (carbon mesh : Klein.Neighbors) (rows : List Nat)
     ∀ k, r.counts k = 0 ∧ r.klein k = 0 := by
   cases edge <;> cases sites <;> simp_all [report, rejected]
 
-/-- A five-side run invalidates the motif string and zeroes the reported
-length and counts, while retaining the provisional vector word. -/
-theorem five_rejected (carbon mesh : Klein.Neighbors) (rows : List Nat)
+/-- A dangling hexagon removes the motif string and sets edge length and
+atom counts to zero. The provisional edge configuration survives. -/
+theorem dangling_hexagon_rejected (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (s : Edge) (bad : 5 ∈ decode s) (sites : Option (List Atom × List Atom)) :
     let r := report carbon mesh rows (some s) sites
     r.valid = 0 ∧ r.edge = some s ∧ r.text = none ∧ r.length = 0 ∧
     ∀ k, r.counts k = 0 ∧ r.klein k = 0 := by
   cases sites <;> simp [report, rejected, bad]
 
-/-- For an otherwise resolved legal rim, only the outer run lengths
-enter this additional validity test. -/
+/-- For a resolved rim with legal runs, this additional test checks
+for dangling hexagons. Inner motif size does not affect the result. -/
 theorem accepts_iff (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (s : Edge) (hl : Legal (decode s)) (xs ys : List Atom) :
     (report carbon mesh rows (some s) (some (xs,ys))).valid = 1 ↔ Supported (decode s) := by
@@ -358,52 +365,73 @@ theorem accepts_iff (carbon mesh : Klein.Neighbors) (rows : List Nat)
 
 theorem valid_row (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    (hs : Supported (decode s)) {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
+    (hs : Supported (decode s)) {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys) :
     let r := report carbon mesh rows (some s) (some (xs,ys))
-    let text := word (groups (ys ++ xs))
+    let text := motifString (groups (ys ++ xs))
     r.valid = 1 ∧ r.text = some text ∧
     (∀ k, r.counts k = size k * text.count (code k) ∧ r.klein k ≤ r.counts k) ∧
     (r.counts .zigzag + r.counts .armchair + r.counts .protrudingHexagon = r.length ↔
       text.count 'X' = 0) := by
   dsimp only [report]
   rw [ite_eq_right ((supported_iff _ hl).mp hs)]
-  refine ⟨rfl, rfl, fun k => ⟨word_atoms k xs ys, (klein_count k carbon mesh rows xs ys).2⟩, ?_⟩
+  refine ⟨rfl, rfl, fun k => ⟨motif_atom_count k xs ys, (klein_count k carbon mesh rows xs ys).2⟩, ?_⟩
   rw [other_count]
   exact named_length_iff s hl hb cut
 
-/-- The direct run scan accepts exactly the three named outer types.
-Their atom counts account for the entire length. -/
+/-- A valid rim has only Z, A and H in its motif string. Their atom
+counts sum to the reported edge length. -/
 theorem valid_scan (carbon mesh : Klein.Neighbors) (rows : List Nat)
     (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
     (hs : Supported (decode s)) :
-    let r := report carbon mesh rows (some s) (some ([], (wordDegrees s).zipIdx))
-    let text := runWord (decode s)
+    let r := report carbon mesh rows (some s) (some ([], (rimDegrees s).zipIdx))
+    let text := runMotifString (decode s)
     r.valid = 1 ∧ r.text = some text ∧ 'X' ∉ text ∧
     r.counts .zigzag + r.counts .armchair + r.counts .protrudingHexagon = r.length ∧
     ∀ k, r.counts k = size k * text.count (code k) ∧ r.klein k ≤ r.counts k := by
-  have h := valid_row carbon mesh rows s hl hb hs (xs := []) (ys := (wordDegrees s).zipIdx) rfl
-  simp only [List.append_nil, wordDegrees, run_order _ hl] at h
-  have hx : (runWord (decode s)).count 'X' = 0 := by
-    rw [five_count _ hl, List.count_eq_zero, ← supported_iff _ hl]
+  have h := valid_row carbon mesh rows s hl hb hs (xs := []) (ys := (rimDegrees s).zipIdx) rfl
+  simp only [List.append_nil, rimDegrees, run_order _ hl] at h
+  have hx : (runMotifString (decode s)).count 'X' = 0 := by
+    rw [dangling_hexagon_count _ hl, List.count_eq_zero, ← supported_iff _ hl]
     exact hs
   exact ⟨h.1, h.2.1, List.count_eq_zero.mp hx, h.2.2.2.mpr hx, h.2.2.1⟩
 
--- A four-atom inner group is compatible with a supported outer edge.
+-- Frame 586 of the illustrated guide, starting at atom 185.
+example :
+    let s : Edge := [0,0,1,0,0,1,0,1,0,1,0,0,2,1,1,0,1]
+    let text := runMotifString (decode s)
+    chiral s = (8,8) ∧ (rimDegrees s).length = 34 ∧
+      text = ['Z','A','Z','A','A','A','Z','H','Z','A'] ∧ width text = 17 := by decide
+
+-- A motif of four inner atoms can coexist with a valid outer motif string.
 example :
     let s : Edge := [0,5,4,3,5]
     let r := report (fun _ => []) (fun _ => []) (List.range 10) (some s)
-      (some ([], (wordDegrees s).zipIdx))
-    wordDegrees s = [3,3,3,3,2,2,2,3,2,2] ∧ r.valid = 1 ∧ r.text = some ['H','A'] := by decide
+      (some ([], (rimDegrees s).zipIdx))
+    rimDegrees s = [3,3,3,3,2,2,2,3,2,2] ∧ r.valid = 1 ∧ r.text = some ['H','A'] := by decide
 
-/-! Continuous integer timesteps. The cadence is updated on every
-retained frame, including a frame with no timestamp. -/
+-- Keep the earlier declaration names available to importing proofs.
+run_cmd Lean.modifyEnv fun env =>
+  env
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.word ``motifString
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.runWord ``runMotifString
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.word_atoms ``motif_atom_count
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.word_length ``motif_width
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.decorated ``kleinSites
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.five_outer ``dangling_hexagon_motif
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.four_positions ``dangling_hexagon_positions
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.five_count ``dangling_hexagon_count
+    |> fun e => Lean.addAlias e `SWCNT.EdgeReport.five_rejected ``dangling_hexagon_rejected
+
+/-! The continuous clock tracks simulation steps. Its cadence updates
+on every retained frame, including frames with no raw step. -/
 
 def adjustTime (prev offset t cadence : Int) : Int × Int :=
   let next := if t + offset > prev then t + offset else prev + max 1 cadence
   (next, next - t)
 
-/-- Advance by at least one tick. Keep the existing offset when raw time
-advances. After a reset, the new offset maps the raw time to the new tick. -/
+/-- Advance the report step by at least one. Keep the existing offset
+when the raw step advances. After a reset, map the new raw step to the
+next report step using the last positive sampling interval. -/
 theorem adjust_step (prev offset t cadence : Int) :
     let (next, shift) := adjustTime prev offset t cadence
     prev < next ∧ t + shift = next ∧
@@ -423,8 +451,8 @@ def following (prev offset cadence : Int) : List (Option Int) → List Int
     let (next, shift) := tick prev offset cadence raw
     next :: following next shift (next - prev) rest
 
-/-- Ordinary updates for frames kept in the sequence are strictly
-increasing. The restart section below also handles discarded copies. -/
+/-- Report steps increase strictly for retained frames. The restart
+section below also handles discarded copies. -/
 theorem strictly_increasing (prev offset cadence : Int) (samples : List (Option Int)) :
     (prev :: following prev offset cadence samples).Pairwise (· < ·) := by
   induction samples generalizing prev offset cadence with
@@ -444,13 +472,13 @@ theorem strictly_increasing (prev offset cadence : Int) (samples : List (Option 
     · exact Int.lt_trans first ((List.pairwise_cons.mp later).1 x tail)
 
 /-! A restart can repeat the last physical snapshot. Compare adjacent
-input records before assigning logical indices or applying a range. -/
+input records before assigning frame indices or applying a range. -/
 
 namespace Restart
 
 /-- Atom coordinates and periodic lengths use a common unit of exact
 ticks. Compare declared IDs, species and positions with multiplicity,
-allowing permutations of the rows. The ID declaration remains observable
+allowing permutations of the atoms. The ID declaration remains observable
 even when the atom list is empty. -/
 structure Snapshot where
   stamp : Option Int
@@ -467,8 +495,8 @@ def boundary (a b : Snapshot) : Bool :=
 def duplicate (a b : Snapshot) : Bool :=
   boundary a b && decide (a.hasIds = b.hasIds) && a.atoms.isPerm b.atoms && decide (a.cell = b.cell)
 
-/-- A missing timestamp permits removal only across a file boundary.
-An advancing raw time or a change to any atom or the cell keeps the frame. -/
+/-- A missing raw step permits duplicate removal only at a file boundary.
+An advancing raw step or a change to any atom or the cell keeps the frame. -/
 theorem duplicate_iff (a b : Snapshot) :
     duplicate a b = true ↔ a.hasIds = b.hasIds ∧ a.atoms.Perm b.atoms ∧ a.cell = b.cell ∧
       (match a.stamp, b.stamp with
@@ -478,7 +506,7 @@ theorem duplicate_iff (a b : Snapshot) :
     simp [duplicate, boundary, h, k, List.isPerm_iff, and_comm, and_left_comm, and_assoc]
 
 /-- Comparing sorted atom lists is exactly the permutation test, even
-with repeated rows. The comparison relation is any antisymmetric order. -/
+with repeated entries. The comparison relation is any antisymmetric order. -/
 theorem sorted_iff {α : Type} {le : α → α → Prop}
     (anti : ∀ x y, le x y → le y x → x = y) {a b sa sb : List α}
     (pa : a.Perm sa) (pb : b.Perm sb) (ha : sa.Pairwise le) (hb : sb.Pairwise le) :
@@ -491,7 +519,7 @@ theorem sorted_iff {α : Type} {le : α → α → Prop}
       (pa.symm.trans (p.trans pb))
 
 /-- The serial reader can reuse the previous retained geometry after
-skipping b, provided it compares the next raw time against b's stamp. -/
+skipping b, provided it compares the next raw step with b's raw step. -/
 theorem cached_geometry (a b c : Snapshot) (same : duplicate a b) :
     duplicate { b with hasIds := a.hasIds, atoms := a.atoms, cell := a.cell } c = duplicate b c := by
   obtain ⟨ids,perm,cell,_⟩ := (duplicate_iff a b).mp same
@@ -501,6 +529,8 @@ theorem cached_geometry (a b c : Snapshot) (same : duplicate a b) :
   rw [duplicate_iff, duplicate_iff]
   simp only [ids, equiv, cell]
 
+/-- The clock holds the report step, the offset from raw to report step,
+the last sampling interval and the next retained frame index. -/
 structure Clock where
   time : Int
   offset : Int
@@ -521,8 +551,8 @@ theorem skip_clock (c : Clock) (raw : Option Int) :
     d.offset = (raw.map (c.time - ·)).getD c.offset := by
   cases raw <;> simp [skip]
 
-/-- A skipped restart stamp anchors the next increasing timestamp to
-the preceding continuous time, even if the sampling interval changes. -/
+/-- A skipped restart copy anchors the next increasing raw step to
+the last report step, even if the sampling interval changes. -/
 theorem positive_delta (c : Clock) (t u : Int) (later : t < u) :
     let d := advance (skip c (some t)) (some u)
     d.time = c.time + (u - t) ∧ d.cadence = u - t ∧ d.offset = c.time - t ∧
@@ -539,7 +569,7 @@ def retain (prev : Snapshot) : List Snapshot → List Snapshot
     if duplicate prev f then retain f rest else f :: retain f rest
 
 /-- A changed cell, ID declaration, ID-species-position multiset,
-or forward raw time forces retention, even at a file boundary. -/
+or advancing raw step forces retention, even at a file boundary. -/
 theorem keep_changed_or_later (a b : Snapshot) (rest : List Snapshot)
     (different : a.hasIds ≠ b.hasIds ∨ ¬a.atoms.Perm b.atoms ∨ a.cell ≠ b.cell ∨
       ∃ t u, a.stamp = some t ∧ b.stamp = some u ∧ t < u) :
@@ -547,9 +577,9 @@ theorem keep_changed_or_later (a b : Snapshot) (rest : List Snapshot)
   have keep : ¬duplicate a b = true := by
     intro copy
     obtain ⟨ids,perm,cell,stamp⟩ := (duplicate_iff a b).mp copy
-    rcases different with changed | rows | box | ⟨t,u,ht,hu,later⟩
+    rcases different with changed | atomsChanged | box | ⟨t,u,ht,hu,later⟩
     · exact changed ids
-    · exact rows perm
+    · exact atomsChanged perm
     · exact box cell
     · rw [ht, hu] at stamp
       exact Int.not_le.mpr later stamp
@@ -600,8 +630,8 @@ def timeline : List Snapshot → List Entry
     let t := f.stamp.getD 0
     ((f,0),t) :: scan ⟨t,0,0,1⟩ f rest
 
-/-- Logical frame numbers start at zero and advance once per retained
-snapshot. Continuous times strictly increase across any number of joins. -/
+/-- Frame indices start at zero and advance once per retained snapshot.
+Report steps increase strictly across any number of file joins. -/
 theorem timeline_spec (frames : List Snapshot) :
     (timeline frames).map Prod.fst = (retained frames).zipIdx ∧
     ((timeline frames).map Prod.snd).Pairwise (· < ·) := by
@@ -611,7 +641,7 @@ theorem timeline_spec (frames : List Snapshot) :
     obtain ⟨indices, times⟩ := scan_spec ⟨f.stamp.getD 0,0,0,1⟩ f rest
     exact ⟨congrArg (List.cons (f,0)) indices, times⟩
 
-/-- Any predicate on logical indices (including a range or stride)
+/-- Any predicate on frame indices (including a range or stride)
 selects exactly what it would select after removing the duplicates. -/
 theorem select (frames : List Snapshot) (want : Nat → Bool) :
     ((timeline frames).filter fun r => want r.1.2).map Prod.fst =
@@ -620,7 +650,7 @@ theorem select (frames : List Snapshot) (want : Nat → Bool) :
   rfl
 
 /-- Each matching restart pair removes exactly one frame. Advancing
-timestamps and mismatched geometries contribute zero removals. -/
+raw steps and mismatched geometries contribute zero removals. -/
 theorem frame_count (frames : List Snapshot) :
     (timeline frames).length +
       (frames.zip frames.tail).countP (fun p => duplicate p.1 p.2) = frames.length := by
@@ -652,10 +682,10 @@ example :
 
 end Restart
 
-/-! The clean count measures the largest vertex-biconnected block
-containing a detected hexagon. The full count includes its entire
-connected component in the undirected carbon graph. The decomposition
-may also include two-vertex bridges. -/
+/-! The clean nanotube size counts atoms in the largest vertex-biconnected
+block containing a detected hexagon. The total nanotube size counts the
+entire connected carbon component containing that block. The decomposition
+can also include two-vertex bridges. -/
 
 namespace Tube
 
@@ -783,7 +813,8 @@ theorem single_attachment {g : Adj} (sym : Symmetric g) {B : List Nat} (hb : Blo
   have live : y ≠ cut := fun eq => outside (eq ▸ hy)
   exact tube ((hb.connected cut pendant no y mem live x hx other).mp hy)
 
-/-! Full carbon component of the selected clean block. -/
+/-! Follow all carbon bonds from the selected block to obtain the total
+nanotube size. -/
 
 /-- Follow any number of C–C bonds, including bonds outside the mesh. -/
 inductive Reach (g : Adj) (seed : Nat) : Nat → Prop where
@@ -855,8 +886,8 @@ theorem Component.perm {g : Adj} (sym : Symmetric g) {B B' C C' : List Nat}
   exact (List.perm_ext_iff_of_nodup d d').mpr
     (fun x => (m seed h x).trans (m' seed (p.subset h) x).symm)
 
-/-- The difference between the two sizes counts precisely the additional
-connected atoms, including any chains that lead out of the block. -/
+/-- Total minus clean nanotube size counts attached carbons, including
+every atom in a chain that extends from the clean block. -/
 theorem Component.difference {g : Adj} (sym : Symmetric g) {B C : List Nat}
     (block : Block g B) (c : Component g B C) :
     B ⊆ C ∧ B.length ≤ C.length ∧
@@ -877,7 +908,7 @@ def largest (blocks : List (List Nat)) :=
 
 /-- The scan is zero with no qualifying block. Otherwise the result
 is the size of one of them, and no other one is larger. -/
-private theorem scan_max (blocks : List (List Nat)) :
+private theorem largest_size (blocks : List (List Nat)) :
     (∀ c ∈ blocks, c.length ≤ largest blocks) ∧
     ((blocks = [] ∧ largest blocks = 0) ∨
       ∃ c ∈ blocks, largest blocks = c.length) := by
@@ -904,7 +935,7 @@ private theorem scan_max (blocks : List (List Nat)) :
       · omega
       · exact ⟨a, by simp [ha], by omega⟩
 
-private theorem covered_face {g : Adj} {blocks : List (List Nat)} (dec : Decomposition g blocks)
+private theorem covered_hexagon {g : Adj} {blocks : List (List Nat)} (dec : Decomposition g blocks)
     {flag : List Nat → Bool} (correct : ∀ B ∈ blocks, flag B = true ↔ Marked g B)
     {C : List Nat} (hc : Block g C) (face : HasFace g C) :
     ∃ B ∈ blocks.filter flag, B.Perm C := by
@@ -922,27 +953,27 @@ theorem largest_block {g : Adj} {blocks : List (List Nat)} (dec : Decomposition 
     (∀ C, Block g C → HasFace g C → C.length ≤ n) ∧
     ((n = 0 ∧ ¬∃ C, Block g C ∧ HasFace g C) ∨
       ∃ B ∈ blocks, Block g B ∧ HasFace g B ∧ n = B.length) := by
-  have scan := scan_max (blocks.filter flag)
+  have scan := largest_size (blocks.filter flag)
   constructor
   · intro C hc face
-    obtain ⟨B,hb,order⟩ := covered_face dec correct hc face
+    obtain ⟨B,hb,order⟩ := covered_hexagon dec correct hc face
     exact order.length_eq ▸ scan.1 B hb
   · rcases scan.2 with ⟨empty,h⟩ | ⟨B,mem,h⟩
     · left
       refine ⟨h, ?_⟩
       rintro ⟨C,hc,face⟩
-      obtain ⟨B,hb,_⟩ := covered_face dec correct hc face
+      obtain ⟨B,hb,_⟩ := covered_hexagon dec correct hc face
       simp [empty] at hb
     · obtain ⟨hb,mark⟩ := List.mem_filter.mp mem
       have block := dec.sound B hb
       exact .inr ⟨B,hb,block,(marked_iff block).mp ((correct B hb).mp mark),h⟩
 
-/-- The two columns in output order. First determine the maximum clean
-size, then consider full components of just the blocks attaining it. -/
+/-- Return total and clean nanotube sizes in report order. Choose the
+largest clean block first, breaking ties by total nanotube size. -/
 def sizes (candidates : List (List Nat)) (component : List Nat → List Nat) : Nat × Nat :=
-  let clean := largest candidates
-  let tied := candidates.filter fun B => B.length == clean
-  (largest (tied.map component), clean)
+  let cleanSize := largest candidates
+  let tied := candidates.filter fun B => B.length == cleanSize
+  (largest (tied.map component), cleanSize)
 
 /-- With no detected hexagon there is no seed for either count. -/
 theorem no_hexagons {g : Adj} {blocks : List (List Nat)} {flag : List Nat → Bool}
@@ -957,42 +988,42 @@ theorem no_hexagons {g : Adj} {blocks : List (List Nat)} {flag : List Nat → Bo
   rw [empty]
   rfl
 
-/-- Assuming correct block and witness data plus exhausted traversals,
-the chosen sizes come from the same block and component. Any competing
-backbone is smaller, or ties on clean size and has no larger component. -/
+/-- Given correct block and witness data and complete traversals, both
+nanotube sizes come from the same block and component. Among blocks tied
+for the largest clean size, the analyzer chooses one of maximum total size. -/
 theorem sizes_spec {g : Adj} (sym : Symmetric g) {blocks : List (List Nat)}
     (dec : Decomposition g blocks) {flag : List Nat → Bool}
     (correct : ∀ B ∈ blocks, flag B = true ↔ Marked g B)
     (component : List Nat → List Nat)
     (traversed : ∀ B ∈ blocks.filter flag, B.length = largest (blocks.filter flag) →
       Component g B (component B)) :
-    let (full,clean) := sizes (blocks.filter flag) component
+    let (totalSize,cleanSize) := sizes (blocks.filter flag) component
     (∀ B C, Block g B → HasFace g B → Component g B C →
-      B.length < clean ∨ (B.length = clean ∧ C.length ≤ full)) ∧
-    ((full = 0 ∧ clean = 0 ∧ ¬∃ B, Block g B ∧ HasFace g B) ∨
-      ∃ B C, Block g B ∧ HasFace g B ∧ Component g B C ∧ clean = B.length ∧ full = C.length ∧
-        B ⊆ C ∧ clean ≤ full ∧ full - clean = (C.filter fun x => !B.contains x).length) := by
+      B.length < cleanSize ∨ (B.length = cleanSize ∧ C.length ≤ totalSize)) ∧
+    ((totalSize = 0 ∧ cleanSize = 0 ∧ ¬∃ B, Block g B ∧ HasFace g B) ∨
+      ∃ B C, Block g B ∧ HasFace g B ∧ Component g B C ∧ cleanSize = B.length ∧ totalSize = C.length ∧
+        B ⊆ C ∧ cleanSize ≤ totalSize ∧ totalSize - cleanSize = (C.filter fun x => !B.contains x).length) := by
   let candidates := blocks.filter flag
-  let clean := largest candidates
-  let tied := candidates.filter fun B => B.length == clean
+  let cleanSize := largest candidates
+  let tied := candidates.filter fun B => B.length == cleanSize
   have best := largest_block dec flag correct
-  have scan := scan_max (tied.map component)
+  have scan := largest_size (tied.map component)
   constructor
   · intro B C block face comp
-    have le : B.length ≤ clean := best.1 B block face
+    have le : B.length ≤ cleanSize := best.1 B block face
     rcases Nat.lt_or_eq_of_le le with smaller | equal
     · exact .inl smaller
-    obtain ⟨D,mem,order⟩ := covered_face dec correct block face
+    obtain ⟨D,mem,order⟩ := covered_hexagon dec correct block face
     have maxD := order.length_eq.trans equal
     have tiedD : D ∈ tied := List.mem_filter.mpr ⟨mem,beq_iff_eq.mpr maxD⟩
     have hd := dec.sound D (List.mem_filter.mp mem).1
     have same := (traversed D mem maxD).perm sym hd block order comp
     exact .inr ⟨equal, same.length_eq ▸ scan.1 _ (List.mem_map.mpr ⟨D,tiedD,rfl⟩)⟩
-  · rcases scan.2 with ⟨empty,zero⟩ | ⟨C,mem,full⟩
+  · rcases scan.2 with ⟨empty,zero⟩ | ⟨C,mem,totalSize⟩
     · left
       rcases best.2 with none | ⟨B,_,block,face,equal⟩
       · exact ⟨zero,none⟩
-      obtain ⟨D,mem,order⟩ := covered_face dec correct block face
+      obtain ⟨D,mem,order⟩ := covered_hexagon dec correct block face
       have tiedD : D ∈ tied :=
         List.mem_filter.mpr ⟨mem,beq_iff_eq.mpr (order.length_eq.trans equal.symm)⟩
       have present : component D ∈ tied.map component := List.mem_map.mpr ⟨D,tiedD,rfl⟩
@@ -1002,12 +1033,12 @@ theorem sizes_spec {g : Adj} (sym : Symmetric g) {blocks : List (List Nat)}
       obtain ⟨hb,mark⟩ := List.mem_filter.mp mem
       have block := dec.sound B hb
       have face := (marked_iff block).mp ((correct B hb).mp mark)
-      have equal : clean = B.length := (beq_iff_eq.mp tie).symm
+      have equal : cleanSize = B.length := (beq_iff_eq.mp tie).symm
       have comp := traversed B mem equal.symm
-      refine .inr ⟨B,component B,block,face,comp,equal,full,?_⟩
-      change B ⊆ component B ∧ clean ≤ largest (tied.map component) ∧
-        largest (tied.map component) - clean = _
-      rw [equal,full]
+      refine .inr ⟨B,component B,block,face,comp,equal,totalSize,?_⟩
+      change B ⊆ component B ∧ cleanSize ≤ largest (tied.map component) ∧
+        largest (tied.map component) - cleanSize = _
+      rw [equal,totalSize]
       exact comp.difference sym block
 
 end Tube

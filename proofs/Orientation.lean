@@ -1,10 +1,11 @@
 import Std
 
 /-!
-The orientation score uses a directed boundary bond a → b, its incident
-hexagon's center h, and a common rim center o. We take these points as
-inputs and work in exact arithmetic over any commutative ring. These
-identities do not guarantee a nonzero score on an arbitrary surface.
+For each directed boundary bond A → B, H is the center of the owning
+hexagon and O is the centroid of the loop atoms. The analyzer follows
+the loop with the wall on the right when viewed from outside.
+The identities take A, B, H and O as inputs and use exact arithmetic
+over a commutative ring. On an arbitrary surface the sum can vanish.
 -/
 
 namespace SWCNT.Orientation
@@ -27,6 +28,7 @@ def dot (u v : V R) : R := u.x*v.x + u.y*v.y + u.z*v.z
 def det (u v w : V R) : R :=
   (u.y*v.z - u.z*v.y)*w.x + (u.z*v.x - u.x*v.z)*w.y + (u.x*v.y - u.y*v.x)*w.z
 
+/-- Orientation contribution t_AB = [(B−A) × (H−A)] · (A−O). -/
 def score (o : V R) (s : Segment R) : R :=
   det (sub s.b s.a) (sub s.h s.a) (sub s.a o)
 
@@ -67,6 +69,7 @@ theorem proper (o i j k : V R) (s : Segment R) (h : det i j k = 1) :
   rw [score_transform, h]
   grind
 
+/-- Orientation score T is the sum of t_AB over the boundary bonds. -/
 def total (o : V R) (ss : List (Segment R)) : R := (ss.map (score o)).sum
 
 theorem transform_total (o i j k t : V R) (ss : List (Segment R)) :

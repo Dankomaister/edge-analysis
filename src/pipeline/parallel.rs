@@ -1,4 +1,4 @@
-//! Prefetch file blocks, analyze complete frames and emit rows in file order.
+//! Prefetch file blocks, analyze complete frames and emit reports in file order.
 //! At most two batches per worker are in flight, even if an early batch stalls.
 use super::{Observation, Series, Stats, Worker};
 use crate::cli::Options;
@@ -60,24 +60,24 @@ struct Splitter {
 }
 
 // Count complete groups of bytes with a small reduction the compiler can
-// vectorize. Only the group containing the last row needs a bytewise scan.
-fn skip_lines(bytes: &[u8], mut rows: usize) -> Option<usize> {
-    if rows == 0 {
+// vectorize. Only the group containing the last line needs a bytewise scan.
+fn skip_lines(bytes: &[u8], mut remaining: usize) -> Option<usize> {
+    if remaining == 0 {
         return Some(0);
     }
     let mut offset = 0;
     for block in bytes.as_chunks::<128>().0 {
         let count = block.iter().map(|&x| u8::from(x == b'\n')).sum::<u8>() as usize;
-        if count >= rows {
+        if count >= remaining {
             break;
         }
-        rows -= count;
+        remaining -= count;
         offset += block.len();
     }
     for (i, &x) in bytes[offset..].iter().enumerate() {
         if x == b'\n' {
-            rows -= 1;
-            if rows == 0 {
+            remaining -= 1;
+            if remaining == 0 {
                 return Some(offset + i + 1);
             }
         }
@@ -91,8 +91,8 @@ fn line(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
 }
 
 impl Splitter {
-    // Locate boundaries using the declared row count. The worker's regular
-    // Frames parser validates headers and decodes the selected snapshots.
+    // Locate boundaries using the declared atom count. The worker's regular
+    // Frames parser validates headers and atom records, including skipped frames.
     fn split(&mut self, bytes: &[u8], duplicates: &mut Vec<usize>) -> usize {
         let mut rest = bytes;
         let mut previous = None;
@@ -131,14 +131,14 @@ impl Splitter {
                 break;
             };
             let record = &rest[..rest.len() - body.len() + len];
-            let physical = self.timeline.source_count();
+            let source_index = self.timeline.source_count();
             let scanned = std::str::from_utf8(timestamp).ok().and_then(|s| {
                 self.timeline
-                    .scan_record(format, s, physical == self.file_start, previous, record)
+                    .scan_record(format, s, source_index == self.file_start, previous, record)
                     .ok()
             });
             match scanned {
-                Some(true) => duplicates.push(physical),
+                Some(true) => duplicates.push(source_index),
                 Some(false) => {}
                 None => {
                     // The worker reports malformed input with absolute line numbers.
@@ -183,7 +183,7 @@ impl Splitter {
                 input = std::mem::take(&mut self.tail);
             }
             if eof && input.len() > start && !input.ends_with(b"\n") {
-                // Include an unterminated last row in the same restart scan.
+                // Include an unterminated last line in the same restart scan.
                 input.push(b'\n');
             }
             let end = start + self.split(&input[start..], &mut batch.duplicates);
@@ -325,7 +325,7 @@ pub(super) fn run(
                 return Err(error.into());
             }
             stats.merge(std::mem::take(&mut batch.stats));
-            // Merge only in trajectory order. A lifetime can cross any
+            // Merge only in trajectory order. A closed period can cross any
             // number of worker, block or input-file boundaries.
             for item in batch.observations.drain(..) {
                 series.observe(item)?;

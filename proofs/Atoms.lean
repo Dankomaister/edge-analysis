@@ -1,31 +1,37 @@
 import Rim
+import Lean.Elab.Command
 
 /-!
-Recovering the ordered mesh degrees at the rim from its lattice labels.
-The cut is the first atom of a run. Edges not owned by a hexagonal face
-do not contribute to mesh degree.
+Recover the mesh degree at each rim atom from the edge configuration.
+Each run starts at an inner atom. The cut is at the start of a run.
+Mesh degree counts only bonds belonging to at least one hexagon.
 -/
 
 namespace SWCNT.Atoms
 
 open SWCNT.Rim
 
+/-- Each run has one to five exposed sides. The fifth side identifies
+a dangling hexagon, which the edge report treats separately. -/
 def Legal (ks : List Nat) : Prop := ∀ k ∈ ks, 1 ≤ k ∧ k ≤ 5
 
+/-- Consecutive lattice vector labels give kⱼ = (sⱼ₊₁ − sⱼ + 2) mod 6. -/
 def runLength (i j : Label) : Nat := (j.val + 8 - i.val) % 6
 
-/-- Pair each label with its successor and pair the last with z. -/
+/-- Pair each lattice vector label with its successor, using z for the last. -/
 def decodeTo (z : Label) : Edge → List Nat
   | [] => []
   | i :: s => runLength i (s.headD z) :: decodeTo z s
 
 def decode (s : Edge) : List Nat := decodeTo (s.headD 0) s
 
+/-- A run of k exposed bonds starts with one inner atom of mesh degree 3
+followed by k−1 outer atoms of mesh degree 2. -/
 def block (k : Nat) : List Nat := 3 :: List.replicate (k-1) 2
 
 def degrees (ks : List Nat) : List Nat := ks.flatMap block
 
-def wordDegrees (s : Edge) : List Nat := degrees (decode s)
+def rimDegrees (s : Edge) : List Nat := degrees (decode s)
 
 theorem mem_degrees {ks : List Nat} {d : Nat} (h : d ∈ degrees ks) : d = 2 ∨ d = 3 := by
   obtain ⟨k, _, hd⟩ := List.mem_flatMap.mp h
@@ -55,8 +61,8 @@ theorem degree_counts (ks : List Nat) (hl : Legal ks) (hb : ks.sum = 2 * ks.leng
   have := degree_totals ks hl
   omega
 
-/-- The nonnegative subtraction in Rust inverts the modular direction
-update over the range of possible exposed runs. -/
+/-- The analyzer recovers the run length by reversing the turn
+between successive lattice vectors. -/
 theorem runLength_advance (i : Label) (k : Nat) (hk : k ≤ 5) :
     runLength i (advance i k) = k := by
   simp only [runLength, advance, Fin.val_ofNat]
@@ -64,7 +70,7 @@ theorem runLength_advance (i : Label) (k : Nat) (hk : k ≤ 5) :
 
 theorem advance_runLength : ∀ i j : Label, advance i (runLength i j) = j := by decide
 
-private theorem walk_head (i : Label) (ks : List Nat) :
+private theorem first_incoming_label (i : Label) (ks : List Nat) :
     (walk i ks).headD (finish i ks) = i := by
   cases ks <;> rfl
 
@@ -74,7 +80,7 @@ theorem decodeTo_walk (i : Label) (ks : List Nat) (hl : Legal ks) :
   | nil => rfl
   | cons k ks ih =>
     obtain ⟨hk, ht⟩ := List.forall_mem_cons.mp hl
-    rw [walk, finish, decodeTo, walk_head, runLength_advance _ _ hk.2, ih _ ht]
+    rw [walk, finish, decodeTo, first_incoming_label, runLength_advance _ _ hk.2, ih _ ht]
 
 /-- At the seam the next incoming label is the first incoming label,
 because a balanced walk has no net turn. -/
@@ -113,25 +119,24 @@ theorem decode_relabel (r : Label) (s : Edge) : decode (relabel r s) = decode s 
   | nil => rfl
   | cons i s => exact aux i (i :: s)
 
-theorem wordDegrees_walk (i r : Label) (ks : List Nat) (hl : Legal ks)
+theorem rimDegrees_walk (i r : Label) (ks : List Nat) (hl : Legal ks)
     (hb : ks.sum = 2 * ks.length) :
-    wordDegrees (relabel r (walk i ks)) = degrees ks := by
-  rw [wordDegrees, decode_relabel, decode_walk i ks hl hb]
+    rimDegrees (relabel r (walk i ks)) = degrees ks := by
+  rw [rimDegrees, decode_relabel, decode_walk i ks hl hb]
 
-/-- Cutting the word after the first group of runs moves exactly that
-group's atom blocks from the front to the back. The two cuts may use
-different initial labels. -/
+/-- Moving the cut past several runs moves their atoms to the end of
+the circuit. The two cuts may use different initial lattice vector labels. -/
 theorem cut_degrees (i j : Label) (xs ys : List Nat) (hl : Legal (xs ++ ys))
     (hb : (xs ++ ys).sum = 2 * (xs ++ ys).length) :
-    wordDegrees (walk i (xs ++ ys)) = degrees xs ++ degrees ys ∧
-    wordDegrees (walk j (ys ++ xs)) = degrees ys ++ degrees xs := by
+    rimDegrees (walk i (xs ++ ys)) = degrees xs ++ degrees ys ∧
+    rimDegrees (walk j (ys ++ xs)) = degrees ys ++ degrees xs := by
   have hl' : Legal (ys ++ xs) := by
     intro k hk
     exact hl k (List.mem_append.mpr (List.mem_append.mp hk).symm)
   have hb' : (ys ++ xs).sum = 2 * (ys ++ xs).length := by
     simp only [List.sum_append, List.length_append] at hb ⊢
     omega
-  simp only [wordDegrees, decode_walk i _ hl hb, decode_walk j _ hl' hb', degrees,
+  simp only [rimDegrees, decode_walk i _ hl hb, decode_walk j _ hl' hb', degrees,
     List.flatMap_append, and_self]
 
 /-- Two incident bonds are exposed. A possible third mesh bond must be
@@ -164,8 +169,8 @@ theorem degree_at (xs ys : List Nat) (k offset : Nat)
   simp only [block, List.getElem_cons]
   split <;> simp_all only [List.getElem_replicate]
 
-/-- For finite labels, the zero-residue rejection in Rust suffices to
-enforce the full range of exposed-side counts. -/
+/-- Decoding gives a residue modulo six. Excluding zero leaves exactly
+the possible run lengths 1 through 5. -/
 theorem legal_decode (s : Edge) : Legal (decode s) ↔ 0 ∉ decode s := by
   have bound (z : Label) (t : Edge) : ∀ k ∈ decodeTo z t, k ≤ 5 := by
     induction t with
@@ -210,8 +215,8 @@ theorem decode_index (s : Edge) (j : Nat) (hj : j < s.length) :
       List.getElem?_eq_getElem (show 0 < s.length by omega)]
 
 theorem length_test (s : Edge) (hl : Legal (decode s)) :
-    (wordDegrees s).length = 2 * s.length ↔ netTurn (decode s) = 0 := by
-  rw [wordDegrees, (degree_totals _ hl).1, balanced, decode_length]
+    (rimDegrees s).length = 2 * s.length ↔ netTurn (decode s) = 0 := by
+  rw [rimDegrees, (degree_totals _ hl).1, balanced, decode_length]
 
 private theorem decodeTo_append (z : Label) (a b : Edge) :
     decodeTo z (a ++ b) = decodeTo (b.headD z) a ++ decodeTo z b := by
@@ -242,26 +247,26 @@ theorem decode_rotate (s : Edge) (k : Nat) (hk : k ≤ s.length) :
   rw [List.take_append_drop, List.length_take, Nat.min_eq_left hk] at h
   exact h
 
-theorem wordDegrees_rotate (s : Edge) (k : Nat) (hk : k ≤ s.length) (hl : Legal (decode s)) :
+theorem rimDegrees_rotate (s : Edge) (k : Nat) (hk : k ≤ s.length) (hl : Legal (decode s)) :
     let offset := ((decode s).take k).sum
-    wordDegrees (rotate s k) = (wordDegrees s).drop offset ++ (wordDegrees s).take offset := by
+    rimDegrees (rotate s k) = (rimDegrees s).drop offset ++ (rimDegrees s).take offset := by
   have legal : Legal ((decode s).take k) := fun i hi => hl i (List.mem_of_mem_take hi)
-  have he : wordDegrees s = degrees ((decode s).take k) ++ degrees ((decode s).drop k) := by
-    rw [wordDegrees, degrees, degrees, degrees, ← List.flatMap_append, List.take_append_drop]
+  have he : rimDegrees s = degrees ((decode s).take k) ++ degrees ((decode s).drop k) := by
+    rw [rimDegrees, degrees, degrees, degrees, ← List.flatMap_append, List.take_append_drop]
   dsimp only
-  rw [he, ← (degree_totals _ legal).1, List.drop_left, List.take_left, wordDegrees,
+  rw [he, ← (degree_totals _ legal).1, List.drop_left, List.take_left, rimDegrees,
     decode_rotate s k hk]
   exact List.flatMap_append
 
-/-- The two offsets used by the tracer agree with decoding the canonical
-word. A cut at step k moves k runs and the sum of their lengths in atoms. -/
+/-- The analyzer shifts lattice vector labels and rim atoms together.
+A canonical cut at step k moves k runs and the sum of their lengths in atoms. -/
 theorem canonical_trace (i : Label) (ks : List Nat) (hl : Legal ks)
     (hb : ks.sum = 2 * ks.length) (hn : chiral (walk i ks) ≠ (0, 0)) :
     ∃ (r : Label) (k : Nat),
       let s := relabel r (walk i ks)
       sector (chiral (canonical s)) ∧ k < ks.length ∧ canonical s = rotate s k ∧
       decode (canonical s) = ks.drop k ++ ks.take k ∧
-      wordDegrees (canonical s) =
+      rimDegrees (canonical s) =
         (degrees ks).drop (ks.take k).sum ++ (degrees ks).take (ks.take k).sum := by
   obtain ⟨r, hr, _⟩ := unique_normalization _ hn
   let s := relabel r (walk i ks)
@@ -271,16 +276,15 @@ theorem canonical_trace (i : Label) (ks : List Nat) (hl : Legal ks)
   obtain ⟨k, hk, he⟩ := (shift_canonical s).exists_rotate (by omega)
   refine ⟨r, k, (shift_canonical s).chiral_eq ▸ hr, by omega, he, ?_, ?_⟩
   · rw [he, decode_rotate s k (Nat.le_of_lt hk), hd]
-  · have h := wordDegrees_rotate s k (Nat.le_of_lt hk) (by rwa [hd])
+  · have h := rimDegrees_rotate s k (Nat.le_of_lt hk) (by rwa [hd])
     rw [he]
-    simpa only [wordDegrees, hd] using h
+    simpa only [rimDegrees, hd] using h
 
-/-- For a word with nonzero chiral vector, the remaining checks in
-atom_sites characterize precisely the words of legal balanced runs.
-This statement concerns the encoding, without claiming physical
-realizability of every such word as a carbon structure. -/
+/-- The run length and atom count tests characterize edge configurations
+built from legal runs with zero total turn. A nanotube also requires
+a nonzero chiral vector. Physical realizability is a separate question. -/
 theorem valid_iff (s : Edge) :
-    (0 ∉ decode s ∧ (wordDegrees s).length = 2 * s.length) ↔
+    (0 ∉ decode s ∧ (rimDegrees s).length = 2 * s.length) ↔
       ∃ i ks, Legal ks ∧ ks.sum = 2 * ks.length ∧ walk i ks = s := by
   constructor
   · intro h
@@ -288,13 +292,20 @@ theorem valid_iff (s : Edge) :
     have hb := (balanced _).mp ((length_test s hl).mp h.2)
     exact ⟨s.headD 0, decode s, hl, hb, walk_decode s⟩
   · rintro ⟨i, ks, hl, hb, rfl⟩
-    rw [← legal_decode, wordDegrees, decode_walk i ks hl hb, walk_length]
+    rw [← legal_decode, rimDegrees, decode_walk i ks hl hb, walk_length]
     exact ⟨hl, (degree_counts ks hl hb).1⟩
 
--- The first circuit in the illustrated guide, including the last-to-first turn.
+-- Frame 0 of the guide, including the turn across the canonical cut.
 example : decode [0,0,0,1,1,0,0,0,1,1,0,0,1,1,1,1] =
     [2,2,3,2,1,2,2,3,2,1,2,3,2,2,2,1] := by decide
-example : wordDegrees [0,1,0,1] = [3,2,2,3,3,2,2,3] := by decide
-example : wordDegrees [0,0,0] = [3,2,3,2,3,2] := by decide
+example : rimDegrees [0,1,0,1] = [3,2,2,3,3,2,2,3] := by decide
+example : rimDegrees [0,0,0] = [3,2,3,2,3,2] := by decide
+
+-- Name aliases keep earlier rewrite and simplification proofs working.
+run_cmd Lean.modifyEnv fun env =>
+  env
+    |> fun e => Lean.addAlias e `SWCNT.Atoms.wordDegrees ``rimDegrees
+    |> fun e => Lean.addAlias e `SWCNT.Atoms.wordDegrees_walk ``rimDegrees_walk
+    |> fun e => Lean.addAlias e `SWCNT.Atoms.wordDegrees_rotate ``rimDegrees_rotate
 
 end SWCNT.Atoms

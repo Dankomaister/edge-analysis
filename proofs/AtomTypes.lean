@@ -1,9 +1,10 @@
 import Atoms
 
 /-!
-Outer edge atoms (degree 2) receive labels from their maximal equal-degree
-groups. Inner edge atoms (degree 3) retain their motif with no atom label.
-Motifs.lean constructs the groups, including those crossing the first atom.
+Each motif consists of consecutive rim atoms with the same mesh degree.
+Outer atoms (degree 2) receive an atom label. Inner atoms (degree 3) retain
+their motif without an atom label. Motifs.lean constructs the maximal
+groups, including those that cross the canonical cut.
 -/
 
 namespace SWCNT.Atoms
@@ -38,9 +39,9 @@ inductive Kind where
 
 open Kind
 
-/-- The nonempty twofold groups of sizes one, two and three give Z, A
-and H respectively. Longer twofold groups receive the explicit label
-other. A threefold atom has no label, regardless of group size. -/
+/-- An outer motif of size one, two or three gives a zigzag site (Z),
+an armchair pair (A) or a protruding hexagon (H). Longer outer motifs
+receive the diagnostic label other. Inner atoms have no atom label. -/
 def classify (degree n : Nat) : Option Kind :=
   if degree = 2 then
     match n with
@@ -68,11 +69,11 @@ theorem label_iff (d n : Nat) (hn : 0 < n) : (classify d n).isSome ↔ d = 2 := 
 
 /-- The basis can rotate without changing the indexed degrees or groups. -/
 theorem relabel_degrees (r : Label) (s : Edge) :
-    wordDegrees (relabel r s) = wordDegrees s := by
-  rw [wordDegrees, decode_relabel, wordDegrees]
+    rimDegrees (relabel r s) = rimDegrees s := by
+  rw [rimDegrees, decode_relabel, rimDegrees]
 
-/-- Count d--d bonds by their starting position, with z after the list.
-The last run closes onto the first degree-3 vertex. -/
+/-- Count bonds between atoms of mesh degree d, with z following the list.
+The final run closes onto the first inner atom. -/
 def pairsTo (d z : Nat) : List Nat → Nat
   | [] => 0
   | x :: xs => (if x = d ∧ xs.headD z = d then 1 else 0) + pairsTo d z xs
@@ -88,8 +89,8 @@ private theorem pairs_append (d z : Nat) (xs ys : List Nat) :
     have head : (xs ++ ys).headD z = xs.headD (ys.headD z) := by cases xs <;> rfl
     rw [List.cons_append, pairsTo, head, ih, pairsTo, Nat.add_assoc]
 
-/-- Per run there are k-2 adjacent pairs of twos (saturating at zero).
-A pair of threes occurs exactly when that run has a single side. -/
+/-- A run of k exposed sides contains max(0, k−2) bonds between outer
+atoms. A bond between inner atoms occurs precisely when k = 1. -/
 theorem block_pairs (k : Nat) (hk : 1 ≤ k ∧ k ≤ 5) :
     pairsTo 2 3 (block k) = k - 2 ∧
     pairsTo 3 3 (block k) = (if k = 1 then 1 else 0) := by
@@ -114,10 +115,10 @@ theorem pair_formula (ks : List Nat) (hl : Legal ks) :
     simp only [List.map_cons, List.sum_cons, List.count_cons, beq_iff_eq, List.length_cons]
     split <;> split at h <;> omega
 
-/-- This equality counts 2--2 and 3--3 bonds. Two bonds can share an
-endpoint within a single motif, so atom and motif totals can differ. -/
+/-- A balanced rim has as many bonds between outer atoms as between
+inner atoms. Two bonds can share an atom within a single motif. -/
 theorem equal_pairs (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0) :
-    pairs 2 (wordDegrees s) = pairs 3 (wordDegrees s) := by
+    pairs 2 (rimDegrees s) = pairs 3 (rimDegrees s) := by
   have h := (pair_formula (decode s) hl).2.2
   rw [(Rim.balanced _).mp hb] at h
   exact Nat.add_right_cancel h

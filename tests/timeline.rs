@@ -30,9 +30,9 @@ fn continuous_time_keeps_raw_intervals_and_observes_skipped_frames() {
 
 #[test]
 fn restart_requires_exact_species_positions_and_periodic_cell() {
-    // The restart reorders identical rows and changes auxiliary data.
+    // The restart changes atom order and auxiliary data but preserves geometry.
     // The separate changed frames test multiplicity, Fe motion, species,
-    // a new period and an identical snapshot at a later timestep.
+    // a new period and an identical snapshot at a later raw step.
     let mut input = String::new();
     for (time, width, atoms) in [
         (900, 20, "C 1 0 0 1\nC 1 0 0 2\nFe 3 0 0 3"),
@@ -76,16 +76,16 @@ fn missing_timestamps_only_allow_removal_at_a_file_join() {
 }
 
 #[test]
-fn restart_copies_preserve_the_atom_id_at_each_position() {
+fn restart_copies_preserve_the_atom_id_at_each_cartesian_position() {
     let mut input = String::new();
-    for (time, rows) in [
+    for (time, atoms) in [
         (10, "C 0 0 0 7\nC 1 0 0 8"),
         (0, "C 1 0 0 8\nC 0 0 0 7"), // same IDs, reordered
         (0, "C 1 0 0 7\nC 0 0 0 8"), // IDs swapped between positions
         (0, "C 1 0 0 7\nC 0 0 0 9"), // replacement at the same position
     ] {
         input.push_str(&format!(
-            "2\ntimestep={time} Properties=species:S:1:pos:R:3:id:I:1\n{rows}\n"
+            "2\ntimestep={time} Properties=species:S:1:pos:R:3:id:I:1\n{atoms}\n"
         ));
     }
     input.push_str("2\ntimestep=0\nC 1 0 0\nC 0 0 0\n");

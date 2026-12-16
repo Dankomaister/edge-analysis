@@ -1,4 +1,4 @@
-//! Reconstruct the perimeter atoms of a cyclic edge word on the unrolled wall.
+//! Reconstruct the ideal rim markers on the unrolled sheet from the edge configuration.
 use edge_analysis::{Rim, TubeAtom, lattice::Edge};
 use std::f64::consts::{FRAC_PI_3, TAU};
 
@@ -8,9 +8,9 @@ pub(super) struct Path<'a> {
 }
 
 // Rotate the chiral vector onto the sheet's x-axis. A negative winding
-// rotates the entire path by pi, preserving the handedness of the word.
-fn directions(edge: &Edge, width: f64, winding: f64) -> [[f64; 2]; 6] {
-    let (unit_width, _, angle) = edge.geometry(1.).expect("nonzero rim translation");
+// rotates the entire path by pi, preserving its handedness.
+fn lattice_vectors(edge: &Edge, width: f64, winding: f64) -> [[f64; 2]; 6] {
+    let (unit_width, _, angle) = edge.geometry(1.).expect("nonzero chiral vector");
     let bond_length = width / unit_width;
     let step = winding * 3_f64.sqrt() * bond_length;
     std::array::from_fn(|i| {
@@ -19,11 +19,11 @@ fn directions(edge: &Edge, width: f64, winding: f64) -> [[f64; 2]; 6] {
     })
 }
 
-// Each incoming step enters the hexagon owning the next k exposed bonds.
+// The incoming lattice vector points to the hexagon owning the next k exposed sides.
 // Trace their starting vertices in order. The endpoint of the last bond
 // is already the first atom of the next run, including at the seam.
-fn perimeter(edge: &Edge, runs: &[usize], width: f64, winding: f64) -> Vec<[f64; 2]> {
-    let steps = directions(edge, width, winding);
+fn ideal_rim_sites(edge: &Edge, runs: &[usize], width: f64, winding: f64) -> Vec<[f64; 2]> {
+    let steps = lattice_vectors(edge, width, winding);
     let mut sites = Vec::with_capacity(2 * runs.len());
     let (mut x, mut z) = (0., 0.);
     for (&label, &k) in edge.labels().iter().zip(runs) {
@@ -45,12 +45,14 @@ pub(super) fn reconstruct<'a>(rim: &'a Rim, tube: &[TubeAtom], width: f64) -> Op
     let Rim::Valid { edge, runs, atoms } = rim else {
         return None;
     };
-    // The analysis may include another component. The exported carbons
-    // are in increasing source-row order, independent of their atom IDs.
+    // The sheet contains only the selected tube. Its carbons stay in input
+    // order, so look up each rim atom by input position, even with explicit IDs.
     let observed = atoms
         .iter()
-        .map(|row| {
-            let i = tube.binary_search_by_key(row, |a| a.source_row).ok()?;
+        .map(|input_position| {
+            let i = tube
+                .binary_search_by_key(input_position, |a| a.source_row)
+                .ok()?;
             let [x, _, z] = tube[i].pos;
             Some([x, z])
         })
@@ -69,7 +71,7 @@ pub(super) fn reconstruct<'a>(rim: &'a Rim, tube: &[TubeAtom], width: f64) -> Op
 
     // Fit only a translation. Average x offsets on the circle so the
     // choice of periodic image at the seam does not affect the fit.
-    let mut sites = perimeter(edge, runs, width, winding);
+    let mut sites = ideal_rim_sites(edge, runs, width, winding);
     debug_assert_eq!(sites.len(), observed.len());
     let (mut sin, mut cos, mut dz) = (0., 0., 0.);
     for (&[u, v], &[x, z]) in observed.iter().zip(&sites) {
@@ -92,20 +94,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chiral_words_span_one_period_in_both_directions() {
+    fn lattice_vectors_span_one_sheet_period_in_both_directions() {
         let width = 34.351;
-        for word in [
+        for configuration in [
             "0010100111001101",
             "000012100011",
             "001105113201101045",
             "0111",
         ] {
-            let labels: Vec<_> = word.bytes().map(|b| b - b'0').collect();
+            let labels: Vec<_> = configuration.bytes().map(|b| b - b'0').collect();
             let edge = Edge::from_labels(&labels).unwrap();
             let (n, m) = edge.chirality();
             let length = width / ((n * n + n * m + m * m) as f64).sqrt();
             for sign in [-1., 1.] {
-                let steps = directions(&edge, width, sign);
+                let steps = lattice_vectors(&edge, width, sign);
                 let (mut x, mut z) = (0., 0.);
                 for &label in edge.labels() {
                     let [dx, dz] = steps[label as usize];
@@ -133,12 +135,17 @@ mod tests {
         // A zigzag rim translated by half a period. Perturb the inner
         // and outer sites in opposite directions around the true offset.
         let mut tube: Vec<_> = (1..=12)
-            .map(|row| {
-                let offset = if row % 2 == 0 { 0.1 } else { -0.1 };
-                let x = width / 2. + row as f64 * step / 2. + offset;
-                let z = 4. + if row % 2 == 0 { bond } else { bond / 2. } + offset;
+            .map(|input_position| {
+                let offset = if input_position % 2 == 0 { 0.1 } else { -0.1 };
+                let x = width / 2. + input_position as f64 * step / 2. + offset;
+                let z =
+                    4. + if input_position % 2 == 0 {
+                        bond
+                    } else {
+                        bond / 2.
+                    } + offset;
                 TubeAtom {
-                    source_row: row,
+                    source_row: input_position,
                     pos: [wrap(x), 0., z],
                     neighbors: [0; 4],
                 }

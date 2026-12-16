@@ -42,33 +42,35 @@ impl Atom {
     }
 }
 
-/// One snapshot. The timestep is the original value from the input file.
+/// One snapshot in input order.
 #[derive(Debug, Clone, Default)]
 pub struct Frame {
-    /// Raw simulation step, or None for an untimed XYZ snapshot.
+    /// Raw step from the input file, or `None` for an untimed XYZ snapshot.
     pub timestep: Option<i64>,
-    /// All species in file order. One-based row numbers refer to this array.
+    /// All atoms in file order. Input positions count from one across all species.
     pub atoms: Vec<Atom>,
-    /// Unique IDs in the same order as [Self::atoms], if declared in the file.
+    /// Explicit atom IDs in the same order as [Self::atoms], if declared.
     /// [Frames] validates these. When constructing a frame directly, supply
-    /// one distinct ID per atom or use `None` for one-based row identity.
+    /// one distinct ID per atom or use `None` to identify atoms by input position.
     pub atom_ids: Option<Vec<u64>>,
     /// Periodic box length per axis. None means a nonperiodic axis.
     pub cell: [Option<f64>; 3],
 }
 
 impl Frame {
-    /// Resolve a one-based atom row to its persistent ID. When IDs are
-    /// absent, use the row itself and assume stable order across frames.
+    /// Look up the atom ID at a one-based input position, counting all species.
+    /// Explicit IDs can follow atoms through changes in input order. Without
+    /// them the position itself serves as the ID, so tracking requires stable
+    /// atom order across frames.
     ///
     /// # Panics
     ///
-    /// Panics if the row is outside the frame.
-    pub fn atom_id(&self, row: usize) -> u64 {
-        assert!((1..=self.atoms.len()).contains(&row));
+    /// Panics if the input position is outside the frame.
+    pub fn atom_id(&self, input_position: usize) -> u64 {
+        assert!((1..=self.atoms.len()).contains(&input_position));
         self.atom_ids
             .as_ref()
-            .map_or(row as u64, |ids| ids[row - 1])
+            .map_or(input_position as u64, |ids| ids[input_position - 1])
     }
 }
 
@@ -157,7 +159,7 @@ impl<R: BufRead> Frames<R> {
         self
     }
 
-    /// Continuous time state, independent of the raw [Frame::timestep].
+    /// State of the continuous clock. The raw step in [Frame::timestep] is unchanged.
     pub fn timeline(&self) -> Timeline {
         self.timeline.clone()
     }

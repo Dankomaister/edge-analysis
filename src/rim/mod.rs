@@ -24,28 +24,31 @@ use trace::trace;
 pub use tube::TubeAtom;
 use tube::TubeSizes;
 
-/// Classification of one boundary loop.
+/// Classification of one candidate rim. Atom lists use one-based input
+/// positions in this frame, counting all species. Explicit atom IDs may differ.
 #[derive(Debug)]
 pub enum Rim {
-    /// An accepted oriented lattice circuit and the aligned physical boundary.
+    /// An accepted rim with an edge configuration and its matching atoms.
     Valid {
-        /// Canonical lattice word, with the original handedness.
+        /// Canonical edge configuration, preserving handedness.
         edge: Edge,
-        /// Exposed sides of each visited hexagon, aligned with incoming labels.
+        /// Exposed side count for each run, in the same order as [Edge::labels].
         runs: Vec<usize>,
-        /// One-based atom rows within this frame, in boundary order.
+        /// Input positions of the rim atoms in boundary order from the canonical cut.
         atoms: Vec<usize>,
     },
-    /// A nonhexagonal interface has no graphene edge word.
-    /// Each ring lists one-based atom rows once, in cyclic order.
+    /// A nonhexagonal interface ring disqualifies this rim. Its hexagons
+    /// may still give a provisional configuration in [Analysis::edge_report].
     InterfaceDefect {
-        /// Deduplicated cycles in order of increasing ring size, then row order.
+        /// Each distinct ring lists its atoms' input positions once in cyclic order.
+        /// Rings are sorted by size, then by the list of positions.
         rings: Vec<Vec<usize>>,
     },
-    /// An otherwise intact rim contains four consecutive outer atoms.
-    /// Each group lists their one-based input rows in boundary order.
+    /// A dangling hexagon has five consecutive exposed sides and four
+    /// outer atoms. One such run disqualifies the whole rim.
     FourOuter {
-        /// Groups aligned with the provisional oriented word.
+        /// Input positions of the four outer atoms on each dangling hexagon,
+        /// in boundary order from the cut of the provisional edge configuration.
         groups: Vec<[usize; 4]>,
     },
 }
@@ -53,32 +56,32 @@ pub enum Rim {
 /// Mesh and candidate rims for one input snapshot.
 #[derive(Debug)]
 pub struct Analysis {
-    // Diagnostic words for invalid mesh loops, never a valid assignment.
+    // Provisional edge configurations for rejected rims.
     provisional: Vec<(usize, Edge)>,
     tube: TubeSizes,
-    /// Number of chordless carbon six-cycles in the frame.
+    /// Number of hexagon faces (six-membered carbon rings without chords).
     pub hexagons: usize,
     /// Candidate loops in detection order. Use the zero-based index with [Self::edge_report].
     pub rims: Vec<Rim>,
-    // Number of distinct C–C bonds in at least one hexagon, indexed by
-    // zero-based atom position. Measured before the lattice word is built.
+    // Number of mesh bonds at each atom in input order. Measured before
+    // building the edge configuration.
     mesh_degrees: Vec<u8>,
     // C–C bonds in no hexagon, also used to test for interface rings.
     outside: Graph,
 }
 
 impl Analysis {
-    /// Number of carbons in the connected component of the tube backbone,
-    /// including every atom in attached chains and branches. Subtract
+    /// Total nanotube size counts every carbon connected to the backbone
+    /// by carbon–carbon bonds, including attached chains and branches. Subtract
     /// [Self::tube_size_clean] to count the attached carbons.
     /// Both sizes are zero if there is no detected hexagon.
     pub fn tube_size(&self) -> usize {
         self.tube.total
     }
 
-    /// Number of carbons in the largest vertex-biconnected block of the
-    /// C–C graph containing a detected hexagon. For equal backbone sizes,
-    /// the larger connected component supplies both counts.
+    /// Clean nanotube size counts the backbone, the largest carbon network
+    /// that contains a hexagon and stays connected after any one atom is removed.
+    /// For equal backbone sizes, the larger connected component supplies both counts.
     /// Fused cap and interface rings contribute their atoms. Branches
     /// attached by a single bond or through a single atom stay separate.
     pub fn tube_size_clean(&self) -> usize {
@@ -94,11 +97,11 @@ impl Analysis {
 ///
 /// The cutoff must be positive with a normal finite square and each periodic
 /// length must be finite and greater than twice the cutoff. All coordinates
-/// must be finite and a declared ID list must have one unique ID per atom.
+/// must be finite and a declared atom ID list must have one unique ID per atom.
 /// Returns a structural status for invalid input, more than four carbon
 /// neighbors, a component winding around the cell, a nonmanifold mesh or
 /// ambiguous orientation. An empty list of rims is a successful analysis
-/// with no qualifying perimeter.
+/// with no candidate rim.
 pub fn analyze(frame: &Frame, cutoff: f64) -> Result<Analysis, &'static str> {
     Analyzer::default().analyze(frame, cutoff)
 }
@@ -119,9 +122,10 @@ impl Analyzer {
     }
 
     /// Also collect the hexagons owning exposed sides of the reported rims
-    /// and the nonhexagonal cycles from [Rim::InterfaceDefect]. This includes
-    /// rejected rims. The keys use the current frame's IDs even when the
-    /// analyzer reuses a cached mesh. See [crate::RingTracker] for an example.
+    /// and the nonhexagonal rings from [Rim::InterfaceDefect]. This includes
+    /// rejected rims. Ring identity uses the current frame's atom IDs or,
+    /// when absent, one-based input positions, even with a cached mesh.
+    /// See [crate::RingTracker] for an example.
     /// Errors are the same as for [Self::analyze].
     pub fn analyze_with_rings(
         &mut self,
@@ -132,8 +136,8 @@ impl Analyzer {
             .map(|(data, rings, _)| (data, rings))
     }
 
-    /// Like [Self::analyze_with_rings], retaining the unwrapped coordinates
-    /// and mesh for optional alignment after the original frame is analyzed.
+    /// Like [Self::analyze_with_rings], retaining the mesh and coordinates
+    /// with periodic images joined for optional alignment after analysis.
     pub fn analyze_snapshot<'a>(
         &'a mut self,
         frame: &'a Frame,
@@ -187,13 +191,13 @@ impl Analyzer {
                     rings.insert(frame, &face.map(|i| i + 1));
                 }
                 if let Rim::InterfaceDefect { rings: defects } = &traced.rim {
-                    for rows in defects {
-                        rings.insert(frame, rows);
+                    for positions in defects {
+                        rings.insert(frame, positions);
                     }
                 }
             }
-            if let Some(word) = traced.provisional {
-                provisional.push((rims.len(), word));
+            if let Some(configuration) = traced.provisional {
+                provisional.push((rims.len(), configuration));
             }
             rims.push(traced.rim);
         }

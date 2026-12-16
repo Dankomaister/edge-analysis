@@ -1,4 +1,4 @@
-//! Fast path for compact fixed-point coordinates in XYZ and LAMMPS rows.
+//! Fast path for compact fixed-point coordinates in XYZ and LAMMPS atom records.
 //! Any unrecognized form is handled by the ordinary parser.
 use super::Atom;
 

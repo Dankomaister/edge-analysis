@@ -35,12 +35,12 @@ fn klein_site_keeps_its_hexagon_partners_and_attachment() {
     };
     let motifs = edge.motifs().unwrap();
     assert_eq!(motifs[tip.site.motif].positions, [12, 13, 14]);
-    // The inner pair spans the cut of the cyclic word.
+    // The anti-armchair pair spans the starting point of the rim.
     assert_eq!(motifs[atoms[0].site.motif].positions, [15, 0]);
 }
 
 #[test]
-fn mismatched_words_runs_and_rows_cannot_supply_a_valid_report() {
+fn inconsistent_configuration_runs_or_rim_atoms_prevent_a_valid_report() {
     let frame = Frames::new(INPUT).next().unwrap().unwrap();
     for edit in 0..3 {
         let mut data = analyze(&frame, 1.85).unwrap();
@@ -62,7 +62,7 @@ fn mismatched_words_runs_and_rows_cannot_supply_a_valid_report() {
 #[test]
 fn outer_counts_match_the_compact_report() {
     let mut valid = 0;
-    let mut decorated = 0;
+    let mut klein_sites = 0;
     for frame in Frames::new(INPUT) {
         let frame = frame.unwrap();
         let data = analyze(&frame, 1.85).unwrap();
@@ -73,7 +73,7 @@ fn outer_counts_match_the_compact_report() {
             assert_eq!(report.tube_size_clean, data.tube_size_clean());
             let counts = data.outer_edge_check(index);
             if !report.valid() {
-                // Both rejected rims in this fixture have a provisional word.
+                // Both rejected rims in this fixture have a provisional edge configuration.
                 assert!(report.configuration.is_some());
                 assert_eq!(report.length(), 0);
                 assert!(counts.is_none());
@@ -95,9 +95,9 @@ fn outer_counts_match_the_compact_report() {
             assert_eq!(count(KleinType::Zigzag), report.klein.zigzag);
             assert_eq!(count(KleinType::Armchair), report.klein.armchair);
             assert_eq!(count(KleinType::ProtrudingHexagon), report.klein.hexagon);
-            decorated += report.klein.zigzag + report.klein.armchair + report.klein.hexagon;
+            klein_sites += report.klein.zigzag + report.klein.armchair + report.klein.hexagon;
         }
     }
     assert_eq!(valid, 6);
-    assert_eq!(decorated, 17);
+    assert_eq!(klein_sites, 17);
 }

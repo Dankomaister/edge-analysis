@@ -1,11 +1,11 @@
-//! Construct the carbon graph and lift bonded components across periodic faces.
+//! Find carbon bonds and join bonded atoms across periodic box faces.
 use super::compact;
 use crate::Frame;
 
 pub(super) type Point = [f64; 3];
 pub(super) type Graph = Vec<Neighbors>;
 
-/// A fifth bond disqualifies a frame. Keep the four possible edges inline.
+/// A fifth carbon neighbor disqualifies a frame. Store up to four neighbors inline.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Neighbors {
     vertices: [usize; 4],
@@ -13,7 +13,7 @@ pub(super) struct Neighbors {
 }
 
 impl Neighbors {
-    // When stripping mesh edges in boundary order, reuse the inline storage.
+    // Reuse the inline storage when removing mesh bonds.
     pub(super) fn clear(&mut self) {
         self.len = 0;
     }
@@ -49,7 +49,7 @@ pub(super) fn sub(a: Point, b: Point) -> Point {
     std::array::from_fn(|i| a[i] - b[i])
 }
 
-/// Minimum-image C–C graph. Atom indices are preserved even in mixed systems.
+/// Use nearest images for carbon–carbon bonds. Atom indices count all species.
 pub(super) fn bonds(frame: &Frame, cutoff: f64) -> Result<(Graph, Vec<Point>), &'static str> {
     // Both kernels compare squared distances. Overflow or underflow
     // here could silently drop bonds even strictly inside the cutoff.
@@ -137,7 +137,7 @@ pub(super) fn periodic_bonds(
         }
     }
 
-    // Lift each finite component into one periodic image before taking centroids.
+    // Join each connected component across periodic faces before taking centroids.
     // Periodic.lift_nearest and lift_check justify reusing an already
     // lifted position and checking its consistency around each cycle.
     let mut seen = vec![false; xyz.len()];

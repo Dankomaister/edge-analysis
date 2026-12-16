@@ -13,7 +13,7 @@ fn fixture(i: usize) -> Frame {
 }
 
 #[test]
-fn exposed_faces_and_defects_are_counted_once_on_both_ends() {
+fn exposed_hexagons_and_interface_defects_are_counted_once_on_both_ends() {
     let mut analyzer = Analyzer::default();
     for (i, count) in [15, 15, 21, 22].into_iter().enumerate() {
         let (analysis, rings) = analyzer.analyze_with_rings(&fixture(i), 1.85).unwrap();
@@ -56,9 +56,9 @@ fn identities_follow_atom_sets_through_reordering_and_topology_reuse() {
     ] {
         tracker.observe(RingTime { frame, timestep }, rings);
     }
-    let runs = tracker.finish(NonZeroUsize::MIN);
-    assert_eq!(runs.len(), 16);
-    let (a, b) = (&runs[0], &runs[1]);
+    let periods = tracker.finish(NonZeroUsize::MIN);
+    assert_eq!(periods.len(), 16);
+    let (a, b) = (&periods[0], &periods[1]);
     assert_eq!(a.atom_ids, [102, 103, 109, 151, 152]);
     assert_eq!(
         a.start,
@@ -94,9 +94,9 @@ fn identities_follow_atom_sets_through_reordering_and_topology_reuse() {
         })
     );
     assert!(
-        runs[2..]
+        periods[2..]
             .iter()
-            .all(|run| run.size() == 6 && run.samples == 3)
+            .all(|period| period.size() == 6 && period.samples == 3)
     );
 
     frame.atom_ids.as_mut().unwrap().pop();
@@ -135,10 +135,10 @@ fn only_confirmed_boundary_closures_exclude_the_entire_ring() {
     assert!(closed_periods(&[0, 1, 3, 4, 7, 8], 10, 2).is_empty());
 
     // Lone sightings at either endpoint cannot confirm closure.
-    let runs = closed_periods(&[0, 2, 3, 6], 6, 2);
-    assert_eq!(runs.len(), 15);
-    assert_eq!((runs[0].start.frame, runs[0].end().frame), (2, 4));
-    assert_eq!(runs, closed_periods(&[2, 3], 6, 2));
+    let periods = closed_periods(&[0, 2, 3, 6], 6, 2);
+    assert_eq!(periods.len(), 15);
+    assert_eq!((periods[0].start.frame, periods[0].end().frame), (2, 4));
+    assert_eq!(periods, closed_periods(&[2, 3], 6, 2));
 }
 
 #[test]
@@ -163,9 +163,9 @@ fn omitting_a_ring_at_both_boundaries_keeps_other_ids_and_their_periods() {
             rings,
         );
     }
-    let runs = tracker.finish(NonZeroUsize::new(2).unwrap());
-    assert_eq!(runs.len(), 2);
-    for (r, start) in runs.iter().zip([2, 6]) {
+    let periods = tracker.finish(NonZeroUsize::new(2).unwrap());
+    assert_eq!(periods.len(), 2);
+    for (r, start) in periods.iter().zip([2, 6]) {
         assert_eq!(r.atom_ids, [2, 3, 9, 51, 1000]);
         assert_eq!(r.id, 16); // The first frame registered 15 other IDs.
         assert_eq!((r.start.frame, r.end().frame), (start, start + 2));
@@ -175,10 +175,10 @@ fn omitting_a_ring_at_both_boundaries_keeps_other_ids_and_their_periods() {
 #[test]
 fn confirmed_gaps_split_closed_periods_and_preserve_ring_identity() {
     let sightings = [1, 2, 3, 7, 8, 9, 10];
-    let runs = closed_periods(&sightings, 14, 2);
-    assert_eq!(runs, closed_periods(&sightings, 14, 3));
-    assert_eq!(runs.len(), 30);
-    let (a, b) = (&runs[0], &runs[1]);
+    let periods = closed_periods(&sightings, 14, 2);
+    assert_eq!(periods, closed_periods(&sightings, 14, 3));
+    assert_eq!(periods.len(), 30);
+    let (a, b) = (&periods[0], &periods[1]);
     assert_eq!((a.size(), b.size()), (5, 5));
     assert_eq!(a.id, b.id);
     assert_eq!((a.start.frame, a.last_seen.frame, a.samples), (1, 3, 3));
@@ -192,7 +192,7 @@ fn confirmed_gaps_split_closed_periods_and_preserve_ring_identity() {
     assert_eq!((b.start.frame, b.last_seen.frame, b.samples), (7, 10, 4));
     assert_eq!(b.disappeared.unwrap().frame, 11);
     assert_eq!(b.end().timestep, 121);
-    assert!(runs.windows(2).all(|pair| {
+    assert!(periods.windows(2).all(|pair| {
         let order = |r: &RingLifetime| (r.size(), r.start.frame, r.id);
         order(&pair[0]) < order(&pair[1])
     }));
@@ -207,9 +207,9 @@ fn an_unfinished_return_excludes_earlier_completed_periods() {
     let sightings = [1, 2, 3, 5, 6, 9, 10];
     // Through frame 9 the return is unconfirmed. At 10 it closes the
     // ring, and a single miss at 11 is insufficient to open it again.
-    let runs = closed_periods(&sightings, 9, 2);
-    assert_eq!(runs.len(), 15);
-    for r in runs {
+    let periods = closed_periods(&sightings, 9, 2);
+    assert_eq!(periods.len(), 15);
+    for r in periods {
         assert_eq!((r.start.frame, r.last_seen.frame, r.samples), (1, 6, 5));
         assert_eq!(r.disappeared.unwrap().frame, 7);
         assert_eq!(r.selection_end.frame, 9);
@@ -220,13 +220,13 @@ fn an_unfinished_return_excludes_earlier_completed_periods() {
 }
 
 #[test]
-fn alternating_noise_requires_a_final_confirmed_disappearance() {
+fn alternating_noise_requires_a_final_confirmed_opening() {
     let sightings = [1, 3, 5, 6, 8, 10];
     assert!(closed_periods(&sightings, 4, 2).is_empty());
     assert!(closed_periods(&sightings, 11, 2).is_empty());
-    let runs = closed_periods(&sightings, 12, 2);
-    assert_eq!(runs.len(), 15);
-    let r = &runs[0];
+    let periods = closed_periods(&sightings, 12, 2);
+    assert_eq!(periods.len(), 15);
+    let r = &periods[0];
     assert_eq!((r.start.frame, r.last_seen.frame, r.samples), (5, 10, 4));
     assert_eq!(
         r.end(),
@@ -238,20 +238,20 @@ fn alternating_noise_requires_a_final_confirmed_disappearance() {
 }
 
 #[test]
-fn an_isolated_return_cancels_a_pending_disappearance() {
+fn an_isolated_return_cancels_a_pending_opening() {
     let sightings = [1, 2, 3, 6, 10, 11];
     // At k=3 the two misses before frame 6 are bridged. Frames 7–9
-    // confirm disappearance and two later sightings cannot close it again.
+    // confirm opening and two later sightings cannot close it again.
     assert!(closed_periods(&sightings, 8, 3).is_empty());
-    let runs = closed_periods(&sightings, 14, 3);
-    assert_eq!(runs.len(), 15);
-    let r = &runs[0];
+    let periods = closed_periods(&sightings, 14, 3);
+    assert_eq!(periods.len(), 15);
+    let r = &periods[0];
     assert_eq!((r.start.frame, r.last_seen.frame, r.samples), (1, 6, 4));
     assert_eq!(r.disappeared.unwrap().frame, 7);
 }
 
 // Write the same geometry in two formats, with opposite atom order and
-// IDs unrelated to their row in either file.
+// explicit atom IDs distinct from the input positions in either file.
 fn snapshot(frame: &Frame, time: i64, xyz: bool) -> String {
     let n = frame.atoms.len();
     let mut out = if xyz {
@@ -265,10 +265,10 @@ fn snapshot(frame: &Frame, time: i64, xyz: bool) -> String {
         )
     };
     for i in 0..n {
-        let row = if xyz { i } else { n - i - 1 };
-        let atom = &frame.atoms[row];
+        let index = if xyz { i } else { n - i - 1 };
+        let atom = &frame.atoms[index];
         let [x, y, z] = atom.pos;
-        writeln!(out, "{} {x} {y} {z} {}", atom.species, 1000 + row).unwrap();
+        writeln!(out, "{} {x} {y} {z} {}", atom.species, 1000 + index).unwrap();
     }
     out
 }
@@ -307,8 +307,8 @@ fn cli_merges_batches_and_files_before_filtering() {
     };
     let all = report("1", &[]);
     assert_eq!(all, report("4", &["--min-ring-samples", "3"]));
-    // With stride two the first selected miss after formation is at 130.
-    // Misses beyond the selected range cannot confirm disappearance.
+    // With stride two the first selected miss after closure is at 130.
+    // Misses beyond the selected range cannot confirm opening.
     assert_eq!(
         all.replace(" 120\n", " 130\n"),
         report("4", &["-r", "0,8,2"])

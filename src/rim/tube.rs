@@ -1,4 +1,4 @@
-//! Tube backbone and its full connected carbon component. See EdgeReport.Tube.
+//! Clean and total nanotube sizes. See EdgeReport.Tube.
 use super::{Geometry, bonds::Graph, mesh::Hexagon};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -10,35 +10,37 @@ pub(super) struct TubeSizes {
 #[derive(Default)]
 pub(super) struct Tube {
     pub sizes: TubeSizes,
-    // Indexed by input atom. Zero outside the component, otherwise the
-    // one-based row in the filtered trajectory, in original input order.
-    pub rows: Vec<usize>,
+    // Map each zero-based input index to its one-based sheet index.
+    // Zero marks atoms outside the nanotube.
+    pub sheet_indices: Vec<usize>,
 }
 
 /// A carbon in the component counted by [crate::Analysis::tube_size].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TubeAtom {
-    /// One-based atom row in the original snapshot, including other species.
+    /// One-based input position in this frame, including all species.
+    /// An explicit atom ID can differ from this position.
     pub source_row: usize,
     /// Cartesian position after joining the component across periodic faces.
     pub pos: [f64; 3],
-    /// One-based rows in [Geometry::tube_atoms], padded on the right with zeros.
+    /// One-based sheet indices in [Geometry::tube_atoms], padded on the right with zeros.
     pub neighbors: [usize; 4],
 }
 
 impl Geometry<'_> {
     /// Connected tube atoms in input order with their original C–C bonds.
-    /// Rows are local to this frame, even when the input supplies persistent IDs.
+    /// Input positions and sheet indices are local to this frame even when
+    /// the trajectory supplies persistent atom IDs.
     pub fn tube_atoms(&self) -> Vec<TubeAtom> {
         let tube = &self.topology.tube;
         let mut atoms = Vec::with_capacity(tube.sizes.total);
-        for (i, &row) in tube.rows.iter().enumerate() {
-            if row == 0 {
+        for (i, &sheet_index) in tube.sheet_indices.iter().enumerate() {
+            if sheet_index == 0 {
                 continue;
             }
             let mut neighbors = [0; 4];
             for (slot, &j) in neighbors.iter_mut().zip(&self.topology.bonds[i]) {
-                *slot = tube.rows[j];
+                *slot = tube.sheet_indices[j];
                 debug_assert_ne!(*slot, 0);
             }
             atoms.push(TubeAtom {
@@ -51,13 +53,13 @@ impl Geometry<'_> {
     }
 }
 
-/// Count both sizes in the same traversal. The largest block containing
-/// a hexagon identifies the backbone, even among disconnected clusters.
+/// The largest vertex-biconnected block containing a hexagon gives the
+/// clean nanotube size. Its connected component gives the total size.
 pub(super) fn select_tube(bonds: &Graph, faces: &[Hexagon]) -> Tube {
     if faces.is_empty() {
         return Tube::default();
     }
-    // A cycle lies in a single block. Mark one edge per hexagon, in
+    // A ring lies in a single block. Mark one bond per hexagon in
     // both adjacency lists, so either direction of traversal detects it.
     let mut witness = vec![0u8; bonds.len()];
     for &[a, b, ..] in faces {
@@ -149,18 +151,18 @@ pub(super) fn select_tube(bonds: &Graph, faces: &[Hexagon]) -> Tube {
     }
     // Each connected component occupies one uninterrupted span of DFS
     // numbers. Reuse that array so the export inherits the exact tie break.
-    let mut row = 0;
+    let mut sheet_index = 0;
     for visit in &mut order {
         *visit = if *visit > start && *visit <= start + best.total {
-            row += 1;
-            row
+            sheet_index += 1;
+            sheet_index
         } else {
             0
         };
     }
-    debug_assert_eq!(row, best.total);
+    debug_assert_eq!(sheet_index, best.total);
     Tube {
         sizes: best,
-        rows: order,
+        sheet_indices: order,
     }
 }

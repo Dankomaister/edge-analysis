@@ -1,9 +1,10 @@
 import Std
 
 /-!
-Exact lattice arithmetic for docs/edge-vectors.md. All labels are modulo
-six. The lists are oriented, i.e. choosing a different starting atom is
-allowed, but reversing the path or reflecting the basis is not a shift.
+Graphene lattice vectors and edge configurations in docs/edge-vectors.md.
+Each label i selects one of the six shortest vectors aᵢ, numbered clockwise
+from 0 to 5. An edge configuration s lists the incoming labels sⱼ in rim
+order. A cyclic shift moves the cut between runs and preserves orientation.
 -/
 
 namespace SWCNT
@@ -12,7 +13,7 @@ abbrev Label := Fin 6
 abbrev Edge := List Label
 abbrev Vec := Int × Int
 
-/-- Coordinates in the ordered basis (a₀, a₁). -/
+/-- Coordinates of aᵢ in the ordered basis (a₀, a₁). -/
 def step : Label → Vec
   | 0 => (1, 0)
   | 1 => (0, 1)
@@ -21,7 +22,8 @@ def step : Label → Vec
   | 4 => (0, -1)
   | 5 => (1, -1)
 
-/-- The components stand for (a/2)·(x, -√3·y) in physical space. -/
+/-- With lattice constant a = √3 ℓ_CC, the integer pair (x,y) represents
+the Cartesian vector (a/2)·(x,−√3 y). -/
 def cart (p : Vec) : Vec := (2*p.1 + p.2, p.2)
 
 def normSq (p : Vec) : Int := p.1*p.1 + p.1*p.2 + p.2*p.2
@@ -50,8 +52,8 @@ private theorem small_square (x : Int) (h : x^2 ≤ 2) : -1 ≤ x ∧ x ≤ 1 :=
   have hp := Int.mul_self_le_mul_self (a := 2) (b := x) (by decide)
   omega
 
-/-- Twice the norm is a sum of squares. A point of norm at most one
-must have n, m and n+m all in {-1, 0, 1}. -/
+/-- Twice the squared norm equals n² + m² + (n+m)². A lattice vector
+of length at most a has n, m and n+m all in {−1, 0, 1}. -/
 theorem shortest (p : Vec) :
     p ≠ (0, 0) ∧ normSq p ≤ 1 ↔ ∃ i : Label, p = step i := by
   constructor
@@ -79,7 +81,8 @@ theorem shortest (p : Vec) :
     have h : ∀ i, step i ≠ (0, 0) := by decide
     exact ⟨h i, by simp [step_norm]⟩
 
-/-- Sum of individual translations in circuit order. -/
+/-- Sum the lattice vectors of one circuit. The result is the pair of
+chiral indices (n,m) in the chiral vector Cₕ = n a₀ + m a₁. -/
 def chiral : Edge → Vec
   | [] => (0, 0)
   | i :: s => ((step i).1 + (chiral s).1, (step i).2 + (chiral s).2)
@@ -94,8 +97,8 @@ theorem sum_cart (s : Edge) : cart (chiral s) =
     simp [cart, chiral] at ih ⊢
     omega
 
-/-- Circumference squared in bond-length units. The factor three is
-a²/ℓ². Four clears both factors of two in the Cartesian coordinates. -/
+/-- The circumference satisfies C²/ℓ_CC² = 3(n² + nm + m²).
+The factor 3 is a²/ℓ_CC². Multiplying by 4 clears the denominators. -/
 theorem circumference_sq (p : Vec) :
     3 * ((cart p).1 ^ 2 + 3 * (cart p).2 ^ 2) = 4 * (3 * normSq p) := by
   have := cart_norm p
@@ -109,7 +112,8 @@ theorem angle_bounds (p : Vec) (hn : 0 < p.1) (hm : 0 ≤ p.2) (hle : p.2 ≤ p.
   simp [cart]
   omega
 
-/-- The cast avoids natural-number subtraction in the count formulas. -/
+/-- Multiplicity nᵢ of label i in s. Use integers for the differences
+in the chiral indices. The total number of lattice steps is L = ∑ nᵢ. -/
 def count (s : Edge) (i : Label) : Int := s.count i
 
 theorem label_cases : ∀ i : Label, i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by
@@ -199,7 +203,7 @@ theorem mem_rotations {s t : Edge} : t ∈ rotations s ↔ Shift s t := by
 theorem rotations_ne_nil (s : Edge) : rotations s ≠ [] :=
   List.ne_nil_of_mem (mem_rotations.mpr (Shift.refl s))
 
-/-- The cut-and-swap definition recovers the modulo indexing in Section 2. -/
+/-- A cut at step k sends position j to the original position (j+k) mod L. -/
 theorem rotate_index (s : Edge) {k j : Nat} (hk : k < s.length) (hj : j < s.length) :
     (rotate s k)[j]'(by rw [← (shift_rotate s k).length]; exact hj) =
       s[(j + k) % s.length]'(Nat.mod_lt _ (by omega)) := by
@@ -217,7 +221,8 @@ theorem rotate_index (s : Edge) {k j : Nat} (hk : k < s.length) (hj : j < s.leng
         rw [List.length_drop, Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
         omega) _
 
-/-- A nonempty word needs only the offsets searched by the Rust loop. -/
+/-- The analyzer finds every cyclic shift of a nonempty edge configuration
+by testing the L cuts at offsets 0 through L−1. -/
 theorem Shift.exists_rotate {s t : Edge} (h : Shift s t) (hs : 0 < s.length) :
     ∃ k < s.length, t = rotate s k := by
   have hm := mem_rotations.mpr h
@@ -244,7 +249,7 @@ theorem shift_iff_index (s t : Edge) (hs : 0 < s.length) :
     rw [he]
     exact shift_rotate s k
 
-/-- Lexicographically smallest full-length rotation. -/
+/-- The canonical cut gives the lexicographically smallest cyclic shift. -/
 def canonical (s : Edge) : Edge := (rotations s).min (rotations_ne_nil s)
 
 theorem shift_canonical (s : Edge) : Shift s (canonical s) :=
@@ -263,7 +268,7 @@ theorem canonical_eq_iff (s t : Edge) : canonical s = canonical t ↔ Shift s t 
     exact Std.le_antisymm (h.trans (shift_canonical t)).canonical_le
       (h.symm.trans (shift_canonical s)).canonical_le
 
-/-- Rotation of the direction labels by sixty degrees clockwise. -/
+/-- Adding one to every lattice vector label rotates the sum by 60° clockwise. -/
 def turn (p : Vec) : Vec := (-p.2, p.1 + p.2)
 
 /-- The six rotations, listed explicitly so sector tests reduce to linear arithmetic. -/
@@ -349,8 +354,8 @@ theorem signed_area (r : Label) (p q : Vec) :
   rcases label_cases r with rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [turnBy, turn] <;> grind
 
-/-- If the same circuit was read from another atom and with a different
-initial label, normalizing both readings gives the same full word. -/
+/-- The choice of basis and canonical cut gives the same edge configuration
+for any starting run and initial lattice vector label. -/
 theorem normalized_eq {s t : Edge} {d r u : Label}
     (h : Shift (relabel d s) t)
     (hs : sector (chiral (relabel r s))) (ht : sector (chiral (relabel u t))) :
@@ -368,7 +373,7 @@ theorem normalized_eq {s t : Edge} {d r u : Label}
   rw [sector_unique hs ht]
   exact (canonical_eq_iff _ _).mpr hh
 
-/-! Examples from Sections 2 and 4. -/
+/-! Distinct edge configurations can have the same chiral indices. -/
 
 example : canonical [0,0,1,0,1] = canonical [1,0,1,0,0] := by decide
 example : canonical [1,0,1,0] = [0,1,0,1] := by decide

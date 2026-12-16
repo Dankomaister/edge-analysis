@@ -1,16 +1,19 @@
-//! Confirm both formation and disappearance on the selected trajectory (see Rings.lean).
+//! Confirm ring closure and opening on the selected trajectory (see Rings.lean).
 use crate::Frame;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 
-/// Unique rings on all candidate rims in one frame. An empty set also
+/// Exposed hexagons and interface defects, each counted once per frame. An empty set also
 /// represents a selected frame in which no interface could be resolved.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct InterfaceRings(BTreeSet<Vec<u64>>);
 
 impl InterfaceRings {
-    pub(crate) fn insert(&mut self, frame: &Frame, rows: &[usize]) {
-        let mut ids: Vec<_> = rows.iter().map(|&row| frame.atom_id(row)).collect();
+    pub(crate) fn insert(&mut self, frame: &Frame, input_positions: &[usize]) {
+        let mut ids: Vec<_> = input_positions
+            .iter()
+            .map(|&position| frame.atom_id(position))
+            .collect();
         ids.sort_unstable();
         self.0.insert(ids);
     }
@@ -26,7 +29,7 @@ impl InterfaceRings {
 pub struct RingTime {
     /// Zero-based global frame number before range selection.
     pub frame: usize,
-    /// Continuous simulation step, including any restart offsets.
+    /// Report step on the continuous clock, including any restart offsets.
     pub timestep: i128,
 }
 
@@ -36,15 +39,15 @@ pub struct RingTime {
 /// closure to its last opening, including intervening time open.
 #[derive(Debug, PartialEq, Eq)]
 pub struct RingLifetime {
-    /// One-based identity, assigned on first detection and reused on reappearance.
+    /// One-based ring ID, assigned on first detection and reused on reappearance.
     pub id: usize,
-    /// Sorted atom IDs, or one-based input rows for frames without IDs.
+    /// Sorted atom IDs from [Frame::atom_id], using one-based input positions when IDs are absent.
     pub atom_ids: Vec<u64>,
     /// First sighting in the streak that confirmed closure.
     pub start: RingTime,
     /// Last actual sighting in this period, even if a short gap follows.
     pub last_seen: RingTime,
-    /// First absence of a confirmed disappearance. Always present in reports.
+    /// First miss of a confirmed opening. Always present in reports.
     pub disappeared: Option<RingTime>,
     /// Last selected frame of the trajectory.
     pub selection_end: RingTime,
@@ -59,7 +62,7 @@ impl RingLifetime {
     }
 
     /// Exclusive end of a closed period. The duration is the difference
-    /// between this timestep and the start timestep.
+    /// between the opening and closing report steps.
     ///
     /// # Panics
     ///
@@ -100,8 +103,8 @@ struct Streak {
 ///         timestep: clock.last().unwrap(),
 ///     }, rings);
 /// }
-/// let runs = tracker.finish(NonZeroUsize::MIN);
-/// let pentagon = runs.iter().find(|r| r.size() == 5).unwrap();
+/// let periods = tracker.finish(NonZeroUsize::MIN);
+/// let pentagon = periods.iter().find(|r| r.size() == 5).unwrap();
 /// assert_eq!(pentagon.atom_ids, [2, 3, 9, 51, 52]);
 /// assert_eq!(pentagon.start.frame, 1);
 /// assert_eq!(pentagon.end().timestep, 120);
@@ -128,9 +131,9 @@ impl RingTracker {
                 self.histories.len() - 1
             });
             let history = &mut self.histories[slot];
-            if let Some(run) = history.last_mut().filter(|r| r.first_absence.is_none()) {
-                run.last_seen = time;
-                run.count += 1;
+            if let Some(streak) = history.last_mut().filter(|r| r.first_absence.is_none()) {
+                streak.last_seen = time;
+                streak.count += 1;
             } else {
                 history.push(Streak {
                     first: self.selected,
@@ -145,11 +148,11 @@ impl RingTracker {
         // Capture the first miss while its timestamp is available. Only
         // rings seen on the current or preceding selection need a visit.
         self.active.retain(|&slot| {
-            let run = self.histories[slot].last_mut().unwrap();
-            if run.last_seen == time {
+            let streak = self.histories[slot].last_mut().unwrap();
+            if streak.last_seen == time {
                 return true;
             }
-            run.first_absence = Some(time);
+            streak.first_absence = Some(time);
             false
         });
         self.selected += 1;
@@ -166,49 +169,49 @@ impl RingTracker {
         let Some(selection_end) = self.last else {
             return periods;
         };
-        let k = min_samples.get();
+        let threshold = min_samples.get();
         for (atom_ids, slot) in self.ids {
             let history = &self.histories[slot];
             // Only a confirmed initial closure makes the ID left-censored.
             let initial = &history[0];
-            if initial.first == 0 && initial.count >= k {
+            if initial.first == 0 && initial.count >= threshold {
                 continue;
             }
-            let first_row = periods.len();
+            let first_period = periods.len();
             let mut closed_since = None;
             let mut samples = 0;
-            for (i, run) in history.iter().enumerate() {
+            for (i, streak) in history.iter().enumerate() {
                 // Short sightings cannot initiate a closure. Once closed,
-                // even one sighting resets a pending disappearance.
-                if closed_since.is_none() && run.count < k {
+                // even one sighting resets a pending opening.
+                if closed_since.is_none() && streak.count < threshold {
                     continue;
                 }
-                let start = *closed_since.get_or_insert(run.start);
-                samples += run.count;
+                let start = *closed_since.get_or_insert(streak.start);
+                samples += streak.count;
                 let gap_end = history.get(i + 1).map_or(self.selected, |r| r.first);
-                let missed = gap_end - (run.first + run.count);
-                if missed < k {
+                let missed = gap_end - (streak.first + streak.count);
+                if missed < threshold {
                     continue;
                 }
                 periods.push(RingLifetime {
                     id: slot + 1,
                     atom_ids: atom_ids.clone(),
                     start,
-                    last_seen: run.last_seen,
-                    disappeared: run.first_absence,
+                    last_seen: streak.last_seen,
+                    disappeared: streak.first_absence,
                     selection_end,
                     samples,
                 });
                 closed_since = None;
                 samples = 0;
             }
-            // Until sorting, this ID's rows form a contiguous suffix. An
+            // Until sorting, this ID's periods form a contiguous suffix. An
             // unconfirmed final opening invalidates all of them.
             if closed_since.is_some() {
-                periods.truncate(first_row);
+                periods.truncate(first_period);
             }
         }
-        periods.sort_unstable_by_key(|run| (run.size(), run.start.frame, run.id));
+        periods.sort_unstable_by_key(|period| (period.size(), period.start.frame, period.id));
         periods
     }
 }
@@ -218,16 +221,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn run_filter_matches_sliding_windows_for_all_ten_frame_histories() {
+    fn streak_filter_matches_sliding_windows_for_all_ten_frame_histories() {
         for mask in 0..1 << 10 {
             let seen = (0..10).map(|i| mask & (1 << i) != 0).collect::<Vec<_>>();
-            for k in 1..=11 {
+            for threshold in 1..=11 {
                 // A homogeneous window sets the state, dated to its first
                 // observation. Mixed windows preserve the previous state.
                 let mut expected = Vec::new();
                 let mut start = None;
                 let mut left_censored = false;
-                for (i, window) in seen.windows(k).enumerate() {
+                for (i, window) in seen.windows(threshold).enumerate() {
                     if window.iter().all(|&x| x) {
                         left_censored |= i == 0;
                         start.get_or_insert(i);
@@ -258,12 +261,15 @@ mod tests {
                         rings,
                     );
                 }
-                let actual = tracker.finish(NonZeroUsize::new(k).unwrap());
+                let actual = tracker.finish(NonZeroUsize::new(threshold).unwrap());
                 let intervals: Vec<_> = actual
                     .iter()
                     .map(|r| (r.start.frame, r.last_seen.frame, r.end().frame, r.samples))
                     .collect();
-                assert_eq!(intervals, expected, "history={seen:?}, k={k}");
+                assert_eq!(
+                    intervals, expected,
+                    "history={seen:?}, threshold={threshold}"
+                );
             }
         }
     }

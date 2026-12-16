@@ -1,17 +1,20 @@
 import AtomTypes
 
 /-!
-A motif is a maximal run of one mesh degree in the ordered atom list.
-The outer edge consists of degree-2 atoms and the inner edge of degree-3 atoms.
-Cut the circle at any change of degree, keeping the original atom indices.
+A motif is a maximal group of consecutive rim atoms with the same
+mesh degree. Outer atoms have degree 2 and inner atoms have degree 3.
+For grouping, cut the circuit wherever the mesh degree changes. Keep
+each atom's original position to restore the order at the canonical cut.
 -/
 
 namespace SWCNT.Motifs
 
 open Atoms
 
-abbrev Atom := Nat × Nat -- (mesh degree, original index)
+abbrev Atom := Nat × Nat -- (mesh degree, position in the rim circuit)
 
+/-- The `ids` of a group are zero-based rim positions. The theorem
+`motif_input_positions` maps these back to positions in the input frame. -/
 structure Group where
   degree : Nat
   ids : List Nat
@@ -27,7 +30,7 @@ def prepend (a : Atom) : List Group → List Group
 
 def groups (xs : List Atom) : List Group := xs.foldr prepend []
 
-/-- A valid cut is between different degrees, including at the seam. -/
+/-- A cut between different mesh degrees preserves the entire motif at each end. -/
 def Cut (xs : List Atom) : Prop :=
   (xs.map Prod.fst).head? ≠ (xs.map Prod.fst).getLast?
 
@@ -61,7 +64,7 @@ theorem separated (xs : List Atom) : Separated (groups xs) := by
       rw [prepend]
       split <;> simp_all [Separated, ne_comm]
 
-private theorem ends (ys : List Atom) :
+private theorem end_degrees (ys : List Atom) :
     ((groups ys).map Group.degree).head? = (ys.map Prod.fst).head? ∧
     ((groups ys).map Group.degree).getLast? = (ys.map Prod.fst).getLast? := by
   induction ys with
@@ -81,17 +84,17 @@ private theorem ends (ys : List Atom) :
 /-- Neighboring groups differ across the cut too. -/
 theorem seam (xs : List Atom) (hc : Cut xs) :
     ((groups xs).map Group.degree).head? ≠ ((groups xs).map Group.degree).getLast? := by
-  rw [(ends xs).1, (ends xs).2]
+  rw [(end_degrees xs).1, (end_degrees xs).2]
   exact hc
 
-/-- Every ID in a group belongs to an atom of the group's degree. -/
+/-- Each position in a group identifies an atom of that mesh degree. -/
 theorem homogeneous {xs : List Atom} {g : Group} (hg : g ∈ groups xs)
     {i : Nat} (hi : i ∈ g.ids) : (g.degree, i) ∈ xs := by
   rw [← coverage xs]
   exact List.mem_flatMap.mpr ⟨g, hg, List.mem_map.mpr ⟨i, hi, rfl⟩⟩
 
-/-- After any cyclic cut, the concatenation of the motif ID lists
-contains each original index exactly once and no other indices. -/
+/-- After any cyclic cut, the combined motif lists contain each rim
+position exactly once and no other positions. -/
 theorem every_once {ds : List Nat} {xs ys : List Atom} (cut : ds.zipIdx = xs ++ ys) (i : Nat) :
     ((groups (ys ++ xs)).flatMap Group.ids).count i = if i < ds.length then 1 else 0 := by
   have ids : (groups (ys ++ xs)).flatMap Group.ids = (ys ++ xs).map Prod.snd := by
@@ -101,7 +104,7 @@ theorem every_once {ds : List Nat} {xs ys : List Atom} (cut : ds.zipIdx = xs ++ 
     ← List.map_append, ← cut, List.zipIdx_map_snd, ← List.range_eq_range']
   simp only [List.nodup_range.count, List.mem_range]
 
-private theorem change_exists (a : Atom) (xs : List Atom)
+private theorem degree_change_exists (a : Atom) (xs : List Atom)
     (diff : ∃ b ∈ xs, a.1 ≠ b.1) :
     ∃ p u v q, a :: xs = p ++ u :: v :: q ∧ u.1 ≠ v.1 := by
   induction xs generalizing a with
@@ -126,7 +129,7 @@ theorem cut_exists (xs : List Atom) (h₂ : 2 ∈ xs.map Prod.fst) (h₃ : 3 ∈
         exact ⟨b, hb, by omega⟩
       · obtain ⟨b, hb, e⟩ := h₂.resolve_left (by omega)
         exact ⟨b, hb, by omega⟩
-    obtain ⟨p, u, v, q, he, hu⟩ := change_exists a xs diff
+    obtain ⟨p, u, v, q, he, hu⟩ := degree_change_exists a xs diff
     refine ⟨p ++ [u], v :: q, by simp [he], ?_⟩
     rw [← List.append_assoc, Cut, List.map_append, List.map_singleton, List.getLast?_concat]
     simp [Ne.symm hu]
@@ -141,28 +144,28 @@ theorem accounting (xs : List Atom) (d : Nat) :
   simpa [List.map_flatMap, List.count_flatMap, expand, Function.comp_def,
     List.map_const', List.count_replicate, total] using h
 
-/-- For every legal balanced rim, the outer and inner edges each
-account for L atoms in total, independently of the cut. -/
+/-- For every legal balanced rim with L lattice steps there are L outer
+atoms and L inner atoms, independently of the cut. -/
 theorem equal_totals (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys) :
     total 2 (groups (ys ++ xs)) = s.length ∧ total 3 (groups (ys ++ xs)) = s.length := by
-  have ht (d : Nat) : total d (groups (ys ++ xs)) = (wordDegrees s).count d := by
+  have ht (d : Nat) : total d (groups (ys ++ xs)) = (rimDegrees s).count d := by
     rw [accounting, List.map_append, List.count_append, Nat.add_comm, ← List.count_append,
       ← List.map_append, ← cut, List.zipIdx_map_fst]
   have h := (degree_counts _ hl ((Rim.balanced _).mp hb)).2
   rw [ht, ht]
-  simpa [wordDegrees, decode_length] using h
+  simpa [rimDegrees, decode_length] using h
 
 theorem balanced_cut (s : Edge) (hn : 0 < s.length)
     (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0) :
-    ∃ xs ys, (wordDegrees s).zipIdx = xs ++ ys ∧ Cut (ys ++ xs) := by
+    ∃ xs ys, (rimDegrees s).zipIdx = xs ++ ys ∧ Cut (ys ++ xs) := by
   have h := (degree_counts _ hl ((Rim.balanced _).mp hb)).2
   rw [decode_length] at h
   apply cut_exists
-  all_goals rw [List.zipIdx_map_fst, wordDegrees, ← List.count_pos_iff]; omega
+  all_goals rw [List.zipIdx_map_fst, rimDegrees, ← List.count_pos_iff]; omega
 
 /-- Prepending more atoms can change the first group only. -/
-private theorem internal {g : Group} {xs : List Atom} {gs : List Group}
+private theorem prepend_preserves_tail {g : Group} {xs : List Atom} {gs : List Group}
     (h : groups xs = g :: gs) (pre : List Atom) :
     ∃ h rest, groups (pre ++ xs) = h :: (rest ++ gs) := by
   induction pre with
@@ -175,8 +178,8 @@ private theorem internal {g : Group} {xs : List Atom} {gs : List Group}
     · exact ⟨_, rest, rfl⟩
     · exact ⟨_, j :: rest, rfl⟩
 
-/-- A nonempty string of d's between other degrees is one whole motif.
-The context may be arbitrarily long on both sides. -/
+/-- Consecutive atoms of mesh degree d bounded on both sides by atoms
+of a different mesh degree form one complete motif. -/
 theorem whole (d e l r : Nat) (hne : d ≠ e) (ids : List Nat) (hp : ids ≠ [])
     (pre post : List Atom) :
     let g : Group := ⟨d, ids⟩
@@ -203,9 +206,11 @@ theorem whole (d e l r : Nat) (hne : d ≠ e) (ids : List Nat) (hp : ids ≠ [])
       ⟨e,[l]⟩ :: ⟨d,ids⟩ :: ⟨e,js⟩ :: gs := by
     change prepend (e,l) (groups (expand ⟨d,ids⟩ ++ (e,r) :: post)) = _
     rw [h]; simp [prepend, Ne.symm hne]
-  obtain ⟨_, _, he⟩ := internal h' pre
+  obtain ⟨_, _, he⟩ := prepend_preserves_tail h' pre
   simp [he]
 
+/-- The constructors twofoldRun and threefoldRun classify longer outer
+and inner motifs, respectively. Their sizes count atoms in the motif. -/
 inductive Motif where
   | zigzagSite | armchairPair | protrudingHexagon | twofoldRun
   | antiZigzagSite | antiArmchairPair | recessedHexagon | threefoldRun
@@ -228,12 +233,12 @@ def forBlock : Nat → Nat → Option Motif
 def motifCount (m : Motif) (gs : List Group) : Nat :=
   (gs.map fun g => forBlock g.degree g.ids.length).count (some m)
 
-/-- Longer twofold groups contribute their actual numbers of atoms. -/
+/-- Count all atoms in outer motifs of size four or more. -/
 def longOuterAtoms (gs : List Group) : Nat :=
   (gs.map fun g => if forBlock g.degree g.ids.length = some twofoldRun
                     then g.ids.length else 0).sum
 
-private theorem outer_contribution (d n : Nat) :
+private theorem outer_motif_weight (d n : Nat) :
     (if forBlock d n = some zigzagSite then 1 else 0) +
     2 * (if forBlock d n = some armchairPair then 1 else 0) +
     3 * (if forBlock d n = some protrudingHexagon then 1 else 0) +
@@ -244,15 +249,15 @@ private theorem outer_contribution (d n : Nat) :
     match n with
     | 0 | 1 | 2 | 3 | _+4 => simp [forBlock]
 
-/-- Every outer edge group contributes exactly its number of atoms.
-This identity also applies to a single group, with no balance assumption. -/
+/-- Each outer motif contributes its number of atoms. This identity
+also applies to one motif with no balance assumption. -/
 theorem weighted_outer (gs : List Group) :
     motifCount zigzagSite gs + 2 * motifCount armchairPair gs +
       3 * motifCount protrudingHexagon gs + longOuterAtoms gs = total 2 gs := by
   induction gs with
   | nil => rfl
   | cons g gs ih =>
-    have := outer_contribution g.degree g.ids.length
+    have := outer_motif_weight g.degree g.ids.length
     simp only [motifCount, longOuterAtoms, total, List.map_cons, List.count_cons,
       beq_iff_eq, List.sum_cons] at ih ⊢
     omega
@@ -263,10 +268,10 @@ theorem inner_contributes_zero (g : Group) (h : g.degree = 3) :
   rw [weighted_outer]
   simp [total, h]
 
-/-- Apply the weighted sum to a legal balanced word after cutting at
-any degree change. The outer edge count equals its L lattice steps. -/
+/-- For a balanced edge configuration with legal runs, the weighted sum
+of outer motifs gives L outer atoms after any cut between motifs. -/
 theorem weighted_outer_rim (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys) :
     let gs := groups (ys ++ xs)
     motifCount zigzagSite gs + 2 * motifCount armchairPair gs +
       3 * motifCount protrudingHexagon gs + longOuterAtoms gs = s.length :=
@@ -289,10 +294,10 @@ theorem long_outer_zero_iff (gs : List Group) :
       omega
     · omega
 
-/-- The three short outer motif counts alone recover L precisely when
-no longer twofold motif occurs. Inner edge groups are unrestricted. -/
+/-- The weighted Z, A and H counts give L precisely when no longer
+outer motif occurs. Inner motif sizes are unrestricted. -/
 theorem three_outer_iff (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys) :
     let gs := groups (ys ++ xs)
     motifCount zigzagSite gs + 2 * motifCount armchairPair gs +
       3 * motifCount protrudingHexagon gs = s.length ↔ motifCount twofoldRun gs = 0 := by
@@ -303,16 +308,16 @@ theorem three_outer_iff (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (de
   omega
 
 theorem three_outer_formula (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys)
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys)
     (short : motifCount twofoldRun (groups (ys ++ xs)) = 0) :
     let gs := groups (ys ++ xs)
     motifCount zigzagSite gs + 2 * motifCount armchairPair gs +
       3 * motifCount protrudingHexagon gs = s.length :=
   (three_outer_iff s hl hb cut).mpr short
 
-/-- The closing 3 belongs to the next hexagon's run. For k ≥ 2 the
-intervening twos form one motif by whole. In particular four exposed
-sides mean one group of three, even though it contains two 2--2 bonds. -/
+/-- The final inner atom starts the next run. For k ≥ 2 the k−1 outer
+atoms in between form one motif. Four exposed sides give a protruding
+hexagon with three outer atoms and two bonds between them. -/
 theorem twofold (k : Nat) (hk : 1 ≤ k ∧ k ≤ 5) :
     (forBlock 2 (k-1) = none ↔ k = 1) ∧
     (forBlock 2 (k-1) = some zigzagSite ↔ block k ++ [3] = [3,2,3]) ∧
@@ -325,8 +330,7 @@ theorem twofold (k : Nat) (hk : 1 ≤ k ∧ k ≤ 5) :
 
 open Atoms.Kind
 
-/-- Both edges have named motifs. Only outer edge motifs give
-their members atom labels. -/
+/-- Both inner and outer atoms have motifs. Only outer atoms receive labels. -/
 def Motif.atomKind : Motif → Option Kind
   | zigzagSite => some zigzag
   | armchairPair => some armchair
@@ -341,7 +345,7 @@ theorem motif_labels (n : Nat) (hn : 0 < n) :
   | 0 => omega
   | 1 | 2 | 3 | _+4 => exact ⟨rfl, rfl⟩
 
-/-- Each tuple has the block name, the optional atom labels, and the
+/-- Each tuple has the motif name, the optional atom labels and the
 number of internal bonds. A recessed hexagon retains all three records. -/
 def signature (d e n : Nat) :=
   (forBlock d n, List.replicate n (classify d n), pairsTo d e (List.replicate n d))
@@ -355,12 +359,12 @@ theorem short_motifs :
     signature 3 2 3 = (some recessedHexagon, [none, none, none], 2) := by
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
--- A cut after position 0 keeps the seam-spanning 3--3 pair intact.
+-- A cut after position 0 keeps the anti-armchair pair together.
 example : groups [(2,1), (2,2), (3,3), (3,0)] =
     [⟨2,[1,2]⟩, ⟨3,[3,0]⟩] := by decide
 
-/-- Keep the mesh degree and original index on every atom, including
-those without an atom label and those in groups crossing the cut. -/
+/-- Preserve each atom's mesh degree and original position, including
+inner atoms and atoms in motifs that cross the canonical cut. -/
 structure Assignment where
   atom : Atom
   size : Nat
@@ -372,8 +376,8 @@ def assignGroup (g : Group) : List Assignment :=
 
 def assignments (xs : List Atom) := (groups xs).flatMap assignGroup
 
-/-- Every group member receives a record. The degree and complete
-group size determine whether the optional atom label is present. -/
+/-- Each rim atom receives a record. Its mesh degree and the complete
+motif size determine its optional atom label. -/
 theorem assigned_iff (xs : List Atom) (a : Assignment) :
     a ∈ assignments xs ↔ ∃ g ∈ groups xs, a.atom.2 ∈ g.ids ∧ a.atom.1 = g.degree ∧
       a.size = g.ids.length ∧ a.kind = classify g.degree g.ids.length := by
@@ -393,13 +397,13 @@ theorem assignment_length (xs : List Atom) : (assignments xs).length = xs.length
   simpa using congrArg List.length (assignment_coverage xs)
 
 theorem one_per_atom (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys) :
     (assignments (ys ++ xs)).length = 2 * s.length := by
   rw [assignment_length, List.length_append, Nat.add_comm, ← List.length_append, ← cut,
     List.length_zipIdx, (length_test s hl).mpr hb]
 
-/-- At every cyclic cut the output indices permute the original range.
-This includes each valid position once, including all threefold atoms. -/
+/-- At every cyclic cut the output positions permute the original range,
+including the positions of all inner atoms. -/
 theorem assignment_indices {ds : List Nat} {xs ys : List Atom} (cut : ds.zipIdx = xs ++ ys) :
     ((assignments (ys ++ xs)).map (fun a => a.atom.2)).Perm (List.range ds.length) := by
   have he (ts : List Atom) :
@@ -409,9 +413,10 @@ theorem assignment_indices {ds : List Nat} {xs ys : List Atom} (cut : ds.zipIdx 
   rw [he, List.range_eq_range', ← List.zipIdx_map_snd, cut]
   exact List.perm_append_comm.map _
 
-/-- Mapping an original index to its atom row gives a permutation of the
-listed rows. The range proof above ensures that the lookup never fails. -/
-theorem assignment_rows {ds rows : List Nat} {xs ys : List Atom} (cut : ds.zipIdx = xs ++ ys)
+/-- The list `rows` gives the input position for each rim atom. Mapping
+rim positions back to input positions gives a permutation of this list.
+The range proof above ensures each lookup succeeds. -/
+theorem motif_input_positions {ds rows : List Nat} {xs ys : List Atom} (cut : ds.zipIdx = xs ++ ys)
     (hlen : ds.length = rows.length) :
     ((assignments (ys ++ xs)).map (fun a => rows[a.atom.2]?.getD 0)).Perm rows := by
   have h := (assignment_indices cut).map (fun i => rows[i]?.getD 0)
@@ -435,7 +440,7 @@ private theorem groups_append (xs ys : List Atom)
     cases xs with
     | nil =>
       rw [List.nil_append]
-      rw [← (ends ys).1] at diff
+      rw [← (end_degrees ys).1] at diff
       cases he : groups ys with
       | nil => rfl
       | cons g gs =>
@@ -470,7 +475,7 @@ theorem assignments_append (xs ys : List Atom) (hc : Cut (ys ++ xs)) :
       rfl
 
 /-- Two valid cuts differ only by a rotation of the complete assignments,
-including atom identity, mesh degree, group size and classification. -/
+including atom identity, mesh degree, motif size and classification. -/
 theorem recut (xs ys : List Atom) (h : Cut (xs ++ ys)) (h' : Cut (ys ++ xs)) :
     assignments (ys ++ xs) =
       (assignments (xs ++ ys)).drop xs.length ++ (assignments (xs ++ ys)).take xs.length := by
@@ -479,15 +484,15 @@ theorem recut (xs ys : List Atom) (h : Cut (xs ++ ys)) (h' : Cut (ys ++ xs)) :
 
 theorem relabel_assignments (s : Edge) (r : Label) (k : Nat) :
     let cutAt := fun ds : List Nat => ds.zipIdx.drop k ++ ds.zipIdx.take k
-    assignments (cutAt (wordDegrees (relabel r s))) = assignments (cutAt (wordDegrees s)) := by
+    assignments (cutAt (rimDegrees (relabel r s))) = assignments (cutAt (rimDegrees s)) := by
   rw [relabel_degrees]
 
-/-- After grouping from the chosen cut, the Rust loop rotates the
-assignments right by the number of skipped atoms. -/
+/-- After grouping at a change of mesh degree, the analyzer rotates the
+records back to the canonical cut by the number of skipped atoms. -/
 def restored (xs ys : List Atom) : List Assignment :=
-  let labels := assignments (ys ++ xs)
-  let splitAt := labels.length - xs.length
-  labels.drop splitAt ++ labels.take splitAt
+  let sites := assignments (ys ++ xs)
+  let splitAt := sites.length - xs.length
+  sites.drop splitAt ++ sites.take splitAt
 
 theorem restore_order (xs ys : List Atom) :
     (restored xs ys).map Assignment.atom = xs ++ ys := by
@@ -501,14 +506,14 @@ theorem restored_perm (xs ys : List Atom) :
   dsimp only
   exact List.perm_append_comm.trans (by rw [List.take_append_drop])
 
-/-- Distinct boundary rows stay distinct after labeling. Each appears
-exactly once, with no row introduced from outside the rim. -/
-theorem row_once {ds rows : List Nat} {xs ys : List Atom} (cut : ds.zipIdx = xs ++ ys)
+/-- After labeling, each distinct input position on the rim appears
+once. No atom outside the rim enters the list. -/
+theorem input_position_once {ds rows : List Nat} {xs ys : List Atom} (cut : ds.zipIdx = xs ++ ys)
     (hlen : ds.length = rows.length) (distinct : rows.Nodup) (id : Nat) :
     ((restored xs ys).map (fun a => rows[a.atom.2]?.getD 0)).count id =
       if id ∈ rows then 1 else 0 := by
   have h := (restored_perm xs ys).map (fun a => rows[a.atom.2]?.getD 0)
-  rw [h.count_eq, (assignment_rows cut hlen).count_eq, distinct.count]
+  rw [h.count_eq, (motif_input_positions cut hlen).count_eq, distinct.count]
 
 /-- The output record in position i holds the original degree and index
 and the optional label associated with its sole complete motif. -/
@@ -540,8 +545,8 @@ theorem restored_site {ds : List Nat} {xs ys : List Atom} (cut : ds.zipIdx = xs 
   · rw [h]; exact labels.1
   · rw [h]; exact labels.2
 
-/-- The output label is present exactly for mesh degree 2. In particular
-the other label of a long twofold group counts as present. -/
+/-- An atom label is present exactly for mesh degree 2. This includes
+the diagnostic label other for longer outer motifs. -/
 theorem restored_label {xs ys : List Atom} {a : Assignment} (ha : a ∈ restored xs ys) :
     a.kind.isSome ↔ a.atom.1 = 2 := by
   obtain ⟨g, _, hi, hd, _, hk⟩ :=
@@ -555,15 +560,15 @@ theorem no_threefold_label {xs ys : List Atom} {a : Assignment}
   cases h : a.kind <;> simp_all
 
 /-- On a balanced legal rim with L lattice steps, all 2L records are
-retained. L outer edge atoms have labels and L inner edge atoms have none. -/
+retained. L outer atoms have labels and L inner atoms have none. -/
 theorem label_counts (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decode s) = 0)
-    {xs ys : List Atom} (cut : (wordDegrees s).zipIdx = xs ++ ys) :
+    {xs ys : List Atom} (cut : (rimDegrees s).zipIdx = xs ++ ys) :
     (restored xs ys).countP (fun a => a.kind.isSome) = s.length ∧
     (restored xs ys).countP (fun a => a.kind.isNone) = s.length := by
-  have hd : ((restored xs ys).map Assignment.atom).map Prod.fst = wordDegrees s := by
+  have hd : ((restored xs ys).map Assignment.atom).map Prod.fst = rimDegrees s := by
     rw [restore_order, ← cut, List.zipIdx_map_fst]
-  have h₂ : (wordDegrees s).count 2 = s.length := by
-    simpa [wordDegrees, decode_length] using (degree_counts _ hl ((Rim.balanced _).mp hb)).2.1
+  have h₂ : (rimDegrees s).count 2 = s.length := by
+    simpa [rimDegrees, decode_length] using (degree_counts _ hl ((Rim.balanced _).mp hb)).2.1
   have labeled : (restored xs ys).countP (fun a => a.kind.isSome) = s.length := by
     rw [← h₂, ← hd, List.count_eq_countP, List.countP_map, List.countP_map]
     apply List.countP_congr
@@ -578,12 +583,18 @@ theorem label_counts (s : Edge) (hl : Legal (decode s)) (hb : Rim.netTurn (decod
   rw [none_eq, labeled, len] at both
   exact ⟨labeled, by omega⟩
 
--- Position zero belongs to the group crossing the original cut.
+-- Position zero belongs to the motif crossing the original cut.
 example :
     (restored [(3,0)] [(2,1), (2,2), (2,3), (3,4), (3,5)]).map Assignment.kind =
       [none, some hexagon, some hexagon, some hexagon, none, none] := by decide
 example :
     (restored [(3,0)] [(2,1), (2,2), (2,3), (2,4), (3,5)]).map Assignment.kind =
       [none, some other, some other, some other, some other, none] := by decide
+
+-- Earlier names for the same statements about input positions.
+run_cmd Lean.modifyEnv fun env =>
+  env
+    |> fun e => Lean.addAlias e `SWCNT.Motifs.assignment_rows ``motif_input_positions
+    |> fun e => Lean.addAlias e `SWCNT.Motifs.row_once ``input_position_once
 
 end SWCNT.Motifs

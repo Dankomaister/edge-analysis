@@ -24,7 +24,7 @@ fn tube_sizes_keep_the_fused_pentagon_and_count_the_whole_attached_branch() {
             connect(&mut graph, start + i, start + (i + 1) % 6).unwrap();
         }
     }
-    // Fused pentagon 17–23–24–25–18 shares an edge with the second
+    // Fused pentagon 17–23–24–25–18 shares a bond with the second
     // hexagon. The four atoms in its branched tail count only in the total.
     for (u, v) in [
         (17, 23),
@@ -44,19 +44,19 @@ fn tube_sizes_keep_the_fused_pentagon_and_count_the_whole_attached_branch() {
     };
     assert_eq!(select_tube(&graph, &hexagons(&graph, None)).sizes, expected);
     // The other component now has 17 atoms but a smaller backbone (6).
-    // Its branches must not be added to the selected tube. Reverse a face
-    // to put its witness on a DFS back edge instead of the first tree edge.
+    // Its branches stay separate. Reverse a face to put its witness on
+    // a DFS back edge.
     connect(&mut graph, 0, 11).unwrap();
     let mut faces = hexagons(&graph, None);
     faces.last_mut().unwrap()[1..].reverse();
     let tube = select_tube(&graph, &faces);
     assert_eq!(tube.sizes, expected);
-    assert_eq!(tube.rows[17..30], (1..=13).collect::<Vec<_>>());
-    assert!(tube.rows[..17].iter().all(|&row| row == 0));
+    assert_eq!(tube.sheet_indices[17..30], (1..=13).collect::<Vec<_>>());
+    assert!(tube.sheet_indices[..17].iter().all(|&index| index == 0));
 }
 
 #[test]
-fn pendant_rings_count_only_in_the_total_even_if_they_are_hexagons() {
+fn rings_attached_at_one_site_count_only_in_the_total_size() {
     let mut graph = vec![Neighbors::default(); 17];
     for start in [0, 11] {
         for i in 0..6 {
@@ -108,7 +108,7 @@ fn backbone_matches_single_atom_deletions_for_three_extra_carbons() {
         reached
     }
 
-    // A pendant branch, a separate cluster or a fused ring can form.
+    // An attached branch, a separate cluster or a fused ring can form.
     // With only nine vertices, any other six-cycle shares at least
     // three atoms with the original, hence belongs to the same block.
     let options = [
@@ -163,11 +163,14 @@ fn equal_backbones_select_the_larger_component_in_either_order() {
     faces.reverse();
     let tube = select_tube(&graph, &faces);
     assert_eq!(tube.sizes, expected);
-    assert_eq!(tube.rows, [0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    assert_eq!(
+        tube.sheet_indices,
+        [0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8]
+    );
 }
 
 #[test]
-fn tube_size_tracks_nonmesh_bonds_in_the_cached_topology() {
+fn tube_size_tracks_bonds_outside_the_cached_hexagon_mesh() {
     let mut frame = Frame {
         timestep: None,
         atom_ids: None,
@@ -201,7 +204,7 @@ fn tube_size_tracks_nonmesh_bonds_in_the_cached_topology() {
 }
 
 #[test]
-fn ambiguous_orientation_preserves_defects_without_a_word() {
+fn ambiguous_orientation_preserves_interface_rings_without_a_configuration() {
     let frame = crate::Frames::new(include_bytes!("../../tests/fixtures/rims.xyz").as_slice())
         .next_after(1)
         .unwrap()
@@ -230,12 +233,12 @@ fn ambiguous_orientation_preserves_defects_without_a_word() {
 }
 
 #[test]
-fn four_outer_groups_invalidate_the_whole_rim() {
+fn dangling_hexagons_invalidate_the_whole_rim() {
     let runs = vec![5, 1, 1, 1, 5, 1, 1, 1];
     let edge = Edge::from_labels(&[0, 3, 2, 1, 0, 3, 2, 1]).unwrap();
     let trace = Trace::from_mesh(edge, runs, (1..=16).collect());
     let Rim::FourOuter { groups } = &trace.rim else {
-        panic!("expected four_outer");
+        panic!("expected a dangling hexagon");
     };
     assert_eq!(groups, &[[2, 3, 4, 5], [10, 11, 12, 13]]);
     let analysis = Analysis {
@@ -261,7 +264,7 @@ fn four_outer_groups_invalidate_the_whole_rim() {
 }
 
 #[test]
-fn outer_sum_checks_the_word_against_the_mesh() {
+fn weighted_motif_count_checks_edge_length_against_the_mesh() {
     let mut analysis = Analysis {
         provisional: Vec::new(),
         tube: TubeSizes { total: 8, clean: 8 },
@@ -279,7 +282,7 @@ fn outer_sum_checks_the_word_against_the_mesh() {
     assert_eq!(counts.motif_sum(), 4);
     assert_eq!(counts.difference(), 0);
     assert!(analysis.outer_edge_check(1).is_none());
-    // A direct carbon is reported only at the outer position.
+    // Only an outer atom reports a direct attachment.
     connect(&mut analysis.outside, 0, 8).unwrap();
     connect(&mut analysis.outside, 1, 9).unwrap();
     let sites = analysis.rim_atoms(0).unwrap();
@@ -287,7 +290,7 @@ fn outer_sum_checks_the_word_against_the_mesh() {
     assert_eq!(sites[1].attached_rows, [10]);
     assert_eq!(sites[1].klein, Some(KleinType::Armchair));
     assert!(analysis.rim_atoms(1).is_none());
-    // Simulate an inconsistent measurement while keeping the word fixed.
+    // Change a mesh degree while keeping the edge configuration fixed.
     analysis.mesh_degrees[1] = 3;
     assert!(analysis.rim_atoms(0).is_none());
     let changed = analysis.outer_edge_check(0).unwrap();
@@ -298,9 +301,9 @@ fn outer_sum_checks_the_word_against_the_mesh() {
 #[test]
 fn rejects_chords_and_shared_vertices_without_a_shared_bond() {
     let mut adj = vec![Neighbors::default(); 6];
-    for (i, row) in adj.iter_mut().enumerate() {
-        row.push((i + 5) % 6);
-        row.push((i + 1) % 6);
+    for (i, neighbors) in adj.iter_mut().enumerate() {
+        neighbors.push((i + 5) % 6);
+        neighbors.push((i + 1) % 6);
     }
     assert_eq!(hexagons(&adj, None), [[0, 1, 2, 3, 4, 5]]);
     adj[0].push(3);
@@ -321,8 +324,8 @@ fn rejects_chords_and_shared_vertices_without_a_shared_bond() {
 
 #[test]
 fn local_search_matches_fresh_dfs_for_insertions_deletions_and_chords() {
-    // Two disjoint six-rings. The edge 2--3 is as far from root 0
-    // as a cycle edge can be. Vertex 12 is an external neighbor.
+    // Two disjoint hexagons. Bond 2–3 is as far from the starting atom 0
+    // as a ring bond can be. Atom 12 is an external neighbor.
     let mut graph = vec![Neighbors::default(); 13];
     for base in [0, 6] {
         for i in 0..6 {
@@ -389,7 +392,7 @@ fn invalid_numeric_inputs_do_not_silently_drop_bonds() {
 }
 
 #[test]
-fn finite_cycle_lifts_across_multiple_images_and_leaves_open_axes_alone() {
+fn ring_joins_across_periodic_images_and_leaves_open_axes_alone() {
     let square = [[5., 0., 9.], [6.5, 0., 9.], [6.5, 0., 10.5], [5., 0., 10.5]];
     let mut frame = Frame {
         atoms: square
@@ -408,9 +411,9 @@ fn finite_cycle_lifts_across_multiple_images_and_leaves_open_axes_alone() {
         atom.pos[0] += dx;
         atom.pos[2] += dz;
     }
-    let (wrapped, lifted) = bonds(&frame, 1.6).unwrap();
+    let (wrapped, joined) = bonds(&frame, 1.6).unwrap();
     assert_eq!(wrapped, graph);
-    assert_eq!(lifted, square);
+    assert_eq!(joined, square);
     frame.atoms[2].pos[1] += 6.;
     assert!(bonds(&frame, 1.6).unwrap().0[2].is_empty());
 }
@@ -433,7 +436,7 @@ fn strict_cutoff_and_periodic_network() {
             .unwrap()
             .0
             .iter()
-            .all(|row| row.is_empty())
+            .all(|neighbors| neighbors.is_empty())
     );
     assert_eq!(bonds(&frame, 1.6).unwrap_err(), "periodic_network");
     assert_eq!(bonds(&frame, 3.).unwrap_err(), "invalid_cutoff_or_cell");
@@ -452,32 +455,32 @@ fn eight_atom_rim() -> [boundary::Side; 8] {
 #[test]
 fn shortest_path_ties_follow_persistent_atom_ids() {
     // Two equal paths from 8 to 11. Both incident bonds must pick the
-    // same pentagon even when rows 9 and 10 swap.
+    // same pentagon when the atoms at indices 9 and 10 swap.
     let sides = eight_atom_rim();
     let mut outside = vec![Neighbors::default(); 12];
     for (u, v) in [(0, 8), (8, 9), (8, 10), (9, 11), (10, 11), (11, 1)] {
         connect(&mut outside, u, v).unwrap();
     }
-    let mut ids: Vec<_> = (0..12).collect();
-    for row in [9, 10] {
-        let cycles = defects::interface_rings(&sides, &outside, Some(&ids));
-        assert_eq!(cycles, [vec![1, 2, 12, row + 1, 9]]);
-        ids.swap(9, 10);
+    let mut atom_ids: Vec<_> = (0..12).collect();
+    for index in [9, 10] {
+        let cycles = defects::interface_rings(&sides, &outside, Some(&atom_ids));
+        assert_eq!(cycles, [vec![1, 2, 12, index + 1, 9]]);
+        atom_ids.swap(9, 10);
     }
 }
 
 #[test]
-fn a_bond_between_rim_atoms_has_only_one_shortest_ring() {
+fn a_chord_between_rim_atoms_selects_one_shortest_ring() {
     // Chord 0--4 splits an eight-atom rim into two pentagons. Starting
     // the search at opposite ends would select opposite halves.
     let sides = eight_atom_rim();
     let mut outside = vec![Neighbors::default(); 8];
     connect(&mut outside, 0, 4).unwrap();
-    let mut ids = [1, 2, 7, 6, 5, 4, 3, 8];
+    let mut atom_ids = [1, 2, 7, 6, 5, 4, 3, 8];
     for expected in [vec![1, 5, 6, 7, 8], vec![1, 2, 3, 4, 5]] {
-        let cycles = defects::interface_rings(&sides, &outside, Some(&ids));
+        let cycles = defects::interface_rings(&sides, &outside, Some(&atom_ids));
         assert_eq!(cycles, [expected]);
-        ids.rotate_left(4);
+        atom_ids.rotate_left(4);
     }
 
     let mut outside = vec![Neighbors::default(); 8];

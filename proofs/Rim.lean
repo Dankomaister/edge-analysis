@@ -1,10 +1,11 @@
 import Lattice
 
 /-!
-The ideal honeycomb model behind the walk in src/rim/trace.rs. Lengths use
-the lattice constant as unit. Multiplying both lattice coordinates by
-three makes the carbon vertices integral. Local adjacency is assumed to
-be that of an ideal honeycomb, even when the observed atoms are displaced.
+A run follows consecutive exposed sides of one hexagon. At visit j,
+kⱼ counts those sides and sⱼ labels the incoming lattice vector.
+The analyzer uses the ideal honeycomb even when atoms are displaced.
+Lengths use the lattice constant a as unit. Multiplying both lattice
+coordinates by three makes the carbon vertices integral.
 -/
 
 namespace SWCNT.Rim
@@ -50,7 +51,7 @@ def along (i : Label) : Nat → Label
   | 0 => i
   | k+1 => along i k + 1
 
-/-- The nonnegative version used by the Rust loop. -/
+/-- The analyzer computes sⱼ₊₁ = (sⱼ + kⱼ − 2) mod 6 by adding 4. -/
 def advance (i : Label) (k : Nat) : Label := Fin.ofNat 6 (i.val + k + 4)
 
 /-- Enter on the opposite side i+3, pass k exposed sides clockwise,
@@ -80,7 +81,8 @@ theorem total_turn (ks : List Nat) :
   | nil => decide
   | cons k ks ih => simp [netTurn, ih]; omega
 
-/-- Exact zero turn, stronger than equality of the final and initial labels. -/
+/-- For B exposed bonds in L runs, zero total turn requires B = 2L.
+An extra full turn would restore the starting label but fail this test. -/
 theorem balanced (ks : List Nat) : netTurn ks = 0 ↔ ks.sum = 2 * ks.length := by
   rw [total_turn]
   omega
@@ -93,8 +95,8 @@ theorem owner_change (both left right : Nat)
     (both = 1 ∧ left = 0 ∧ right = 0) ∨
     (both = 0 ∧ left = 1 ∧ right = 1) := by omega
 
-/-- Successive differences of the owner-change indices, including the
-next copy of the first index. See the windows(2) calculation in trace. -/
+/-- Run lengths are differences between successive positions where the
+hexagon owner changes. Include the next copy of the starting position. -/
 def gaps (a : Nat) : List Nat → List Nat
   | [] => []
   | b :: rest => (b - a) :: gaps b rest
@@ -127,6 +129,7 @@ def finish (i : Label) : List Nat → Label
   | [] => i
   | k :: ks => finish (advance i k) ks
 
+/-- Record one incoming lattice vector label per run, starting with i. -/
 def walk (i : Label) : List Nat → Edge
   | [] => []
   | k :: ks => i :: walk (advance i k) ks
@@ -199,9 +202,9 @@ theorem perimeter_chiral (i : Label) (ks : List Nat) (h : ks.sum = 2 * ks.length
   rw [perimeter_span, circuit i ks h, displacement_eq]
   simp [add,diff]
 
-/-- The marker formula in src/pipeline/markers.rs, relative to the preceding
-face center. In coordinates scaled by three, the offset from the new
-center is the sum of the two indicated steps. -/
+/-- Ideal rim marker at bond offset j within a run, relative to the
+preceding hexagon center. In coordinates scaled by three, the offset
+from the new center is the sum of two lattice vectors. -/
 def marker (i : Label) (j : Nat) : Vec :=
   add (neighbor i) (add (step (Fin.ofNat 6 (i.val + 3 + j)))
                        (step (Fin.ofNat 6 (i.val + 4 + j))))
@@ -217,8 +220,8 @@ theorem marker_position (i : Label) (j : Nat) :
   simp [add, diff]
   omega
 
-/-- Every emitted position agrees with the exposed-bond walk from the
-first vertex, after any prefix of runs and any offset within a run. -/
+/-- Each ideal marker lies on the path of exposed bonds from the first
+vertex, after any number of runs and any offset within a run. -/
 theorem marker_perimeter (i : Label) (ks : List Nat) (j : Nat) :
     add (displacement (walk i ks)) (marker (finish i ks) j) =
       add (vertex i) (add (perimeter i ks) (bonds (finish i ks + 3) j)) := by
@@ -226,7 +229,7 @@ theorem marker_perimeter (i : Label) (ks : List Nat) (j : Nat) :
   simp [add, diff]
   omega
 
-/-- Consecutive sites are one bond apart. At the end of a run the
+/-- Consecutive markers are one bond length apart. At the end of a run the
 next face supplies the same endpoint, including at the cyclic seam. -/
 theorem marker_bond (i : Label) (j : Nat) :
     normSq (diff (marker i (j+1)) (marker i j)) = 3 ∧
@@ -277,8 +280,8 @@ private theorem mirror_walk (i : Label) (ks : List Nat) :
     omega
 
 /-- Reflecting the physical rim reverses the order of the exposed runs.
-The label reflection i ↦ 1-i exchanges the two basis vectors. Both
-indices remain in the reporting sector when n and m are positive. -/
+The reflection i ↦ 1−i exchanges the basis vectors and the chiral indices.
+Both (n,m) and (m,n) lie in the reporting sector when n and m are positive. -/
 theorem mirror_chiral (i : Label) (ks : List Nat) (hb : ks.sum = 2 * ks.length) :
     chiral (walk (1-i) ks.reverse) = (chiral (walk i ks)).swap := by
   have h := (mirror_walk i ks).2
@@ -298,8 +301,8 @@ theorem walk_relabel (i d : Label) (ks : List Nat) :
     change (i+d) :: relabel d (walk (advance i k) ks) = (i+d) :: walk (advance (i+d) k) ks
     rw [ih,he]
 
-/-- Cutting the same balanced list between any two runs yields a cyclic
-shift once the arbitrary initial direction has been accounted for. -/
+/-- Changing the starting run on a balanced rim gives a cyclic shift
+once the initial lattice vector labels agree. -/
 theorem cut (i j : Label) (xs ys : List Nat)
     (h : (xs ++ ys).sum = 2 * (xs ++ ys).length) :
     ∃ d : Label, Shift (relabel d (walk i (xs ++ ys))) (walk j (ys ++ xs)) := by
@@ -313,6 +316,7 @@ theorem cut (i j : Label) (xs ys : List Nat)
   rw [walk_relabel, sub_add, walk_append, hf, walk_append j ys]
   exact ⟨walk a xs, walk j ys, rfl, rfl⟩
 
+/-- The reported edge configuration is independent of the starting run. -/
 theorem start_independent (i j r u : Label) (xs ys : List Nat)
     (h : (xs ++ ys).sum = 2 * (xs ++ ys).length)
     (h₁ : sector (chiral (relabel r (walk i (xs ++ ys)))))
@@ -359,7 +363,7 @@ theorem unroll_scale (p : Vec) (h : p ≠ (0,0)) : 0 < squared (cart p) := by
     have h₂ := Int.sq_nonneg (2*x+y)
     grind
 
--- Frame zero, in the chosen basis and with the canonical word cut.
+-- Frame 0 of the guide, in the chosen basis and at the canonical cut.
 example : walk 0 [2,2,3,2,1,2,2,3,2,1,2,3,2,2,2,1] =
     [0,0,0,1,1,0,0,0,1,1,0,0,1,1,1,1] := by decide
 
@@ -478,7 +482,7 @@ theorem reuse_topology {Topology Coordinates Result : Type}
   rw [valid, List.ext_getElem size rows]
   exact ⟨rfl, rfl⟩
 
-/-- An induced ring has six distinct vertices, all six perimeter bonds
+/-- A hexagonal face has six distinct vertices, all six perimeter bonds
 and none of the nine other possible bonds. Canonicalize it by starting
 at the smallest vertex and going to the smaller of its two neighbors. -/
 def inducedSix (g : Adj) (s a b c d e : Nat) : Prop :=
@@ -491,8 +495,8 @@ def inducedSix (g : Adj) (s a b c d e : Nat) : Prop :=
 def near (g : Adj) (s x : Nat) : Prop :=
   x = s ∨ x ∈ g s ∨ ∃ a ∈ g s, x ∈ g a
 
-/-- The scan starts at each changed row and marks possible roots two
-steps out in the current graph, which is undirected. -/
+/-- For each changed neighbor list, mark possible roots within two
+bonds in the current undirected graph. -/
 def dirty (current previous : Adj) (s : Nat) : Prop :=
   ∃ x, current x ≠ previous x ∧ near current x s
 
@@ -509,8 +513,8 @@ theorem clean_iff {g h : Adj} (sym : Symmetric g) {s : Nat} :
   · rintro agree ⟨x, changed, hx⟩
     exact changed (agree x (rev x s hx))
 
-/-- It suffices to check these rows in one of the two graphs. This
-also catches changes that would destroy a previously present ring. -/
+/-- Checking the neighbor lists in one graph also catches changes
+that would destroy a previously present hexagon. -/
 theorem near_reverse {g h : Adj} {s : Nat}
     (agree : ∀ x, near g s x → g x = h x) :
     ∀ x, near h s x → h x = g x := by
@@ -526,7 +530,7 @@ theorem near_reverse {g h : Adj} {s : Nat}
   · rw [← agree a (.inr (.inl edge))] at step
     exact .inr (.inr ⟨a, edge, step⟩)
 
-private theorem preserve_six {g h : Adj} (gs : Symmetric g) (hs : Symmetric h)
+private theorem preserve_hexagon {g h : Adj} (gs : Symmetric g) (hs : Symmetric h)
     {s a b c d e : Nat} (agree : ∀ x, near g s x → g x = h x) :
     inducedSix g s a b c d e → inducedSix h s a b c d e := by
   unfold inducedSix
@@ -540,13 +544,13 @@ private theorem preserve_six {g h : Adj} (gs : Symmetric g) (hs : Symmetric h)
     ← agree e (.inr (.inl se))]
   exact ring
 
-/-- Only the opposite vertex c can lie outside the checked rows.
+/-- Only the opposite vertex c can lie outside the checked neighborhood.
 All perimeter bonds and all possible chords are therefore determined,
 including absences. This proves equality of the rooted cycle sets. -/
 theorem reuse_root {g h : Adj} (gs : Symmetric g) (hs : Symmetric h)
     {s : Nat} (agree : ∀ x, near g s x → g x = h x) (a b c d e : Nat) :
     inducedSix g s a b c d e ↔ inducedSix h s a b c d e :=
-  ⟨preserve_six gs hs agree, preserve_six hs gs (near_reverse agree)⟩
+  ⟨preserve_hexagon gs hs agree, preserve_hexagon hs gs (near_reverse agree)⟩
 
 /-- A complete enumeration in the lexicographic order given by DFS
 on strictly increasing neighbor lists. -/

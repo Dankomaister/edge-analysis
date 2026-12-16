@@ -1,10 +1,10 @@
 import Std
 
 /-!
-Minimum-image bond test in an orthorhombic cell. All displacements, lengths
-and the radius use integer ticks of the same positive physical unit. L = 0
-denotes a nonperiodic axis. Nearest-integer rounding is specified by the
-half-cell bound, permitting either choice in a tie.
+Minimum-image carbon bond test in an orthorhombic cell. The displacement
+d, periodic length L and cutoff r represent Δ_α, D_α and r_c in the guide.
+They use a common unit of length. On an open axis, L = 0. The half-cell
+bound permits either nearest image in a tie.
 -/
 
 namespace SWCNT.Periodic
@@ -105,6 +105,8 @@ theorem minimum {d L u v : Point} (hu : ∀ i, Nearest (d i) (L i) (u i))
   unfold sq
   exact Int.add_le_add (Int.add_le_add (axis 0) (axis 1)) (axis 2)
 
+/-- A bond requires a distance strictly below the cutoff. The nearest
+image test succeeds exactly when some periodic image meets that cutoff. -/
 theorem bond_iff {d L u : Point} (hu : ∀ i, Nearest (d i) (L i) (u i)) (r : Int) :
     sq u < r*r ↔ ∃ v : Point, (∀ i, Image (d i) (L i) (v i)) ∧ sq v < r*r := by
   constructor
@@ -128,6 +130,8 @@ theorem component_bound {p : Point} {r : Int} (hr : 0 < r) (h : sq p < r*r) (i :
     omega
   · omega
 
+/-- When every periodic length exceeds twice the cutoff, at most one
+image displacement satisfies the bond test. -/
 theorem bond_unique {d L u v : Point} {r : Int} (hr : 0 < r)
     (cell : ∀ i, L i = 0 ∨ 2*r < L i)
     (hu : ∀ i, Image (d i) (L i) (u i)) (hv : ∀ i, Image (d i) (L i) (v i))

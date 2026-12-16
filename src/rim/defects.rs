@@ -1,9 +1,9 @@
-//! Shortest nonhexagonal rings connected to a candidate perimeter.
+//! Detect nonhexagonal interface rings on a candidate rim.
 use super::{bonds::Graph, boundary::Side};
 use std::collections::VecDeque;
 
-/// Return a shortest cycle through u--v. Removing this bond leaves a
-/// return path exactly when the bond lies on a cycle (Interface.lean).
+/// Find one shortest ring through bond u–v. Removing this bond leaves a
+/// return path exactly when the bond lies on a ring (Interface.lean).
 fn shortest_ring(graph: &Graph, u: usize, v: usize) -> Option<Vec<usize>> {
     let mut parent = vec![usize::MAX; graph.len()];
     let mut queue = VecDeque::from([v]);
@@ -29,8 +29,8 @@ fn shortest_ring(graph: &Graph, u: usize, v: usize) -> Option<Vec<usize>> {
     None
 }
 
-/// Use just this rim and C--C bonds owned by no hexagon. This prevents
-/// composite loops through the tube wall from masquerading as defects.
+/// Test each extra bond touching the rim. Allow only the current loop and
+/// bonds outside the hexagon mesh to exclude shortcuts through the wall.
 pub(super) fn interface_rings(
     sides: &[Side],
     outside: &Graph,
@@ -44,8 +44,8 @@ pub(super) fn interface_rings(
         graph[from].push(to);
         graph[to].push(from);
     }
-    // Break ties between equally short paths the same way after a dump
-    // reorders its rows. Keep the cached topology in original row order.
+    // When available, use atom IDs to break ties between equally short
+    // paths even after the input order changes. Keep the cache in input order.
     if let Some(ids) = atom_ids {
         for neighbors in &mut graph {
             neighbors.sort_by_id(ids);
@@ -55,21 +55,21 @@ pub(super) fn interface_rings(
     for side in sides {
         let u = side.from;
         for &v in &outside[u] {
-            // A chord occurs in both endpoints' outside lists. Its flag
-            // is symmetric (Interface.nonhex_symm), but tied return paths
-            // can differ by direction. Use the smaller ID as u just once.
+            // Test a chord between rim atoms once. The result is symmetric
+            // (Interface.nonhex_symm), but tied paths can depend on direction.
+            // Use the smaller atom ID or input index as u.
             let v_on_rim = graph[v].len() > outside[v].len();
             if v_on_rim && atom_ids.map_or(v < u, |ids| ids[v] < ids[u]) {
                 continue;
             }
             let Some(mut ring) = shortest_ring(&graph, u, v) else {
-                continue; // a dangling chain
+                continue; // No return path through the allowed bonds.
             };
             if ring.len() == 6 {
                 continue;
             }
-            // Ring diagnostics are undirected. Start at the smallest atom
-            // row and take its smaller neighbor first to remove duplicates.
+            // To remove duplicates, start at the smallest input index and
+            // visit the ring neighbor with lower index first.
             let start = (0..ring.len()).min_by_key(|&i| ring[i]).unwrap();
             ring.rotate_left(start);
             if ring[1] > ring[ring.len() - 1] {

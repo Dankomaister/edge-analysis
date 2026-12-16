@@ -183,6 +183,17 @@ fn stop_before_a_malformed_frame() {
 }
 
 #[test]
+fn rejected_rim_diagnostics_distinguish_interface_defects_and_dangling_hexagons() {
+    let case = Case::new();
+    fs::write(case.0.join("dump.xyz"), include_bytes!("fixtures/rims.xyz")).unwrap();
+    let output = case.command(&[]);
+    let summary = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{summary}");
+    assert!(summary.contains("1 rim(s) with interface defects"));
+    assert!(summary.contains("1 rim(s) with dangling hexagons (four consecutive outer atoms)"));
+}
+
+#[test]
 fn output_prefix_names_both_reports_and_leaves_defaults_untouched() {
     let case = Case::new();
     fs::write(case.0.join("dump.xyz"), include_bytes!("fixtures/rims.xyz")).unwrap();
@@ -355,7 +366,7 @@ fn ring_report_counts_only_selected_frames_when_confirming_transitions() {
         .next_after(1)
         .unwrap()
         .unwrap();
-    let rows = pentagon
+    let atom_records = pentagon
         .atoms
         .iter()
         .map(|atom| {
@@ -364,7 +375,12 @@ fn ring_report_counts_only_selected_frames_when_confirming_transitions() {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    let frame = |step| format!("{}\ntimestep={step}\n{rows}\n", pentagon.atoms.len());
+    let frame = |step| {
+        format!(
+            "{}\ntimestep={step}\n{atom_records}\n",
+            pentagon.atoms.len()
+        )
+    };
     // A box too small for the cutoff makes each gap unresolved.
     let gap = |step| format!("0\ntimestep={step} Lattice=\"1 0 0 0 1 0 0 0 1\"\n");
     let input = [
@@ -424,7 +440,7 @@ fn ring_report_counts_only_selected_frames_when_confirming_transitions() {
     for range in ["0,9,1", "2,13,1", "2,9,1"] {
         check(&table(&["--min-ring-samples", "1", "-r", range]), &[]);
     }
-    // Only the first odd frame establishes absence before timestep 9.
+    // Only the first odd frame establishes absence before report step 9.
     // On even frames no two successive selections contain the pentagon.
     check(&table(&["-r", "1,13,2"]), &[(9, 170)]);
     check(&table(&["-r", "3,13,2"]), &[]);

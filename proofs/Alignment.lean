@@ -1,7 +1,8 @@
 import Orientation
 
-/-! Exact spin registration in src/rim/alignment/spin.rs. Assume a fitted
-axis, a fixed list of paired wall atoms and a chosen axial sign. -/
+/-! Remove the remaining spin around the fitted tube axis. The wall
+atom matches are fixed. The sign d chooses the direction of the axis,
+and c and s give the cosine and sine of the rotation about z. -/
 
 namespace SWCNT.Alignment
 
@@ -49,9 +50,9 @@ theorem expand (ps : List (Pair R)) (d c s : R) (unit : c^2 + s^2 = 1) (sign : d
 
 variable [LE R] [LT R] [LawfulOrderLT R] [IsLinearOrder R] [OrderedRing R]
 
-/-- Normalizing the resultant minimizes the summed squared xy errors
-over every unit rotation and either permitted axis sign. The hypothesis
-on lengths is the sign comparison made before any outlier rejection. -/
+/-- Normalizing the resultant minimizes the sum of squared distances
+between matched atoms in the transverse plane. The comparison of resultant
+lengths chooses the axis sign before any outlier rejection. -/
 theorem least_squares (ps : List (Pair R)) (d c s r e a b : R)
     (sign : d^2 = 1) (unit : c^2 + s^2 = 1)
     (hc : cosSum ps d = r*c) (hs : sinSum ps d = r*s) (positive : 0 < r)

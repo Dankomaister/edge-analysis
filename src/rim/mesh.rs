@@ -1,4 +1,4 @@
-//! Induced six-cycles and cached connectivity. Coordinates are always frame-local.
+//! Hexagon faces and cached carbon bonds. Coordinates are always frame-local.
 use super::{
     bonds::Graph,
     boundary::{Boundaries, boundaries},
@@ -31,7 +31,8 @@ impl Topology {
     }
 }
 
-/// Enumerate induced six-cycles once: minimum atom first, smaller neighbor second.
+/// Find each six-membered carbon ring without chords once. Start at the
+/// smallest input index and visit the neighbor with lower index first.
 pub(super) fn hexagons(adj: &Graph, previous: Option<&Topology>) -> Vec<Hexagon> {
     fn extend(adj: &Graph, path: &mut Hexagon, len: usize, faces: &mut Vec<Hexagon>) {
         let last = path[len - 1];
@@ -55,8 +56,8 @@ pub(super) fn hexagons(adj: &Graph, previous: Option<&Topology>) -> Vec<Hexagon>
             extend(adj, path, len + 1, faces);
         }
     }
-    // Every possible edge or chord of a six-cycle touches a vertex at
-    // distance <= 2 from its minimum vertex. If those adjacency lists
+    // Each possible bond or chord of a hexagon touches an atom at most
+    // two bonds from its starting atom. If those adjacency lists
     // agree, the old and new rooted cycles agree in both directions.
     // Mark affected roots in the new graph (see Rim.lean).
     let previous = previous.filter(|t| t.bonds.len() == adj.len());
@@ -64,10 +65,10 @@ pub(super) fn hexagons(adj: &Graph, previous: Option<&Topology>) -> Vec<Hexagon>
     let mut cached = &[][..];
     if let Some(t) = previous {
         cached = t.faces.as_slice();
-        for (u, row) in adj.iter().enumerate() {
-            if *row != t.bonds[u] {
+        for (u, neighbors) in adj.iter().enumerate() {
+            if *neighbors != t.bonds[u] {
                 dirty[u] = true;
-                for &v in row {
+                for &v in neighbors {
                     dirty[v] = true;
                     for &w in &adj[v] {
                         dirty[w] = true;

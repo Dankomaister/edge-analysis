@@ -50,7 +50,7 @@ pub(super) struct Trajectory<'a, 'b> {
     radius: Option<f64>,
     unaligned: usize,
     axis_only: usize,
-    wide_timestamps: usize,
+    wide_report_steps: usize,
     wide_ids: usize,
 }
 
@@ -77,7 +77,7 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             radius: None,
             unaligned: 0,
             axis_only: 0,
-            wide_timestamps: 0,
+            wide_report_steps: 0,
             wide_ids: 0,
         })
     }
@@ -115,17 +115,17 @@ impl<'a, 'b> Trajectory<'a, 'b> {
         } else {
             ""
         };
-        let timestep = time.timestep;
+        let report_step = time.timestep;
         // Keep the exact continuous clock in every output. Restart offsets
         // can take it outside the raw input format's signed 64-bit range.
-        self.wide_timestamps += usize::from(i64::try_from(timestep).is_err());
+        self.wide_report_steps += usize::from(i64::try_from(report_step).is_err());
         let index = time.frame;
         let precision = self.precision;
         if let Some(out) = &mut self.aligned {
             writeln!(out, "{}", frame.atoms.len())?;
             writeln!(
                 out,
-                "Properties=species:S:1:pos:R:3{id}:motif:I:1 timestep={timestep} frame={index} pbc=\"F F F\" alignment={status}"
+                "Properties=species:S:1:pos:R:3{id}:motif:I:1 timestep={report_step} frame={index} pbc=\"F F F\" alignment={status}"
             )?;
             for (i, atom) in frame.atoms.iter().enumerate() {
                 let pos = coordinates.as_ref().map_or(atom.pos, |xyz| xyz[i]);
@@ -139,18 +139,18 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             writeln!(out, "{}", tube.len() + count)?;
             write!(
                 out,
-                "Properties=species:S:1:pos:R:3{id}:source_row:I:1:neighbors:I:4:motif:I:1 timestep={timestep} frame={index} alignment={status} tube_size={} edge_words=\"",
+                "Properties=species:S:1:pos:R:3{id}:source_row:I:1:neighbors:I:4:motif:I:1 timestep={report_step} frame={index} alignment={status} tube_size={} edge_words=\"",
                 tube.len()
             )?;
-            // Write an empty string too. OVITO can retain a previous
-            // frame's attribute if it is omitted from the header.
+            // edge_words lists the configurations reconstructed as markers.
+            // Write even an empty list so OVITO clears the previous frame's value.
             for (i, path) in paths.iter().enumerate() {
                 let sep = if i == 0 { "" } else { " " };
                 write!(out, "{sep}>{}", path.edge)?;
             }
             write!(out, "\" ")?;
             cell.write_xyz(out)?;
-            write_bonds(bonds, timestep, &cell, &frame, &tube)?;
+            write_bonds(bonds, report_step, &cell, &frame, &tube)?;
             for atom in tube {
                 let i = atom.source_row - 1;
                 write_atom(out, &frame, i, atom.pos, precision)?;
@@ -172,7 +172,7 @@ impl<'a, 'b> Trajectory<'a, 'b> {
         }
         if self.unaligned > 0 {
             eprintln!(
-                "{} frame(s) written unaligned because the CNT axis was uncertain",
+                "{} frame(s) written unaligned because the tube axis was uncertain",
                 self.unaligned
             );
         }
@@ -182,10 +182,10 @@ impl<'a, 'b> Trajectory<'a, 'b> {
                 self.axis_only
             );
         }
-        if self.wide_timestamps > 0 {
+        if self.wide_report_steps > 0 {
             eprintln!(
-                "warning: {} exported frame(s) have continuous timesteps outside the signed 64-bit XYZ input range",
-                self.wide_timestamps
+                "warning: {} exported frame(s) have report steps outside the signed 64-bit XYZ input range",
+                self.wide_report_steps
             );
         }
         if self.wide_ids > 0 {
@@ -332,7 +332,7 @@ fn unroll<'a>(
 // trajectory modifier reads the same graph as a LAMMPS dump local file.
 fn write_bonds(
     out: &mut impl Write,
-    timestep: i128,
+    report_step: i128,
     cell: &Cell,
     frame: &Frame,
     tube: &[TubeAtom],
@@ -346,7 +346,7 @@ fn write_bonds(
     let count = pairs.clone().count();
     writeln!(
         out,
-        "ITEM: TIMESTEP\n{timestep}\nITEM: NUMBER OF BONDS\n{count}"
+        "ITEM: TIMESTEP\n{report_step}\nITEM: NUMBER OF BONDS\n{count}"
     )?;
     let x = if cell.radius.is_some() { "pp" } else { "ff" };
     writeln!(out, "ITEM: BOX BOUNDS {x} ff ff")?;
@@ -354,10 +354,12 @@ fn write_bonds(
         writeln!(out, "{lo} {}", lo + length)?;
     }
     writeln!(out, "ITEM: BONDS batom1 batom2")?;
-    // In the absence of an ID column OVITO uses the one-based XYZ rows.
-    let id = |row: usize| match &frame.atom_ids {
-        Some(ids) => ids[tube[row - 1].source_row - 1],
-        None => row as u64,
+    // Neighbors use one-based sheet indices. Map each index back to the
+    // input position to look up its explicit atom ID. Without IDs, OVITO
+    // identifies particles by their position on the sheet itself.
+    let id = |sheet_index: usize| match &frame.atom_ids {
+        Some(ids) => ids[tube[sheet_index - 1].source_row - 1],
+        None => sheet_index as u64,
     };
     for (a, b) in pairs {
         writeln!(out, "{} {}", id(a), id(b))?;

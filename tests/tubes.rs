@@ -5,7 +5,7 @@ use edge_analysis::{
 use std::f64::consts::TAU;
 
 /// Cut a strip from the honeycomb lattice and roll it without using the
-/// analyzer's bond graph or lattice labels. Advancing (n,m) wraps once.
+/// analyzer's bond graph or lattice vector labels. Advancing (n,m) wraps once.
 fn tube(n: i64, m: i64) -> Frame {
     let a = 1.42 * 3.0_f64.sqrt();
     let site = |u: f64, v: f64| (a * (u + v / 2.), -a * 3.0_f64.sqrt() * v / 2.);
@@ -36,7 +36,7 @@ fn tube(n: i64, m: i64) -> Frame {
     }
 }
 
-fn check(frame: &Frame, indices: (i64, i64), sequence: &str) {
+fn check(frame: &Frame, indices: (i64, i64), configuration: &str) {
     let rims = analyze(frame, 1.85).unwrap().rims;
     assert_eq!(rims.len(), 2);
     let mut assigned = std::collections::BTreeSet::new();
@@ -45,9 +45,9 @@ fn check(frame: &Frame, indices: (i64, i64), sequence: &str) {
             panic!("expected an intact rim");
         };
         assert_eq!(edge.chirality(), indices);
-        assert_eq!(edge.to_string(), sequence);
-        assert_eq!(atoms.len(), 2 * sequence.len());
-        // The two ends must also be disjoint in physical XYZ rows.
+        assert_eq!(edge.to_string(), configuration);
+        assert_eq!(atoms.len(), 2 * configuration.len());
+        // Each input atom can belong to at most one end.
         let sites = edge.atom_sites().unwrap();
         for (i, motif) in edge.motifs().unwrap().iter().enumerate() {
             for &p in &motif.positions {
@@ -56,13 +56,13 @@ fn check(frame: &Frame, indices: (i64, i64), sequence: &str) {
                 assert_eq!(sites[p].kind.is_some(), motif.mesh_degree == 2);
             }
         }
-        let atom = |id: usize| &frame.atoms[id - 1];
-        for (i, &id) in atoms.iter().enumerate() {
-            assert_eq!(atom(id).species, "C");
+        let atom = |input_position: usize| &frame.atoms[input_position - 1];
+        for (i, &input_position) in atoms.iter().enumerate() {
+            assert_eq!(atom(input_position).species, "C");
             let next = atoms[(i + 1) % atoms.len()];
             let mut distance = 0.0_f64;
             for (k, cell) in frame.cell.into_iter().enumerate() {
-                let mut d = atom(id).pos[k] - atom(next).pos[k];
+                let mut d = atom(input_position).pos[k] - atom(next).pos[k];
                 if let Some(size) = cell {
                     d -= size * (d / size).round();
                 }
@@ -71,7 +71,7 @@ fn check(frame: &Frame, indices: (i64, i64), sequence: &str) {
             assert!((1.38..1.43).contains(&distance));
         }
     }
-    assert_eq!(assigned.len(), 4 * sequence.len());
+    assert_eq!(assigned.len(), 4 * configuration.len());
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn slit_tube_has_no_complete_rim() {
 /// Join the two outer vertices by a polygonal arc extending above the tube.
 fn attach_top_ring(size: usize) -> (Frame, Vec<usize>) {
     let mut frame = tube(10, 0);
-    let mut ring = vec![77, 78, 96]; // one-based rows of the existing zigzag
+    let mut ring = vec![77, 78, 96]; // one-based input positions on the existing rim
     let [x, y, z] = frame.atoms[ring[2] - 1].pos;
     let step = TAU / size as f64;
     let radius = y / step.sin();
@@ -173,8 +173,11 @@ fn check_one_defect(frame: &Frame, mut ring: Vec<usize>, mut bottom: Vec<usize>)
     bottom.sort_unstable();
     assert_eq!(*atoms, bottom);
     assert_eq!(rings.len(), 1);
-    // The undirected ring can start at any row and go either way.
-    let offset = ring.iter().position(|&id| id == rings[0][0]).unwrap();
+    // The undirected ring can start at any atom and go either way.
+    let offset = ring
+        .iter()
+        .position(|&input_position| input_position == rings[0][0])
+        .unwrap();
     ring.rotate_left(offset);
     if rings[0][1] != ring[1] {
         ring[1..].reverse();
@@ -200,7 +203,7 @@ fn klein_attaches_to_one_outer_atom_independently_of_chain_length() {
         let clean = analyze(&frame, 1.85).unwrap();
         assert_eq!(clean.rims.len(), 2);
         assert_eq!(clean.tube_size(), frame.atoms.len());
-        // Cutting the strip can already leave dangling carbons on the other rim.
+        // Cutting the strip can leave attached carbons on the other rim.
         let baseline = (0..clean.rims.len())
             .map(|i| {
                 clean
@@ -229,11 +232,11 @@ fn klein_attaches_to_one_outer_atom_independently_of_chain_length() {
             assert_eq!(analysis.tube_size(), frame.atoms.len() - 1); // Exclude Fe.
             assert_eq!(analysis.tube_size_clean(), clean.tube_size_clean());
             let mut found = 0;
-            let mut decorated = 0;
+            let mut klein_sites = 0;
             for i in 0..analysis.rims.len() {
                 let report = analysis.edge_report(i).unwrap();
                 assert_eq!(report.string, clean.edge_report(i).unwrap().string);
-                decorated += report.klein.armchair + report.klein.zigzag + report.klein.hexagon;
+                klein_sites += report.klein.armchair + report.klein.zigzag + report.klein.hexagon;
                 let expected = clean.rim_atoms(i).unwrap();
                 let actual = analysis.rim_atoms(i).unwrap();
                 assert_eq!(expected.len(), actual.len());
@@ -252,7 +255,7 @@ fn klein_attaches_to_one_outer_atom_independently_of_chain_length() {
                 }
             }
             assert_eq!(found, usize::from(length > 0));
-            assert_eq!(decorated, baseline + found);
+            assert_eq!(klein_sites, baseline + found);
         }
     }
 }
@@ -346,7 +349,7 @@ fn two_direct_carbons_give_one_klein_site_across_a_periodic_face() {
 }
 
 #[test]
-fn dangling_chain_and_added_hexagon_leave_both_rims_valid() {
+fn attached_chain_and_protruding_hexagon_leave_both_rims_valid() {
     let (mut chain, _) = attach_top_ring(7);
     chain.atoms.pop(); // break the new cycle
     check(&chain, (10, 0), "0000000000");
@@ -387,14 +390,14 @@ fn dangling_chain_and_added_hexagon_leave_both_rims_valid() {
             .find(|m| m.kind == MotifType::ProtrudingHexagon)
             .unwrap();
         let sites = edge.atom_sites().unwrap();
-        let mut rows = Vec::new();
+        let mut input_positions = Vec::new();
         for &p in &protrusion.positions {
             assert_eq!(sites[p].kind, Some(AtomType::Hexagon));
             assert_eq!(&motifs[sites[p].motif], protrusion);
-            rows.push(atoms[p]);
+            input_positions.push(atoms[p]);
         }
-        rows.sort_unstable();
-        assert_eq!(rows, ring[3..]);
+        input_positions.sort_unstable();
+        assert_eq!(input_positions, ring[3..]);
     }
     lengths.sort_unstable();
     assert_eq!(lengths, [10, 11]);
@@ -413,15 +416,15 @@ fn nonhexagonal_ring_only_invalidates_the_attached_end() {
             .collect();
         check_one_defect(&frame, ring.clone(), bottom.clone());
 
-        // Move the new ring across a periodic seam and reverse the row order.
+        // Move the new ring across a periodic seam and reverse the atom order.
         frame.cell = [Some(50.); 3];
         frame.atoms.reverse();
         for atom in &mut frame.atoms {
             let [x, y, z] = atom.pos;
             atom.pos = [z - 20., x, y].map(|p| p.rem_euclid(50.));
         }
-        for id in ring.iter_mut().chain(&mut bottom) {
-            *id = frame.atoms.len() + 1 - *id;
+        for input_position in ring.iter_mut().chain(&mut bottom) {
+            *input_position = frame.atoms.len() + 1 - *input_position;
         }
         check_one_defect(&frame, ring, bottom);
     }

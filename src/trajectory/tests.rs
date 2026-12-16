@@ -36,7 +36,7 @@ fn read_into_reuses_storage_and_resets_metadata() {
 }
 
 #[test]
-fn chunk_boundaries_preserve_rows_and_absolute_errors() {
+fn chunk_boundaries_preserve_atom_records_and_absolute_errors() {
     let truncated = NATIVE.replace("03.004 -8 3", "03.004 -8");
     let input = format!("{NATIVE}{truncated}");
     for size in [1, 13, 61, 127, 198, 1024] {
@@ -193,8 +193,8 @@ fn lammps_column_counts_and_ids_use_the_same_field_boundaries() {
     let input = NATIVE.replace("coord", "id");
     // Both compact and general parsing must recognize the extra field.
     // Otherwise an auxiliary value can silently become an atom's ID.
-    for row in ["C 01.2 02.03 03.004", "C 1 2 3"] {
-        let malformed = input.replace("C 01.2 02.03 03.004 -8 3", &format!("{row} -8\u{a0}5 3"));
+    for record in ["C 01.2 02.03 03.004", "C 1 2 3"] {
+        let malformed = input.replace("C 01.2 02.03 03.004 -8 3", &format!("{record} -8\u{a0}5 3"));
         let err = Frames::new(malformed.as_bytes())
             .next()
             .unwrap()

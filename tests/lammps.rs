@@ -36,13 +36,13 @@ fn frames_refresh_columns_counts_and_periodic_axes() {
 
 #[test]
 fn scaled_positions_use_the_lower_bounds_even_on_nonperiodic_axes() {
-    for (columns, row, expected) in [
+    for (columns, record, expected) in [
         ("ys element zs xs", "0.5 C 0.75 0.25", [-2.5, 12., 5.]),
         ("zsu xsu ysu element", "1.5 -0.5 2 C", [-10., 18., 20.]),
     ] {
         let text = ONE
             .replace("id z element y x", columns)
-            .replace("9 2 C 12 4", row);
+            .replace("9 2 C 12 4", record);
         let frame = Frames::new(text.as_bytes()).next().unwrap().unwrap();
         assert_eq!(frame.atoms[0].pos, expected);
     }
@@ -98,7 +98,7 @@ fn truncated_headers_and_overflowing_scaled_coordinates_are_errors() {
 }
 
 #[test]
-fn skipped_rows_are_validated_even_when_a_parallel_restart_scan_fails() {
+fn skipped_atom_records_are_validated_even_when_a_parallel_restart_scan_fails() {
     let bad = ONE.replace("500", "510").replace("C 12", "C bad");
     let last = ONE.replace("500", "520");
     // The restart at 500 requires parsing the malformed preceding snapshot.

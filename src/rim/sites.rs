@@ -1,9 +1,10 @@
-//! Resolve lattice sites back to original input rows and their off-mesh bonds.
+//! Match rim atoms to their input positions and bonds outside the hexagon mesh.
 use super::{Analysis, Rim};
 use crate::{AtomSite, AtomType, MotifType};
 use std::fmt;
 
-/// Per-atom annotation for an outer Z, A or H with an attached carbon.
+/// A Klein site is an outer atom with a carbon bond outside the hexagon
+/// mesh. The atom keeps its original Z, A or H label.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KleinType {
     /// An isolated zigzag site with an attachment.
@@ -35,25 +36,26 @@ impl fmt::Display for KleinType {
     }
 }
 
-/// One position on a valid rim, combining the lattice word and the carbon graph.
+/// One atom on an accepted rim, combining the edge configuration and carbon bonds.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RimAtom {
-    /// One-based row in the frame, including non-carbon rows in the numbering.
+    /// One-based input position in this frame, counting all species.
+    /// This position can differ from an explicit atom ID in [crate::Frame::atom_ids].
     pub atom_row: usize,
-    /// Original word-derived label, partners and motif membership.
+    /// Label, partners and motif membership from the edge configuration.
     pub site: AtomSite,
     /// Named Klein type, if this outer atom has both a Z/A/H label and an attachment.
     pub klein: Option<KleinType>,
-    /// Direct carbon neighbors outside the hexagon mesh, as one-based rows.
-    /// Reported for outer edge atoms only.
+    /// One-based input positions of directly attached carbon neighbors.
+    /// Only outer atoms report attachments.
     pub attached_rows: Vec<usize>,
 }
 
-/// Two counts of the outer edge atoms of one valid rim. The mesh supplies
-/// the first count and the lattice word supplies the motif counts.
+/// Two measurements of edge length on an accepted rim. The hexagon mesh
+/// gives a direct count and the edge configuration gives a weighted motif count.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OuterEdgeCheck {
-    /// Twofold atoms counted directly on the mesh.
+    /// Rim atoms with mesh degree 2.
     pub outer_edge_atoms: usize,
     /// Number of Z motifs.
     pub zigzag_sites: usize,
@@ -81,9 +83,9 @@ impl OuterEdgeCheck {
 }
 
 impl Analysis {
-    /// All atoms of a valid rim in boundary order, using a zero-based rim index.
-    /// Returns `None` for a missing, defective or inconsistent rim.
-    /// Only the first bond to each attached carbon matters (see `Klein.lean`).
+    /// All atoms of an accepted rim in boundary order, using a zero-based rim index.
+    /// Returns `None` for a missing, rejected or inconsistent rim.
+    /// Only direct attachments determine Klein sites (see `Klein.lean`).
     pub fn rim_atoms(&self, rim_index: usize) -> Option<Vec<RimAtom>> {
         let Rim::Valid { edge, runs, atoms } = self.rims.get(rim_index)? else {
             return None;
@@ -119,8 +121,8 @@ impl Analysis {
         Some(result)
     }
 
-    /// Check the rim at the zero-based index in [Analysis::rims].
-    /// Returns `None` for a missing rim, a defect or an undecodable boundary.
+    /// Check the edge length at the zero-based rim index in [Analysis::rims].
+    /// Returns `None` for a missing, rejected or undecodable rim.
     pub fn outer_edge_check(&self, rim_index: usize) -> Option<OuterEdgeCheck> {
         let Rim::Valid { edge, runs, atoms } = self.rims.get(rim_index)? else {
             return None;
@@ -135,10 +137,10 @@ impl Analysis {
             protruding_hexagons: 0,
             other_outer_atoms: 0,
         };
-        // Count outer edge atoms directly on the mesh, independently of
-        // the labels, motif membership and word length.
-        for &row in atoms {
-            let degree = self.mesh_degrees.get(row.checked_sub(1)?)?;
+        // Count outer atoms on the mesh independently of the lattice
+        // vector labels, motif membership and step count.
+        for &position in atoms {
+            let degree = self.mesh_degrees.get(position.checked_sub(1)?)?;
             counts.outer_edge_atoms += usize::from(*degree == 2);
         }
         for motif in edge.motifs()? {

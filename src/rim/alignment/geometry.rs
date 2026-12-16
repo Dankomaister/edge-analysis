@@ -89,9 +89,9 @@ pub(super) fn axis(xyz: &[Point], faces: &[Hexagon]) -> Option<Point> {
 // Algebraic circle fit in the plane perpendicular to the axis. The
 // coordinates have zero mean, so the unknown constant drops out of both
 // normal equations for the center.
-pub(super) fn circle_center(xyz: &[Point], ids: &[usize]) -> Option<[f64; 2]> {
+pub(super) fn circle_center(xyz: &[Point], indices: &[usize]) -> Option<[f64; 2]> {
     let (mut xx, mut xy, mut yy, mut xr, mut yr) = (0., 0., 0., 0., 0.);
-    for &i in ids {
+    for &i in indices {
         let [x, y, _] = xyz[i];
         xx += x * x;
         xy += x * y;

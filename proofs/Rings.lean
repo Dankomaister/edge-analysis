@@ -1,11 +1,11 @@
 import Std
 
 /-!
-Interface ring histories. Each selected frame gives a collection of cycles.
-Identity depends only on the atom IDs in a cycle. For one key, a Boolean
-observation per selected frame drives a symmetric confirmation rule.
-A true observation means the ring is closed, false means open. A confirmed
-closure at either selection boundary excludes all periods of that ID.
+The analyzer tracks exposed hexagons and interface defects by their sets
+of atom IDs. Each selected frame supplies a sighting (true) or a miss
+(false) for each ring. The same confirmation rule applies to closure and
+opening. A ring closed at either selection boundary after confirmation
+has an incomplete history, so the report excludes all its closed periods.
 -/
 
 namespace SWCNT.Rings
@@ -31,8 +31,8 @@ theorem key_eq_iff {a b : List Nat} (ha : a.Nodup) (hb : b.Nodup) :
     simpa [key] using (show id ∈ key a ↔ id ∈ key b by rw [h])
   · exact fun h => key_perm ((List.perm_ext_iff_of_nodup ha hb).mpr h)
 
-/-- A simple cycle and distinct IDs per row give the premise of key_eq_iff.
-The identity map models one-based row numbers when IDs are absent. -/
+/-- A simple cycle with distinct atom IDs satisfies key_eq_iff.
+Without explicit IDs, the analyzer numbers atoms from one in input order. -/
 theorem mapped_ids {rows : List Nat} (simple : rows.Nodup) (ids : Nat → Nat)
     (distinct : ∀ a b, ids a = ids b → a = b) : (rows.map ids).Nodup := by
   unfold List.Nodup
@@ -50,8 +50,8 @@ theorem present_iff {target : List Nat} {rings : List (List Nat)}
   exact ⟨fun ⟨r, h, eq⟩ => ⟨r, h, (key_eq_iff ht (hr r h)).mp eq⟩,
          fun ⟨r, h, eq⟩ => ⟨r, h, (key_eq_iff ht (hr r h)).mpr eq⟩⟩
 
-/-- Take one owner per consecutive group of exposed sides. The same
-owner may appear in multiple groups, including across the loop cut. -/
+/-- Keep one owner per run of consecutive exposed sides. The same
+owner may appear in several runs or on both sides of the cut. -/
 theorem owner_mem (face : Nat) (sides : List Nat) :
     face ∈ sides.eraseReps ↔ face ∈ sides := by
   have loop (xs : List Nat) (a : Nat) (acc : List Nat) :
@@ -67,8 +67,8 @@ theorem owner_mem (face : Nat) (sides : List Nat) :
         grind
   cases sides <;> simp [List.eraseReps, List.eraseRepsBy, loop]
 
-/-- For a candidate loop, the set of collected keys contains exactly
-exposed faces and detected defects. Both inputs use the current frame's IDs. -/
+/-- A candidate rim contributes its exposed hexagons and detected
+interface defects. Both inputs use the current frame's atom IDs. -/
 theorem observed_keys_iff (target sides : List Nat) (face : Nat → List Nat)
     (defects : List (List Nat)) :
     key target ∈ (((sides.eraseReps.map face) ++ defects).map key).eraseDups ↔
@@ -76,8 +76,8 @@ theorem observed_keys_iff (target sides : List Nat) (face : Nat → List Nat)
       (∃ d ∈ defects, key d = key target) := by
   simp [List.map_append, List.mem_map, owner_mem, Function.comp_def]
 
-/-- The registry lists keys in order of discovery, including keys whose
-histories will later be filtered out. Serial numbers are one-based. -/
+/-- Ring numbers start at one and follow first detection order, even
+for rings whose histories the filter later excludes. -/
 def serial (keys : List (List Nat)) (a : List Nat) := keys.idxOf a + 1
 
 theorem serial_new {keys : List (List Nat)} {a : List Nat} (fresh : a ∉ keys) :
@@ -100,7 +100,9 @@ theorem serial_eq_iff {keys : List (List Nat)} {a b : List Nat}
   · rintro rfl; rfl
 
 /-! Indices count *selected* frames. The first e observations are at
-indices 0 through e-1, even if the global frame stride exceeds one. -/
+indices 0 through e−1, even if the global frame stride exceeds one.
+`Run` denotes a maximal streak of selected frames satisfying a predicate.
+Here k is the confirmation threshold N of `--min-ring-samples`. -/
 
 variable (seen : Nat → Bool)
 
@@ -147,7 +149,7 @@ theorem suffix_iff (s e : Nat) : Suffix seen s e ↔ s + samples seen e = e := b
         exact ⟨Nat.le_refl _, fun _ => by simpa using no, fun i lo hi => by omega⟩
 
 /-- At e < n the current predicate has become false. At e = n no more
-observations are available. Both cases finish a nonempty run. -/
+observations are available. Both cases finish a nonempty streak. -/
 def Closes (n e : Nat) : Prop :=
   0 < samples seen e ∧ e ≤ n ∧ (e < n → seen e = false)
 
@@ -159,8 +161,8 @@ structure Run (n s e : Nat) : Prop where
 
 variable {seen} {s e i n : Nat}
 
-/-- Recover the start of every maximal run from the sample count,
-independently of the timestamps. This includes runs ending at EOF. -/
+/-- Recover the start of every maximal streak from the sample count,
+independently of the report steps. This includes streaks ending at EOF. -/
 theorem run_iff : Run seen n s e ↔ Closes seen n e ∧ s = e - samples seen e := by
   have := samples_le seen e
   constructor
@@ -186,7 +188,7 @@ theorem covered {i : Nat} (hi : i < n) (yes : seen i) :
     exact ⟨_,i+1,run_iff.mpr ⟨close, rfl⟩, by omega, by omega⟩
 termination_by n-i
 
-/-- Two different maximal runs of the same predicate cannot share a frame. -/
+/-- Two different maximal streaks of the same predicate cannot share a frame. -/
 theorem unique {s' e' : Nat} (a : Run seen n s e) (b : Run seen n s' e')
     (lo : s ≤ i) (hi : i < e) (lo' : s' ≤ i) (hi' : i < e') :
     s = s' ∧ e = e' := by
@@ -202,7 +204,7 @@ theorem unique {s' e' : Nat} (a : Run seen n s e) (b : Run seen n s' e')
     rw [b.after (by omega)] at this
     contradiction
 
-/-- The first and last samples within a nonempty half-open run. -/
+/-- The first and last samples within a nonempty half-open streak. -/
 theorem Run.endpoints (r : Run seen n s e) : seen s ∧ seen (e-1) := by
   have := r.nonempty
   exact ⟨r.suffix.2.2 s (Nat.le_refl _) r.nonempty, r.suffix.2.2 (e-1) (by omega) (by omega)⟩
@@ -250,10 +252,10 @@ theorem missed_event (stride : Nat) (gap : 1 < stride) :
     | succ j => rw [Nat.succ_mul]; omega
   simp [this]
 
-/-! Symmetric confirmation. A raw streak is a maximal run of matches
-to a chosen Boolean value. A complete period is a maximal run of the
-confirmed closed state with selected open frames on both sides. A ring
-may have several such periods within its lifetime. -/
+/-! Symmetric confirmation. A raw streak consists of consecutive
+sightings or consecutive misses. A complete closed period is a maximal
+interval [s,e) of the confirmed closed state with selected open frames
+on both sides. A ring can have several such periods in its lifespan. -/
 
 variable {b : Bool} {k : Nat}
 
@@ -357,8 +359,8 @@ theorem transition_iff (hi : i < n) :
   · rintro ⟨diff,e,r,fits⟩
     exact ⟨diff, by rw [r.confirmed_eq (Nat.le_refl _) r.nonempty, ite_eq_left fits]⟩
 
-/-- In a confirmed run [s,e) the observed boundaries are dated to
-the first matching raw frame. EOF supplies no evidence for opening. -/
+/-- For a closed period [s,e), date each boundary to the first
+matching observation. EOF supplies no evidence for opening. -/
 theorem boundaries (life : Run (confirmed seen n k) n s e) :
     (∃ t, Run (matchesState seen true) n s t ∧ k ≤ t-s) ∧
     (e < n → ∃ t, Run (matchesState seen false) n e t ∧ k ≤ t-e) := by
@@ -689,14 +691,14 @@ theorem short_final (r : Run (matchesState seen b) n s n) (short : n-s < k) :
   have := r.nonempty
   rw [r.confirmed_eq (by omega) (by omega), ite_eq_right (by omega)]
 
-/-- A whole lifetime includes both the closed periods and the intervening
-open intervals. Each pair of timestamps gives a closure and its opening. -/
+/-- A ring's lifespan includes the closed periods and the intervening
+open intervals. Each pair gives the report steps of closure and opening. -/
 def elapsed (start stop : Int) : List (Int × Int) → Int
   | [] => stop - start
   | (next,finish) :: rest => (stop - start) + (next - stop) + elapsed next finish rest
 
 /-- For chronological periods the sum of those durations telescopes to
-the final opening time minus the first formation time. The algebraic
+the final opening step minus the first closure step. The algebraic
 identity also holds for arbitrary signed differences. -/
 theorem lifespan (start stop : Int) (rest : List (Int × Int)) :
     elapsed start stop rest = (((start,stop) :: rest).getLast (by simp)).2 - start := by
@@ -707,7 +709,8 @@ theorem lifespan (start stop : Int) (rest : List (Int × Int)) :
     rw [elapsed, ih, List.getLast_cons_cons]
     omega
 
-/-- Individual period before filtering on ID. -/
+/-- One closed period before filtering by ring ID. The list ids gives
+the atom IDs and number is the assigned ring number. -/
 structure Record where
   ids : List Nat
   first : Nat

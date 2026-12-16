@@ -1,7 +1,12 @@
-//! Exact lattice operations. See Lattice.lean and Rim.lean.
+//! Graphene lattice vectors, edge configurations and chiral indices.
+//! See Lattice.lean and Rim.lean.
 use std::fmt;
 
-/// An oriented cyclic word in the six shortest graphene lattice directions.
+/// An oriented edge configuration, recorded as a cyclic sequence of lattice vector labels.
+///
+/// The six shortest nonzero graphene lattice vectors join neighboring hexagon
+/// centers. Labels 0 through 5 number these vectors clockwise in 60° steps.
+/// On a rim, each run of exposed sides contributes one incoming vector label.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Edge {
     labels: Vec<u8>,
@@ -9,7 +14,10 @@ pub struct Edge {
 }
 
 impl Edge {
-    /// Preserve the user's basis and traversal direction. Only the starting point changes.
+    /// Choose the canonical cut, the smallest cyclic shift in dictionary order.
+    /// Preserve the supplied basis and walking direction. Returns `None` if
+    /// the sequence is empty or a label lies outside 0 through 5.
+    /// [Self::atom_sites] checks whether the labels describe a balanced rim.
     pub fn from_labels(labels: &[u8]) -> Option<Self> {
         let mut edge = Self::in_given_order(labels)?;
         edge.canonicalize();
@@ -32,18 +40,18 @@ impl Edge {
     }
 
     fn canonicalize(&mut self) -> usize {
-        let s = &self.labels;
-        let rotation = |i| s[i..].iter().chain(&s[..i]);
-        let offset = (0..s.len())
-            .min_by(|&i, &j| rotation(i).cmp(rotation(j)))
+        let labels = &self.labels;
+        let shift = |i| labels[i..].iter().chain(&labels[..i]);
+        let offset = (0..labels.len())
+            .min_by(|&i, &j| shift(i).cmp(shift(j)))
             .unwrap_or(0);
         self.labels.rotate_left(offset);
         offset
     }
 
-    /// The incoming step at each hexagon is followed by a clockwise turn
-    /// of k - 2 for 1 to 5 exposed sides. Reject a net turn, even a full 360°.
-    /// Return the cyclic offset too, so the atom trace can follow the labels.
+    /// A run of k exposed sides turns the incoming lattice vector clockwise
+    /// by (k − 2) × 60°. A balanced loop has zero net turn, even before
+    /// reducing modulo 360°. Return the canonical cut to align the rim atoms.
     pub(crate) fn from_runs(runs: &[usize]) -> Option<(Self, usize)> {
         if runs.is_empty()
             || runs.iter().any(|k| !(1..=5).contains(k))
@@ -51,11 +59,11 @@ impl Edge {
         {
             return None;
         }
-        let mut direction = 0;
+        let mut incoming = 0;
         let mut labels = Vec::with_capacity(runs.len());
         for &k in runs {
-            labels.push(direction);
-            direction = ((usize::from(direction) + k + 4) % 6) as u8;
+            labels.push(incoming);
+            incoming = ((usize::from(incoming) + k + 4) % 6) as u8;
         }
         // Choose a unique basis by rotations only. A reflection would lose handedness.
         for _ in 0..6 {
@@ -70,19 +78,19 @@ impl Edge {
                 *label = (*label + 1) % 6;
             }
         }
-        None // Zero translation: not a tube circuit.
+        None // A zero chiral vector gives no circumference.
     }
 
-    /// Invert next = (direction + k - 2) mod 6, including the seam.
+    /// Invert next = (incoming + k − 2) mod 6, including the last-to-first step.
     pub(crate) fn decoded_runs(&self) -> impl Iterator<Item = usize> {
         self.labels
             .iter()
             .zip(self.labels.iter().cycle().skip(1))
-            .map(|(&direction, &next)| usize::from((next + 8 - direction) % 6))
+            .map(|(&incoming, &next)| usize::from((next + 8 - incoming) % 6))
     }
 
-    /// Public rim fields can be edited independently. Check the normalized
-    /// word against the stored runs before attaching counts or atom rows.
+    /// Public rim fields can be edited independently. Check the configuration
+    /// against the stored runs before reporting counts or assigning rim atoms.
     pub(crate) fn matches_trace(&self, runs: &[usize], atom_count: usize) -> bool {
         let (n, m) = self.chirality();
         if n <= 0 || m < 0 || atom_count != 2 * runs.len() || runs.len() != self.labels.len() {
@@ -98,25 +106,28 @@ impl Edge {
         sides == atom_count
     }
 
-    /// Incoming direction at each visited face, starting at the chosen cut.
+    /// Incoming lattice vector label for each run, starting at the chosen cut.
     pub fn labels(&self) -> &[u8] {
         &self.labels
     }
 
-    /// Multiplicities of labels 0 through 5 in one complete circuit.
+    /// Number of steps with each label, in order from 0 to 5.
     pub fn counts(&self) -> [i64; 6] {
         self.counts
     }
 
-    /// Oriented chiral indices (n, m) in the basis of directions 0 and 1.
+    /// Chiral indices (n, m), the coefficients of the chiral vector in the
+    /// basis of lattice vectors 0 and 1.
     /// Reflection may exchange the indices. They are never sorted by magnitude.
     pub fn chirality(&self) -> (i64, i64) {
-        let [a, b, c, d, e, f] = self.counts;
-        (a - c - d + f, b + c - e - f)
+        let [n0, n1, n2, n3, n4, n5] = self.counts;
+        (n0 - n2 - n3 + n5, n1 + n2 - n4 - n5)
     }
 
-    /// Ideal circumference, diameter (same unit as bond length), clockwise angle (degrees).
-    /// Returns `None` for zero translation, a nonpositive or nonfinite bond
+    /// Ideal circumference, diameter and chiral angle. The lengths use the
+    /// unit of the carbon–carbon bond length. The angle is measured clockwise
+    /// in degrees from lattice vector 0 to the chiral vector.
+    /// Returns `None` for a zero chiral vector, a nonpositive or nonfinite bond
     /// length, or a circumference too large to represent.
     pub fn geometry(&self, bond_length: f64) -> Option<(f64, f64, f64)> {
         let (n, m) = self.chirality();
@@ -160,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn examples_from_edge_vectors() {
+    fn different_edge_configurations_give_the_same_chiral_indices_and_geometry() {
         for (s, counts) in [
             ("01010101010", [6, 5, 0, 0, 0, 0]),
             ("00110010011", [6, 5, 0, 0, 0, 0]),
@@ -178,7 +189,7 @@ mod tests {
     }
 
     #[test]
-    fn cyclic_not_multiset_or_reversal() {
+    fn canonical_cut_preserves_step_order_and_walking_direction() {
         assert_eq!(edge("00101"), edge("10100"));
         assert_ne!(edge("01010101010"), edge("00110010011"));
         assert_ne!(edge("012"), edge("210"));
@@ -200,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn runs_require_exposed_sides_and_a_nonzero_balanced_walk() {
+    fn runs_require_exposed_sides_a_balanced_loop_and_a_nonzero_chiral_vector() {
         assert!(Edge::from_runs(&[]).is_none());
         assert!(Edge::from_runs(&[0, 4]).is_none());
         assert!(Edge::from_runs(&[6, 1, 1, 1, 1]).is_none());
@@ -223,8 +234,8 @@ mod tests {
     }
 
     #[test]
-    fn short_words_round_trip_at_the_same_step_and_atom_offsets() {
-        // Check Atoms.canonical_trace on every word of up to six steps
+    fn short_configurations_round_trip_at_the_same_step_and_atom_offsets() {
+        // Check Atoms.canonical_trace on every configuration of up to six steps
         // already in the unique sector selected by the tracer.
         for len in 1..=6 {
             for mut code in 0..6usize.pow(len) {
