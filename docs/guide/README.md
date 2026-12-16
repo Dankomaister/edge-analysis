@@ -4,7 +4,7 @@
 
 How can the edge of a single-walled carbon nanotube change while its chiral indices stay the same? The guide follows an **(8,8) nanotube** at an iron catalyst through 10,001 snapshots of a molecular dynamics simulation. Start with atom 199 in frame 586. Its three carbon bonds show why one atom can belong to an armchair pair and carry an attachment at the same time.
 
-Click a topic on the cover to jump to a page. The top-left heading returns to the cover. The seven bars in the footer jump between chapters. File and proof links point to [the analyzed version, 0.7.1](https://github.com/Dankomaister/edge-analysis/tree/413310022e133346e4f9bdbd1d7d4b15b0880a6e).
+Click a topic on the cover to jump to a page. The top-left heading returns to the cover. The seven bars in the footer jump between chapters. File and proof links point to [the analyzed version, 0.7.2](https://github.com/Dankomaister/edge-analysis/tree/363103cff7566abc652f2296282ebbd16cb55ac8).
 
 | Pages | What to look for |
 |---|---|
