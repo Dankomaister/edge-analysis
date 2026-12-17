@@ -1,5 +1,6 @@
 //! Prefetch file blocks, analyze complete frames and emit reports in file order.
 //! At most two batches per worker are in flight, even if an early batch stalls.
+use super::aligned::AlignmentState;
 use super::{Observation, Series, Stats, Worker};
 use crate::cli::Options;
 use edge_analysis::Frames;
@@ -17,6 +18,9 @@ use std::thread;
 pub(super) const BLOCK: usize = 1024 * 1024;
 // Reserve space for the incomplete frame from the previous block.
 const PREFIX: usize = 64 * 1024;
+// At 32 places the fractional digits alone cost 96 bytes per exported
+// atom. Stream higher precisions to avoid buffering gigabytes per block.
+const MAX_BUFFERED_PRECISION: usize = 32;
 
 #[derive(Default)]
 struct Batch {
@@ -28,13 +32,20 @@ struct Batch {
     timeline: Timeline,
     duplicates: Vec<usize>,
     output: Vec<u8>,
+    aligned: Vec<u8>,
+    unwrapped: [Vec<u8>; 2],
     observations: Vec<Observation>,
     stats: Stats,
     error: Option<String>,
 }
 
 impl Batch {
-    fn process(&mut self, opts: &Options, worker: &mut Worker) -> Result<(), Box<dyn Error>> {
+    fn process(
+        &mut self,
+        opts: &Options,
+        worker: &mut Worker,
+        spin: Option<Handoff>,
+    ) -> Result<(), Box<dyn Error>> {
         let frames = Frames::with_line_offset(&self.input[self.start..], self.line, self.format)
             .with_timeline(std::mem::take(&mut self.timeline))
             .with_duplicate_schedule(std::mem::take(&mut self.duplicates));
@@ -43,6 +54,30 @@ impl Batch {
             self.observations.push(item);
             Ok(())
         })?;
+        if let Some(Handoff { previous, next }) = spin {
+            // Only the spin fit depends on earlier batches. Release the
+            // next worker before projecting the sheet or formatting atoms.
+            let mut state = previous.recv()?;
+            let mut fitted = Vec::with_capacity(self.observations.len());
+            for item in &mut self.observations {
+                if let Some(snapshot) = item.snapshot.take() {
+                    fitted.push(state.fit(item.time, snapshot));
+                }
+            }
+            let _ = next.send(state);
+
+            self.aligned.clear();
+            for buf in &mut self.unwrapped {
+                buf.clear();
+            }
+            for frame in fitted {
+                frame.write(
+                    opts.aligned_output.as_ref().map(|_| &mut self.aligned),
+                    opts.unwrapped_output.as_ref().map(|_| &mut self.unwrapped),
+                    opts.precision,
+                )?;
+            }
+        }
         Ok(())
     }
 }
@@ -241,7 +276,14 @@ fn prefetch(
     }
 }
 
-type Job = (Batch, mpsc::Sender<Batch>);
+// Jobs start in FIFO order, so a worker waiting for the spin always has
+// a predecessor already running. A failed job disconnects its successor.
+struct Handoff {
+    previous: mpsc::Receiver<AlignmentState>,
+    next: mpsc::Sender<AlignmentState>,
+}
+
+type Job = (Batch, Option<Handoff>, mpsc::Sender<Batch>);
 
 pub(super) fn run(
     mut file: File,
@@ -276,8 +318,10 @@ pub(super) fn run(
                 let mut worker = Worker::default();
                 loop {
                     let job = jobs.lock().unwrap().recv();
-                    let Ok((mut batch, reply)) = job else { break };
-                    if let Err(e) = batch.process(opts, &mut worker) {
+                    let Ok((mut batch, spin, reply)) = job else {
+                        break;
+                    };
+                    if let Err(e) = batch.process(opts, &mut worker, spin) {
                         batch.error = Some(e.to_string());
                     }
                     if reply.send(batch).is_err() {
@@ -306,6 +350,17 @@ pub(super) fn run(
         };
         let mut pending = VecDeque::new();
         let mut batch = Batch::default();
+        // A chain of one-shot channels carries the alignment state from
+        // batch to batch. Without it, Series::observe streams each frame.
+        let mut spin = series
+            .trajectory
+            .as_mut()
+            .filter(|_| opts.precision <= MAX_BUFFERED_PRECISION)
+            .map(|writer| {
+                let (send, receive) = mpsc::channel();
+                send.send(std::mem::take(&mut writer.state)).unwrap();
+                receive
+            });
         loop {
             // A large stride can put the next selection past the stop even
             // when the next block still starts inside the requested range.
@@ -314,7 +369,14 @@ pub(super) fn run(
                 && splitter.read(&mut input, &mut batch)?
             {
                 let (reply, result) = mpsc::channel();
-                send.send((std::mem::take(&mut batch), reply))
+                let handoff = spin.as_mut().map(|tail| {
+                    let (next, receive) = mpsc::channel();
+                    Handoff {
+                        previous: std::mem::replace(tail, receive),
+                        next,
+                    }
+                });
+                send.send((std::mem::take(&mut batch), handoff, reply))
                     .map_err(|_| "worker stopped")?;
                 pending.push_back(result);
             }
@@ -328,11 +390,17 @@ pub(super) fn run(
                 return Err(error.into());
             }
             stats.merge(std::mem::take(&mut batch.stats));
+            if let (Some(_), Some(writer)) = (&spin, &mut series.trajectory) {
+                writer.write_batch(&batch.aligned, &batch.unwrapped)?;
+            }
             // Merge only in trajectory order. A closed period can cross any
             // number of worker, block or input-file boundaries.
             for item in batch.observations.drain(..) {
                 series.observe(item, batch.offset)?;
             }
+        }
+        if let (Some(tail), Some(writer)) = (spin, &mut series.trajectory) {
+            writer.state = tail.recv()?;
         }
         Ok(())
     })?;

@@ -35,7 +35,7 @@ impl Series<'_, '_, '_> {
     fn observe(&mut self, item: Observation, offset: u64) -> io::Result<()> {
         self.tracker.observe(item.time, item.rings);
         if let (Some(writer), Some(snapshot)) = (&mut self.trajectory, item.snapshot) {
-            writer.write(item.time, *snapshot)?;
+            writer.write(item.time, snapshot)?;
         }
         self.progress.frame(offset + item.end);
         Ok(())

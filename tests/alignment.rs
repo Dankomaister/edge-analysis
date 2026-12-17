@@ -160,6 +160,49 @@ fn alignment_preserves_reports_and_follows_ids_across_blocks_and_restarts() {
 }
 
 #[test]
+fn parallel_exports_keep_spin_across_gaps_and_skipped_batches() {
+    let dir = directory();
+    // Pad each frame to one input block. The stride leaves every other
+    // batch empty, and two workers must cycle through the queue several times.
+    let mut input = String::new();
+    for time in 0..12 {
+        let frame = match time {
+            1 | 9 => format!("1\ntimestep={time}\nFe 1 2 3\n"),
+            // Hide the IDs to force transport from the previous fitted axis.
+            5 | 11 => snapshot(time, 2).replace("id:I:1", "tag:I:1"),
+            _ => snapshot(time, time as usize % 3),
+        };
+        input.push_str(frame.trim_end());
+        input.push_str(&" ".repeat(1024 * 1024 - frame.len()));
+        input.push('\n');
+    }
+    fs::write(dir.join("dump.xyz"), input).unwrap();
+    // Exercise both the buffered export and high-precision streaming.
+    for precision in ["5", "33"] {
+        for (threads, prefix) in [("1", "serial"), ("2", "parallel")] {
+            run(
+                &dir,
+                &[
+                    "--align", "--unwrap", "-r", "1,11,2", "-p", precision, "-t", threads, "-o",
+                    prefix,
+                ],
+            );
+        }
+        for file in ["aligned.xyz", "unwrapped.xyz", "unwrapped-bonds.dump"] {
+            let read = |prefix| fs::read_to_string(dir.join(format!("{prefix}-{file}"))).unwrap();
+            let serial = read("serial");
+            assert!(serial == read("parallel"), "{file} differs between runs");
+            if file.ends_with(".xyz") {
+                assert_eq!(serial.matches("alignment=aligned").count(), 2);
+                assert_eq!(serial.matches("alignment=axis_only").count(), 2);
+                assert_eq!(serial.matches("alignment=unaligned").count(), 2);
+            }
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn both_exports_label_only_outer_atoms_of_valid_rims() {
     let dir = directory();
     let input = include_bytes!("fixtures/rims.xyz");

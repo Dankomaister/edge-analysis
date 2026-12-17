@@ -37,15 +37,11 @@ pub(super) fn motif_codes(analysis: Option<&Analysis>, atom_count: usize) -> Vec
     codes
 }
 
-struct SheetWriters<'a> {
-    xyz: BufWriter<&'a mut dyn Write>,
-    bonds: BufWriter<&'a mut dyn Write>,
-}
-
-pub(super) struct Trajectory<'a, 'b> {
-    aligned: Option<BufWriter<&'a mut dyn Write>>,
-    unwrapped: Option<SheetWriters<'b>>,
-    precision: usize,
+// The spin fit and reference radius span workers, gaps and input files.
+#[derive(Default)]
+pub(super) struct AlignmentState {
+    aligned: bool,
+    unwrapped: bool,
     aligner: Aligner,
     radius: Option<f64>,
     unaligned: usize,
@@ -54,46 +50,18 @@ pub(super) struct Trajectory<'a, 'b> {
     wide_ids: usize,
 }
 
-impl<'a, 'b> Trajectory<'a, 'b> {
-    pub(super) fn new(
-        aligned: Option<&'a mut dyn Write>,
-        unwrapped: Option<[&'b mut dyn Write; 2]>,
-        precision: usize,
-    ) -> Option<Self> {
-        if aligned.is_none() && unwrapped.is_none() {
-            return None;
-        }
-        fn buffer(out: &mut dyn Write) -> BufWriter<&mut dyn Write> {
-            BufWriter::with_capacity(256 * 1024, out)
-        }
-        Some(Self {
-            aligned: aligned.map(buffer),
-            unwrapped: unwrapped.map(|[xyz, bonds]| SheetWriters {
-                xyz: buffer(xyz),
-                bonds: buffer(bonds),
-            }),
-            precision,
-            aligner: Aligner::default(),
-            radius: None,
-            unaligned: 0,
-            axis_only: 0,
-            wide_report_steps: 0,
-            wide_ids: 0,
-        })
-    }
+pub(super) struct ExportFrame {
+    time: RingTime,
+    snapshot: Box<Snapshot>,
+    status: &'static str,
+    coordinates: Option<Vec<[f64; 3]>>,
+    radius: Option<f64>,
+}
 
-    pub(super) fn write(&mut self, time: RingTime, snapshot: Snapshot) -> io::Result<()> {
-        let Snapshot {
-            frame,
-            motifs,
-            wall,
-            mut tube,
-            rims,
-        } = snapshot;
-        // Only this ordered stage sees the first usable wall of the entire
-        // selection. Keep the same radius even across restarts and gaps.
-        let (status, coordinates) = if let Some(wall) = wall {
-            if self.unwrapped.is_some() && self.radius.is_none() {
+impl AlignmentState {
+    pub(super) fn fit(&mut self, time: RingTime, mut snapshot: Box<Snapshot>) -> ExportFrame {
+        let (status, coordinates) = if let Some(wall) = snapshot.wall.take() {
+            if self.unwrapped && self.radius.is_none() {
                 self.radius = Some(wall.wall_radius());
             }
             let (xyz, locked) = self.aligner.align(wall);
@@ -103,25 +71,60 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             self.unaligned += 1;
             ("unaligned", None)
         };
-        let id = if let Some(ids) = &frame.atom_ids {
+        if let Some(ids) = &snapshot.frame.atom_ids {
             // Preserve u64 identities even when a viewer uses signed IDs.
-            let wide = if self.aligned.is_some() {
+            let wide = if self.aligned {
                 ids.iter().any(|&id| id > i64::MAX as u64)
             } else {
-                tube.iter().any(|a| ids[a.source_row - 1] > i64::MAX as u64)
+                snapshot
+                    .tube
+                    .iter()
+                    .any(|a| ids[a.source_row - 1] > i64::MAX as u64)
             };
             self.wide_ids += usize::from(wide);
+        }
+        // Keep the exact continuous clock in every output. Restart offsets
+        // can take it outside the raw input format's signed 64-bit range.
+        self.wide_report_steps += usize::from(i64::try_from(time.timestep).is_err());
+        ExportFrame {
+            time,
+            snapshot,
+            status,
+            coordinates,
+            radius: self.radius,
+        }
+    }
+}
+
+impl ExportFrame {
+    pub(super) fn write(
+        self,
+        aligned: Option<&mut impl Write>,
+        unwrapped: Option<&mut [impl Write; 2]>,
+        precision: usize,
+    ) -> io::Result<()> {
+        let Self {
+            time,
+            snapshot,
+            status,
+            coordinates,
+            radius,
+        } = self;
+        let Snapshot {
+            frame,
+            motifs,
+            mut tube,
+            rims,
+            ..
+        } = *snapshot;
+        let id = if frame.atom_ids.is_some() {
             ":id:I:1"
         } else {
             ""
         };
         let report_step = time.timestep;
-        // Keep the exact continuous clock in every output. Restart offsets
-        // can take it outside the raw input format's signed 64-bit range.
-        self.wide_report_steps += usize::from(i64::try_from(report_step).is_err());
         let index = time.frame;
-        let precision = self.precision;
-        if let Some(out) = &mut self.aligned {
+        if let Some(out) = aligned {
             writeln!(out, "{}", frame.atoms.len())?;
             writeln!(
                 out,
@@ -133,8 +136,8 @@ impl<'a, 'b> Trajectory<'a, 'b> {
                 writeln!(out, " {}", motifs[i])?;
             }
         }
-        if let Some(SheetWriters { xyz: out, bonds }) = &mut self.unwrapped {
-            let (cell, paths) = unroll(&mut tube, coordinates.as_deref().zip(self.radius), &rims);
+        if let Some([out, bonds]) = unwrapped {
+            let (cell, paths) = unroll(&mut tube, coordinates.as_deref().zip(radius), &rims);
             let count = paths.iter().map(|p| p.sites.len()).sum::<usize>();
             writeln!(out, "{}", tube.len() + count)?;
             write!(
@@ -161,15 +164,76 @@ impl<'a, 'b> Trajectory<'a, 'b> {
         }
         Ok(())
     }
+}
+
+pub(super) struct Trajectory<'a, 'b> {
+    aligned: Option<BufWriter<&'a mut dyn Write>>,
+    unwrapped: Option<[BufWriter<&'b mut dyn Write>; 2]>,
+    precision: usize,
+    pub(super) state: AlignmentState,
+}
+
+impl<'a, 'b> Trajectory<'a, 'b> {
+    pub(super) fn new(
+        aligned: Option<&'a mut dyn Write>,
+        unwrapped: Option<[&'b mut dyn Write; 2]>,
+        precision: usize,
+    ) -> Option<Self> {
+        if aligned.is_none() && unwrapped.is_none() {
+            return None;
+        }
+        fn buffer(out: &mut dyn Write) -> BufWriter<&mut dyn Write> {
+            BufWriter::with_capacity(256 * 1024, out)
+        }
+        Some(Self {
+            state: AlignmentState {
+                aligned: aligned.is_some(),
+                unwrapped: unwrapped.is_some(),
+                ..AlignmentState::default()
+            },
+            aligned: aligned.map(buffer),
+            unwrapped: unwrapped.map(|writers| writers.map(buffer)),
+            precision,
+        })
+    }
+
+    pub(super) fn write(&mut self, time: RingTime, snapshot: Box<Snapshot>) -> io::Result<()> {
+        self.state.fit(time, snapshot).write(
+            self.aligned.as_mut(),
+            self.unwrapped.as_mut(),
+            self.precision,
+        )
+    }
+
+    pub(super) fn write_batch(
+        &mut self,
+        aligned: &[u8],
+        unwrapped: &[Vec<u8>; 2],
+    ) -> io::Result<()> {
+        if let Some(out) = &mut self.aligned {
+            out.write_all(aligned)?;
+        }
+        if let Some([xyz, bonds]) = &mut self.unwrapped {
+            xyz.write_all(&unwrapped[0])?;
+            bonds.write_all(&unwrapped[1])?;
+        }
+        Ok(())
+    }
 
     pub(super) fn finish(mut self, diagnostics: &mut impl Write) -> io::Result<()> {
         if let Some(out) = &mut self.aligned {
             out.flush()?;
         }
-        if let Some(out) = &mut self.unwrapped {
-            out.xyz.flush()?;
-            out.bonds.flush()?;
+        if let Some([xyz, bonds]) = &mut self.unwrapped {
+            xyz.flush()?;
+            bonds.flush()?;
         }
+        self.state.report(diagnostics)
+    }
+}
+
+impl AlignmentState {
+    fn report(self, diagnostics: &mut impl Write) -> io::Result<()> {
         if self.unaligned > 0 {
             writeln!(
                 diagnostics,

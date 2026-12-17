@@ -40,6 +40,13 @@ fn lammps_varying_counts_and_global_error_lines() {
     compare(input.trim_end().as_bytes(), &[], true);
     compare(input.as_bytes(), &["-r", "0,200,7"], true);
     compare(input.as_bytes(), &["-r", "0,5000,5000"], true);
+    // Break an atom in the middle block. Later workers waiting for the
+    // spin must stop without masking the original parser diagnostic.
+    let mut broken = input.clone();
+    let middle = broken.len() / 2;
+    let coordinate = middle + broken[middle..].find("20.0").unwrap();
+    broken.replace_range(coordinate..coordinate + 4, "oops");
+    compare(broken.as_bytes(), &["--align", "--unwrap"], false);
     let bad = format!("{input}ITEM: TIMESTEP\n4\nITEM: NUMBER OF ATOMS\ninvalid\n");
     compare(bad.as_bytes(), &[], false);
     input.push_str("1\nXYZ comment\nC 1 2 3\n");
