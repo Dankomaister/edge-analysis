@@ -1,6 +1,6 @@
 [package]
 name = "edge-analysis"
-version = "0.7.2"
+version = "0.8.0"
 edition = "2024"
 description = "Analyze single-walled carbon nanotube rims in XYZ and LAMMPS trajectories"
 authors = ["Daniel Hedman"]
