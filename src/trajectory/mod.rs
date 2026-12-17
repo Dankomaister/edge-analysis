@@ -112,6 +112,7 @@ pub struct Frames<R: BufRead> {
     reader: R,
     buf: String,
     line: usize,
+    consumed: u64,
     format: Option<Format>,
     timeline: Timeline,
     schedule: Option<Vec<usize>>,
@@ -126,6 +127,7 @@ impl<R: BufRead> Frames<R> {
             reader,
             buf: String::new(),
             line: 0,
+            consumed: 0,
             format: None,
             timeline: Timeline::default(),
             schedule: None,
@@ -164,10 +166,17 @@ impl<R: BufRead> Frames<R> {
         self.timeline.clone()
     }
 
+    /// Bytes consumed from this reader, excluding buffered read-ahead.
+    pub fn bytes_consumed(&self) -> u64 {
+        self.consumed
+    }
+
     fn read_line(&mut self) -> io::Result<bool> {
         self.line += 1;
         self.buf.clear();
-        Ok(self.reader.read_line(&mut self.buf)? != 0)
+        let n = self.reader.read_line(&mut self.buf)?;
+        self.consumed += n as u64;
+        Ok(n != 0)
     }
 
     fn read_frame(&mut self, frame: &mut Frame, mut skip: usize) -> io::Result<bool> {
@@ -267,6 +276,7 @@ impl<R: BufRead> Frames<R> {
             }
             if used > 0 {
                 self.reader.consume(used);
+                self.consumed += used as u64;
             } else {
                 if !self.read_line()? {
                     return Err(invalid(missing));

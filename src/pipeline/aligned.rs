@@ -162,7 +162,7 @@ impl<'a, 'b> Trajectory<'a, 'b> {
         Ok(())
     }
 
-    pub(super) fn finish(mut self) -> io::Result<()> {
+    pub(super) fn finish(mut self, diagnostics: &mut impl Write) -> io::Result<()> {
         if let Some(out) = &mut self.aligned {
             out.flush()?;
         }
@@ -171,28 +171,32 @@ impl<'a, 'b> Trajectory<'a, 'b> {
             out.bonds.flush()?;
         }
         if self.unaligned > 0 {
-            eprintln!(
+            writeln!(
+                diagnostics,
                 "{} frame(s) written unaligned because the tube axis was uncertain",
                 self.unaligned
-            );
+            )?;
         }
         if self.axis_only > 0 {
-            eprintln!(
+            writeln!(
+                diagnostics,
                 "{} frame(s) aligned to z without a reliable spin match",
                 self.axis_only
-            );
+            )?;
         }
         if self.wide_report_steps > 0 {
-            eprintln!(
+            writeln!(
+                diagnostics,
                 "warning: {} exported frame(s) have report steps outside the signed 64-bit XYZ input range",
                 self.wide_report_steps
-            );
+            )?;
         }
         if self.wide_ids > 0 {
-            eprintln!(
+            writeln!(
+                diagnostics,
                 "warning: {} exported frame(s) have atom IDs above OVITO's signed 64-bit limit",
                 self.wide_ids
-            );
+            )?;
         }
         Ok(())
     }

@@ -17,7 +17,8 @@ pub(crate) struct Options {
     pub precision: usize,
     pub min_ring_samples: NonZeroUsize,
     pub range: FrameRange,
-    pub threads: usize,
+    pub requested_threads: Option<NonZeroUsize>,
+    pub available_threads: usize,
     pub cutoff: f64,
 }
 
@@ -29,6 +30,10 @@ pub(crate) struct FrameRange {
 }
 
 impl FrameRange {
+    pub fn all(self) -> bool {
+        self.start == 0 && self.stop == usize::MAX && self.step == 1
+    }
+
     /// First selected index at or beyond this file or batch boundary.
     /// See Batches.lean for alignment, inclusive bounds and overflow.
     pub fn first(self, index: usize) -> Option<usize> {
@@ -205,6 +210,11 @@ fn command() -> Command {
 }
 
 impl Options {
+    pub fn thread_limit(&self) -> usize {
+        self.requested_threads
+            .map_or(self.available_threads, NonZeroUsize::get)
+    }
+
     pub fn parse() -> Self {
         let mut cmd = command();
         // clap counts command-line tokens before splitting on commas. Keep
@@ -267,10 +277,8 @@ impl Options {
             precision: usize::from(*args.get_one::<u16>("precision").unwrap()),
             min_ring_samples: *args.get_one("min-ring-samples").unwrap(),
             range,
-            threads: args
-                .remove_one::<NonZeroUsize>("threads")
-                .or_else(|| std::thread::available_parallelism().ok())
-                .map_or(1, NonZeroUsize::get),
+            requested_threads: args.remove_one::<NonZeroUsize>("threads"),
+            available_threads: std::thread::available_parallelism().map_or(1, NonZeroUsize::get),
             cutoff: *args.get_one("cutoff").unwrap(),
         }
     }

@@ -10,3 +10,5 @@ publish = false
 
 [dependencies]
 clap = { version = "4", default-features = false, features = ["std", "help", "usage", "error-context"] }
+indicatif = { version = "0.18.6", default-features = false, features = ["unicode-width"] }
+sysinfo = { version = "0.37.2", default-features = false, features = ["system"] }

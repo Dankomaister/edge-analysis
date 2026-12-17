@@ -1,14 +1,20 @@
 //! Keep destination files intact until analysis succeeds.
+mod banner;
+mod hardware;
 mod options;
+mod progress;
+mod results;
 
 use crate::pipeline;
 pub(crate) use options::Options;
+pub(crate) use progress::Progress;
 use std::error::Error;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::Path;
+use std::time::Instant;
 
-type Result = std::result::Result<(), Box<dyn Error>>;
+type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 // Compare file identities on Unix so symlinks and hard links are covered.
 fn same_file(input: &Path, output: &Path) -> io::Result<bool> {
@@ -58,7 +64,11 @@ fn check_destinations(opts: &Options) -> Result {
     Ok(())
 }
 
-fn write_file(path: &Path, report: &str, write: impl FnOnce(&mut dyn Write) -> Result) -> Result {
+fn write_file<T>(
+    path: &Path,
+    report: &str,
+    write: impl FnOnce(&mut dyn Write) -> Result<T>,
+) -> Result<T> {
     // Streams and devices such as /dev/null cannot be replaced by rename.
     if path.try_exists()? && !path.metadata()?.is_file() {
         return write(&mut File::options().write(true).open(path)?);
@@ -72,8 +82,9 @@ fn write_file(path: &Path, report: &str, write: impl FnOnce(&mut dyn Write) -> R
     let mut file = File::create_new(&tmp).map_err(|e| format!("{}: {e}", path.display()))?;
     let result = write(&mut file);
     drop(file);
-    let result = result.and_then(|()| {
-        fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()).into())
+    let result = result.and_then(|value| {
+        fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(value)
     });
     if result.is_err() {
         let _ = fs::remove_file(tmp);
@@ -81,17 +92,20 @@ fn write_file(path: &Path, report: &str, write: impl FnOnce(&mut dyn Write) -> R
     result
 }
 
-fn write_aligned(opts: &Options, write: impl FnOnce(Option<&mut dyn Write>) -> Result) -> Result {
+fn write_aligned<T>(
+    opts: &Options,
+    write: impl FnOnce(Option<&mut dyn Write>) -> Result<T>,
+) -> Result<T> {
     match &opts.aligned_output {
         Some(path) => write_file(path, "aligned", |out| write(Some(out))),
         None => write(None),
     }
 }
 
-fn write_unwrapped(
+fn write_unwrapped<T>(
     opts: &Options,
-    write: impl FnOnce(Option<[&mut dyn Write; 2]>) -> Result,
-) -> Result {
+    write: impl FnOnce(Option<[&mut dyn Write; 2]>) -> Result<T>,
+) -> Result<T> {
     let Some([xyz, bonds]) = &opts.unwrapped_output else {
         return write(None);
     };
@@ -101,15 +115,32 @@ fn write_unwrapped(
 }
 
 pub(crate) fn run() -> Result {
+    let started = Instant::now();
     let opts = Options::parse();
+    banner::print_banner(&opts)?;
     check_destinations(&opts)?;
-    write_file(&opts.edge_output, "edges", |edges| {
+    let mut progress = Progress::new(&opts);
+    // Print diagnostics below the live display once all reports are in place.
+    let mut diagnostics = Vec::new();
+    let results = write_file(&opts.edge_output, "edges", |edges| {
         write_file(&opts.ring_output, "rings", |rings| {
             write_aligned(&opts, |aligned| {
                 write_unwrapped(&opts, |unwrapped| {
-                    pipeline::run(&opts, edges, rings, aligned, unwrapped)
+                    pipeline::run(
+                        &opts,
+                        edges,
+                        rings,
+                        aligned,
+                        unwrapped,
+                        &mut progress,
+                        &mut diagnostics,
+                    )
                 })
             })
         })
-    })
+    })?;
+    progress.finish()?;
+    io::stderr().write_all(&diagnostics)?;
+    results::print(&opts, &results, started.elapsed())?;
+    Ok(())
 }

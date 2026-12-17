@@ -4,33 +4,40 @@ mod markers;
 mod parallel;
 mod statistics;
 
-use crate::{cli::Options, output};
+use crate::{
+    cli::{Options, Progress},
+    output,
+};
 use aligned::{Snapshot, Trajectory};
 use edge_analysis::{Analyzer, Frame, Frames, InterfaceRings, RingTime, RingTracker, Timeline};
+pub(crate) use statistics::Results;
 use statistics::Stats;
 use std::error::Error;
-use std::fs::File;
+use std::fs::{File, Metadata};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::path::Path;
 
 struct Observation {
+    end: u64,
     time: RingTime,
     rings: InterfaceRings,
     snapshot: Option<Box<Snapshot>>,
 }
 
 // Both ring histories and the spin reference span workers and input files.
-struct Series<'a, 'b> {
+struct Series<'a, 'b, 'p> {
     tracker: RingTracker,
     trajectory: Option<Trajectory<'a, 'b>>,
+    progress: &'p mut Progress,
 }
 
-impl Series<'_, '_> {
-    fn observe(&mut self, item: Observation) -> io::Result<()> {
+impl Series<'_, '_, '_> {
+    fn observe(&mut self, item: Observation, offset: u64) -> io::Result<()> {
         self.tracker.observe(item.time, item.rings);
         if let (Some(writer), Some(snapshot)) = (&mut self.trajectory, item.snapshot) {
             writer.write(item.time, *snapshot)?;
         }
+        self.progress.frame(offset + item.end);
         Ok(())
     }
 }
@@ -96,6 +103,7 @@ impl Worker {
                 None
             };
             observe(Observation {
+                end: frames.bytes_consumed(),
                 time: RingTime {
                     frame: index,
                     timestep: report_step,
@@ -118,6 +126,17 @@ impl Worker {
     }
 }
 
+/// A regular file can supply at most one analysis worker per input block.
+pub(crate) fn analysis_threads(opts: &Options, metadata: &Metadata) -> usize {
+    if !metadata.is_file() {
+        return 1;
+    }
+    let blocks = metadata.len().div_ceil(parallel::BLOCK as u64);
+    opts.thread_limit()
+        .min(usize::try_from(blocks).unwrap_or(usize::MAX))
+        .max(1)
+}
+
 fn analyze_file(
     path: &Path,
     timeline: Timeline,
@@ -128,13 +147,15 @@ fn analyze_file(
 ) -> Result<Timeline, Box<dyn Error>> {
     let file = File::open(path)?;
     let metadata = file.metadata()?;
-    if opts.threads > 1 && metadata.is_file() && metadata.len() > parallel::BLOCK as u64 {
-        parallel::run(file, metadata.len(), timeline, opts, out, stats, series)
+    let timeline = if analysis_threads(opts, &metadata) > 1 {
+        parallel::run(file, &metadata, timeline, opts, out, stats, series)
     } else {
         let frames =
             Frames::new(BufReader::with_capacity(256 * 1024, file)).with_timeline(timeline);
-        Worker::default().consume(frames, opts, out, stats, |item| series.observe(item))
-    }
+        Worker::default().consume(frames, opts, out, stats, |item| series.observe(item, 0))
+    }?;
+    series.progress.end_file(metadata.len());
+    Ok(timeline)
 }
 
 pub(crate) fn run(
@@ -143,29 +164,36 @@ pub(crate) fn run(
     rings: &mut dyn Write,
     aligned: Option<&mut dyn Write>,
     unwrapped: Option<[&mut dyn Write; 2]>,
-) -> Result<(), Box<dyn Error>> {
+    progress: &mut Progress,
+    diagnostics: &mut impl Write,
+) -> Result<Results, Box<dyn Error>> {
     let mut out = BufWriter::new(writer);
     writeln!(out, "{}", output::TABLE_HEADER)?;
     let mut stats = Stats::default();
     let mut series = Series {
         tracker: RingTracker::default(),
         trajectory: Trajectory::new(aligned, unwrapped, opts.precision),
+        progress,
     };
     let mut timeline = Timeline::default();
-    for path in &opts.inputs {
+    for (index, path) in opts.inputs.iter().enumerate() {
         if opts.range.first(timeline.next_index()).is_none() {
             break;
         }
+        series.progress.start_file(opts, index);
         timeline = analyze_file(path, timeline, opts, &mut out, &mut stats, &mut series)
             .map_err(|e| format!("{}: {e}", path.display()))?;
     }
     out.flush()?;
-    stats.finish(timeline.duplicates())?;
+    if stats.is_empty() {
+        return Err("input is empty or requested frame is beyond end of file".into());
+    }
+    let periods = series.tracker.finish(opts.min_ring_samples);
     let mut rings = BufWriter::new(rings);
-    output::write_rings(&mut rings, &series.tracker.finish(opts.min_ring_samples))?;
+    output::write_rings(&mut rings, &periods)?;
     rings.flush()?;
     if let Some(trajectory) = series.trajectory {
-        trajectory.finish()?;
+        trajectory.finish(diagnostics)?;
     }
-    Ok(())
+    Ok(stats.finish(timeline.duplicates(), &periods))
 }

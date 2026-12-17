@@ -43,7 +43,9 @@ fn chunk_boundaries_preserve_atom_records_and_absolute_errors() {
         let reader = BufReader::with_capacity(size, input.as_bytes());
         let mut frames = Frames::with_line_offset(reader, 100, Some(Format::Lammps));
         let mut frame = Frame::default();
+        assert_eq!(frames.bytes_consumed(), 0);
         assert!(frames.read_into(&mut frame).unwrap());
+        assert_eq!(frames.bytes_consumed(), NATIVE.len() as u64);
         assert_eq!(frame.atoms[0].pos, [12.3456, 17.1, 29.99999999]);
         assert_eq!(frame.atoms[1].pos, [1.2, 2.03, 3.004]);
         let err = frames.read_into(&mut frame).unwrap_err();

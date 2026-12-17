@@ -42,7 +42,9 @@ impl Case {
         let error = String::from_utf8_lossy(&out.stderr);
         assert_eq!(out.status.success(), success, "{args:?} {error}");
         assert!(success || !error.is_empty(), "{args:?}");
-        assert!(out.stdout.is_empty(), "{args:?}");
+        if out.status.code() == Some(2) {
+            assert!(out.stdout.is_empty(), "{args:?}");
+        }
     }
 
     fn read(&self, name: &str) -> String {
@@ -59,6 +61,221 @@ impl Case {
 impl Drop for Case {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+#[test]
+fn redirected_stdout_contains_the_plain_banner_hardware_and_analysis() {
+    let case = Case::new();
+    let output = case.command(&[]);
+    assert!(output.status.success());
+    let banner = String::from_utf8(output.stdout).unwrap();
+    assert!(!banner.contains('\x1b'));
+    let (heading, body) = banner.split_once("\n\n").unwrap();
+    let (edge, hardware) = body.split_once("Hardware ").unwrap();
+    let version = env!("CARGO_PKG_VERSION");
+    let metadata = format!("Daniel Hedman | LTU | 2026 | v{version}");
+    let width = edge.lines().map(str::len).max().unwrap();
+    let title = format!("{:^width$}", "E D G E   A N A L Y S I S");
+    let author = format!("{metadata:^width$}");
+    assert_eq!(
+        heading,
+        format!("\n{}\n{}", title.trim_end(), author.trim_end())
+    );
+    assert_eq!(edge.lines().count(), 18);
+    assert!(edge.starts_with("                      *-*\n"));
+    assert!(edge.ends_with("o-o\n\n"));
+    assert!(!edge.contains(['=', '<', '>']));
+
+    let (rule, rows) = hardware.split_once("\n\n").unwrap();
+    assert_eq!(rule, "─".repeat(width - "Hardware ".len()));
+    let (details, rest) = rows.split_once("\n\n").unwrap();
+    let (threads, analysis) = rest.split_once("\n\nAnalysis ").unwrap();
+    let mut lines = details.lines();
+    for label in [
+        "CPU",
+        "Architecture",
+        "Physical cores",
+        "Logical cores",
+        "Memory",
+    ] {
+        let line = lines.next().unwrap();
+        let value = line.strip_prefix(&format!("  {label:<20}")).unwrap();
+        assert!(!value.is_empty());
+    }
+    assert!(lines.next().is_none());
+    let available = std::thread::available_parallelism().map_or(1, usize::from);
+    assert_eq!(
+        threads,
+        format!("  Analysis threads    1 / {available} (automatic)")
+    );
+    let (analysis, progress) = analysis.split_once("Progress ").unwrap();
+    let (rule, rows) = analysis.split_once("\n\n").unwrap();
+    assert_eq!(rule, "─".repeat(width - "Analysis ".len()));
+    assert_eq!(
+        rows,
+        "  Input file          dump.xyz
+  Input format        XYZ
+  Frame range         All frames
+  Frame stride        1
+  Bond cutoff         1.85 Å
+  Min. ring samples   2
+
+  Edge analysis       Enabled
+  Ring tracking       Enabled
+  Tube alignment      Disabled
+  Tube unwrapping     Disabled
+
+"
+    );
+    let (progress, results) = progress.split_once("Results ").unwrap();
+    let (rule, summary) = progress.split_once("\n\n").unwrap();
+    assert_eq!(rule, "─".repeat(width - "Progress ".len()));
+    assert!(
+        summary.starts_with("  File                1 / 1  dump.xyz\n  Frames analysed     3\n")
+    );
+    assert!(summary.contains("  Processing speed    "));
+    assert!(summary.contains(" frames/s\n  Elapsed time        "));
+    assert!(summary.ends_with(&format!(
+        "  Remaining time      00:00:00\n\n  {}   100.0%\n\n",
+        "█".repeat(60)
+    )));
+    assert_eq!(banner.matches("Progress ").count(), 1);
+    let (results, output) = results.split_once("Output ").unwrap();
+    assert!(results.contains("  Unresolved frames   3\n"));
+    assert!(results.contains("  Rims detected       0\n"));
+    assert!(!results.contains("NaN"));
+    assert!(!results.contains("Fraction"));
+    assert!(
+        output.contains(
+            "  Edge report         edge_info.txt\n  Ring report         edge_rings.txt\n\n"
+        )
+    );
+    assert!(!output.contains("xyz"));
+    let (_, runtime) = output
+        .split_once("Analysis completed successfully.\n\n  Total runtime       ")
+        .unwrap();
+    let time = runtime.trim().split([':', '.']).collect::<Vec<_>>();
+    assert_eq!(
+        time.iter().map(|n| n.len()).collect::<Vec<_>>(),
+        [2, 2, 2, 3]
+    );
+    assert!(time.iter().all(|n| n.parse::<u64>().is_ok()));
+}
+
+#[test]
+fn progress_counts_selected_frames_and_stops_at_the_last_file_read() {
+    let case = Case::new();
+    for (range, file, count) in [
+        ("0,2,1", "1 / 2  dump.xyz", 3),
+        ("1,6,2", "2 / 2  next", 3),
+        ("0,10000,1", "2 / 2  next", 7),
+    ] {
+        let output = case.command(&["-i", "dump.xyz", "next", "-r", range]);
+        assert!(output.status.success());
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            text.contains(&format!(
+                "  File                {file}\n  Frames analysed     {count} / {count}\n"
+            )),
+            "{text}"
+        );
+    }
+
+    let failed = case.command(&["-i", "dump.xyz", "missing"]);
+    assert!(!failed.status.success());
+    let stdout = String::from_utf8(failed.stdout).unwrap();
+    for text in ["100.0%", "Results ", "Output ", "completed successfully"] {
+        assert!(!stdout.contains(text));
+    }
+}
+
+#[test]
+fn analysis_summary_uses_input_headers_and_selected_options() {
+    let case = Case::new();
+    let dump = format!("\n  \n{}", case.read("next"));
+    fs::write(case.0.join("part.xyz"), dump).unwrap();
+    let summary = |args: &[&str]| {
+        let output = case.command(args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let selected = summary(&[
+        "-i",
+        "next",
+        "part.xyz",
+        "-r",
+        "1,8,2",
+        "-c",
+        "1.9",
+        "--min-ring-samples",
+        "3",
+        "--align",
+        "--unwrap",
+        "-p",
+        "8",
+    ]);
+    assert!(selected.contains(
+        "  Input files         2
+                      1. next
+                      2. part.xyz
+  Input format        LAMMPS dump
+  Frame range         1 – 8
+  Frame stride        2
+  Bond cutoff         1.9 Å
+  Min. ring samples   3
+
+  Edge analysis       Enabled
+  Ring tracking       Enabled
+  Tube alignment      Enabled
+  Tube unwrapping     Enabled
+  XYZ precision       8 decimal places
+
+"
+    ));
+    let mixed = summary(&["-i", "dump.xyz", "next", "--unwrap", "-p", "1"]);
+    assert!(mixed.contains("  Input format        Mixed (XYZ and LAMMPS dump)\n"));
+    assert!(mixed.contains("  Tube alignment      Enabled (for unwrapping)\n"));
+    assert!(mixed.contains("  XYZ precision       1 decimal place\n"));
+    let aligned = summary(&["--align"]);
+    assert!(aligned.contains("  Tube unwrapping     Disabled\n"));
+    assert!(aligned.contains("  XYZ precision       5 decimal places\n"));
+}
+
+#[test]
+fn worker_counts_follow_input_sizes_and_the_requested_limit() {
+    let case = Case::new();
+    let mut data = "1\ntimestep=10\nC 0 0 0\n".to_string();
+    data.push_str(&" ".repeat(1 << 20));
+    fs::write(case.0.join("large"), data).unwrap();
+    let available = std::thread::available_parallelism().map_or(1, usize::from);
+    for (args, workers, mode) in [
+        (&["large", "-t", "2"][..], "2", "user specified"),
+        (&["large", "-t", "1"], "1", "user specified"),
+        (&["large", "-t", "4"], "2", "user specified, 4 requested"),
+        (
+            &["-i", "dump.xyz", "large", "-t", "2"],
+            "1–2",
+            "user specified",
+        ),
+    ] {
+        let output = case.command(args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let banner = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            banner.contains(&format!(
+                "  Analysis threads    {workers} / {available} ({mode})\n\n"
+            )),
+            "{banner}"
+        );
     }
 }
 
@@ -183,14 +400,45 @@ fn stop_before_a_malformed_frame() {
 }
 
 #[test]
-fn rejected_rim_diagnostics_distinguish_interface_defects_and_dangling_hexagons() {
+fn results_count_valid_configurations_and_separate_defects_from_dangling_hexagons() {
     let case = Case::new();
     fs::write(case.0.join("dump.xyz"), include_bytes!("fixtures/rims.xyz")).unwrap();
     let output = case.command(&[]);
-    let summary = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{summary}");
-    assert!(summary.contains("1 rim(s) with interface defects"));
-    assert!(summary.contains("1 rim(s) with dangling hexagons (four consecutive outer atoms)"));
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let text = String::from_utf8(output.stdout).unwrap();
+    let (_, results) = text.split_once("Results ").unwrap();
+    assert!(results.contains("  Valid rims          6  (75.00%)"));
+    assert!(results.contains("  Invalid rims        2  (25.00%)"));
+    assert!(results.contains("    Interface defects 1  (12.50%)"));
+    assert!(results.contains("    Dangling hexagons 1  (12.50%)"));
+    assert!(results.contains("  Chiralities         3\n  Edge configurations 4"));
+    let rows = results.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(rows.contains("Chirality Fraction Valid rims Configurations"));
+    assert!(rows.contains("(7,0) 50.00% 3 2 (6,5) 33.33% 2 1 (5,5) 16.67% 1 1"));
+    assert!(rows.contains("Size Frames Rings Open Closed Lifetime"));
+    assert!(rows.contains("5 1 0 — — — Rings retained 0 Closed periods 0"));
+}
+
+#[test]
+fn output_lists_saved_files_with_the_requested_prefix() {
+    let case = Case::new();
+    fs::create_dir(case.0.join("sub")).unwrap();
+    let output = case.command(&["--align", "--unwrap", "-o", "sub/run"]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    let (_, files) = text.split_once("Output ").unwrap();
+    for name in [
+        "edge_info.txt",
+        "edge_rings.txt",
+        "aligned.xyz",
+        "unwrapped.xyz",
+        "unwrapped-bonds.dump",
+    ] {
+        let path = format!("sub/run-{name}");
+        assert!(files.contains(&path));
+        assert!(case.0.join(path).is_file());
+    }
 }
 
 #[test]
@@ -406,6 +654,9 @@ fn ring_report_counts_only_selected_frames_when_confirming_transitions() {
         case.read("edge_rings.txt")
     };
     let filtered = table(&[]);
+    let stdout = String::from_utf8(case.command(&[]).stdout).unwrap();
+    let rows = stdout.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(rows.contains("5 5 1 20 137 157 Rings retained 15 Closed periods 30"));
     let first = filtered.lines().nth(1).unwrap();
     let id = first.split_whitespace().next().unwrap();
     let check = |report: &str, intervals: &[(i32, i32)]| {
@@ -526,6 +777,10 @@ fn removed_options_are_unknown_and_absent_from_help() {
     };
     let short = help("-h");
     let long = help("--help");
+    assert_eq!(
+        help("--version"),
+        concat!("edge-analysis ", env!("CARGO_PKG_VERSION"), "\n")
+    );
     for path in [
         "edge_info.txt",
         "edge_rings.txt",
@@ -537,6 +792,7 @@ fn removed_options_are_unknown_and_absent_from_help() {
         assert!(!case.0.join(path).exists());
     }
     for help in [&short, &long] {
+        assert!(!help.contains("E D G E   A N A L Y S I S"));
         assert!(!help.contains("Detailed CSV reports"));
         for flag in [
             "--input",

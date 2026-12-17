@@ -21,6 +21,7 @@ const PREFIX: usize = 64 * 1024;
 #[derive(Default)]
 struct Batch {
     input: Vec<u8>,
+    offset: u64,
     start: usize,
     line: usize,
     format: Option<Format>,
@@ -169,6 +170,7 @@ impl Splitter {
             return Ok(false);
         }
         batch.timeline = self.timeline.clock();
+        batch.offset = self.offset;
         batch.line = self.line;
         loop {
             let mut input = blocks()?;
@@ -243,7 +245,7 @@ type Job = (Batch, mpsc::Sender<Batch>);
 
 pub(super) fn run(
     mut file: File,
-    size: u64,
+    metadata: &std::fs::Metadata,
     timeline: Timeline,
     opts: &Options,
     out: &mut impl Write,
@@ -251,7 +253,8 @@ pub(super) fn run(
     series: &mut Series,
 ) -> Result<Timeline, Box<dyn Error>> {
     let file_start = timeline.source_count();
-    let workers = opts.threads.min(size.div_ceil(BLOCK as u64) as usize);
+    let size = metadata.len();
+    let workers = super::analysis_threads(opts, metadata);
     // Unix supports positional reads on a shared handle. Elsewhere a
     // single reader streams the same blocks through the same pipeline.
     let readers = if cfg!(unix) { workers.min(3) } else { 1 };
@@ -328,7 +331,7 @@ pub(super) fn run(
             // Merge only in trajectory order. A closed period can cross any
             // number of worker, block or input-file boundaries.
             for item in batch.observations.drain(..) {
-                series.observe(item)?;
+                series.observe(item, batch.offset)?;
             }
         }
         Ok(())
@@ -345,7 +348,9 @@ pub(super) fn run(
         file.seek(io::SeekFrom::Start(offset))?;
         let frames = Frames::with_line_offset(BufReader::new(file), line, splitter.format)
             .with_timeline(splitter.timeline);
-        return Worker::default().consume(frames, opts, out, stats, |item| series.observe(item));
+        return Worker::default().consume(frames, opts, out, stats, |item| {
+            series.observe(item, offset)
+        });
     }
     Ok(splitter.timeline)
 }

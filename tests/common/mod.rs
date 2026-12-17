@@ -6,6 +6,7 @@ pub struct Reports {
     pub edges: String,
     rings: String,
     status: process::ExitStatus,
+    banner: String,
     stderr: Vec<u8>,
 }
 
@@ -30,7 +31,6 @@ pub fn run(input: &[u8], args: &[&str], success: bool) -> Reports {
         "{args:?} {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(output.stdout.is_empty());
     let read = |name: &str| {
         let path = dir.join(name);
         if success {
@@ -40,10 +40,24 @@ pub fn run(input: &[u8], args: &[&str], success: bool) -> Reports {
             String::new()
         }
     };
+    // Compare the entire display except for worker count and timing.
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(stdout.matches("100.0%").count(), usize::from(success));
+    let banner = stdout
+        .lines()
+        .filter(|line| {
+            !line.starts_with("  Analysis threads    ")
+                && !line.starts_with("  Processing speed    ")
+                && !line.starts_with("  Elapsed time        ")
+                && !line.starts_with("  Total runtime       ")
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     let reports = Reports {
         edges: read("edge_info.txt"),
         rings: read("edge_rings.txt"),
         status: output.status,
+        banner,
         stderr: output.stderr,
     };
     fs::remove_dir_all(dir).unwrap();

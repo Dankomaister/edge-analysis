@@ -218,7 +218,21 @@ Scaled coordinates convert to `lower + fraction × (upper − lower)`. Supply le
 
 ## Diagnostics and file handling
 
-Counts and diagnostics go to standard error. A rejected rim or an unresolved frame has `valid=0` in the edge report. For individual rejection reasons, see the [Rust analysis results](output-formats.md#rust-analysis-results). Parsing and I/O errors, invalid arguments and empty selections return a nonzero exit status.
+Each run prints a startup banner, a hardware summary and the analysis settings to standard output. The banner uses color in a terminal unless you set `NO_COLOR`. Redirecting or piping standard output gives plain text.
+
+**Analysis threads** shows the planned worker count followed by the number of CPUs available to the process. This can be lower than the machine's logical core count. The worker limit is automatic unless you pass `--threads`. Each regular file uses at most one worker per MiB, rounded up. Streams use one worker. If the named files call for different counts, the banner shows their range. The count excludes threads that prefetch input.
+
+**Analysis** lists the inputs in order, the requested frame range and stride, the bond cutoff, the ring confirmation threshold and the enabled operations. The format preview uses the first nonempty header in the first 64 KiB of each regular file. Streams and inputs without a readable header show `Detected when read`. XYZ precision appears only when you request `--align` or `--unwrap`. Unwrapping alone runs alignment internally.
+
+**Progress** updates in place about five times a second in a terminal. It shows the current file, completed frames, average speed, elapsed time and estimated time remaining. With `--range`, the percentage uses the requested number of selected frames. If the input ends early, the final total reflects the frames actually analysed. For all frames, the percentage uses bytes consumed across the input files, excluding read-ahead. For streams of unknown length the percentage and remaining time stay unset until completion. Redirected output includes only the final progress summary, printed after all reports are saved.
+
+**Results** gives the frame and rim counts. Rim percentages use all detected rims. Unresolved frames contribute no rims. The chirality table uses only valid rims, ordered by decreasing fraction and then by chiral indices. Each distinct canonical edge configuration counts once, even when it occurs in multiple files.
+
+The **Interface defects** table groups nonhexagonal interface rings by size. A dangling hexagon counts as a separate rim rejection reason. The table counts a frame once for each defect size detected, before filtering. The timing columns use only the unique ring IDs retained by the [ring tracker](method.md#ring-tracking-and-sampling).
+
+For each retained ID, closed time is the sum of its closed periods. Open time is the sum of the gaps between those periods, zero for an ID with a single period. Lifetime runs from the first closure to the last opening. The table averages each quantity over IDs of that size in continuous simulation timesteps. A dash means no ID of that size survived filtering. The totals for retained rings and closed periods include the exposed hexagons in the [ring report](output-formats.md#interface-ring-lifetimes).
+
+**Output** lists the saved files and the total wall-clock runtime in `HH:MM:SS.mmm`, including input, analysis and report writing. Warnings and errors go to standard error. A rejected rim or an unresolved frame has `valid=0` in the edge report. For individual rejection reasons, see the [Rust analysis results](output-formats.md#rust-analysis-results). Parsing and I/O errors, invalid arguments and empty selections return a nonzero exit status.
 
 For ordinary files the CLI stages all requested outputs in the destination directory and replaces each file after successful analysis. Use a different prefix for each run to keep earlier results. Each output must be distinct from the inputs and the other outputs.
 

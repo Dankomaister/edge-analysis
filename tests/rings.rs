@@ -300,8 +300,10 @@ fn cli_merges_batches_and_files_before_filtering() {
             "{}",
             String::from_utf8_lossy(&result.stderr)
         );
-        assert!(result.stdout.is_empty());
-        assert!(String::from_utf8_lossy(&result.stderr).contains("1 duplicate restart"));
+        let banner = String::from_utf8(result.stdout).unwrap();
+        assert_eq!(banner.matches("E D G E   A N A L Y S I S").count(), 1);
+        assert!(banner.contains("  Duplicate frames    1\n"));
+        assert!(result.stderr.is_empty());
         assert!(path.join("edge_info.txt").is_file());
         fs::read_to_string(path.join("edge_rings.txt")).unwrap()
     };
@@ -327,4 +329,42 @@ fn cli_merges_batches_and_files_before_filtering() {
         assert_eq!(fields[1], if i == 0 { "5" } else { "6" });
         assert_eq!(&fields[2..], ["100", "120"]);
     }
+}
+
+#[test]
+fn defect_means_weight_each_retained_id_once_across_reclosures() {
+    let path = std::env::temp_dir().join(format!("edge-defect-means-{}", process::id()));
+    fs::create_dir(&path).unwrap();
+    let frame = fixture(1);
+    // The pentagon contains atom 1001. Changing its ID for the middle
+    // closure creates a second history of the same size.
+    let gap = |step| snapshot(&Frame::default(), step, false);
+    let input = [
+        gap(0),
+        snapshot(&frame, 1, false),
+        gap(3),
+        snapshot(&frame, 6, false).replace(" 1001\n", " 9001\n"),
+        gap(12),
+        snapshot(&frame, 21, false),
+        gap(22),
+    ]
+    .concat();
+    fs::write(path.join("input"), input).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_edge-analysis"))
+        .current_dir(&path)
+        .args(["input", "--min-ring-samples", "1"])
+        .output()
+        .unwrap();
+    fs::remove_dir_all(path).unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let stdout = String::from_utf8(result.stdout).unwrap();
+    let (_, summary) = stdout.split_once("Mean times in timesteps").unwrap();
+    let rows = summary.split_whitespace().collect::<Vec<_>>().join(" ");
+    // ID A is closed for 2 + 1 and open for 18. ID B is closed for 6
+    // and has no intervening open gap.
+    assert!(rows.contains("5 3 2 9 4.50 13.50 Rings retained"), "{rows}");
 }
